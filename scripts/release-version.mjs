@@ -43,11 +43,12 @@ if (refType === "tag") {
     console.error("GITHUB_RUN_NUMBER is required for preview releases")
     process.exit(1)
   }
-  // 0.2.0 -> 0.2.<run_number>; numeric-only so NSIS/MSI-style version fields stay valid.
-  version = `${baseMatch[1]}.${baseMatch[2]}.${runNumber}`
-  tag = `v${version}`
+  // Keep installer version numeric (X.Y.Z) for DMG/NSIS compatibility while using
+  // a standard SemVer prerelease tag so previews never outnumber stable patch tags.
+  version = base
+  tag = `v${base}-preview.${runNumber}`
   prerelease = "true"
-  title = `redcat ${version} · preview · 小红猫`
+  title = `redcat ${tag} · 小红猫`
 }
 
 const outputs = [
