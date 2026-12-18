@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ApiRequestError, fetchDiscover } from "./api"
+import { useI18n } from "../i18n"
+import { fetchDiscover } from "./api"
+import { formatError } from "./errors"
 import type { DiscoverCard, DiscoverMode, DiscoverWindow } from "./types"
 
 export interface DiscoverQuery {
@@ -25,7 +27,12 @@ export interface DiscoverState {
   authRequired: boolean
 }
 
-function initialState(): DiscoverState {
+interface FeedState extends Omit<DiscoverState, "error" | "loadMoreError"> {
+  error: unknown
+  loadMoreError: unknown
+}
+
+function initialState(): FeedState {
   return {
     status: "loading",
     cards: [],
@@ -42,15 +49,10 @@ function initialState(): DiscoverState {
   }
 }
 
-function messageOf(error: unknown): string {
-  if (error instanceof ApiRequestError) return error.message
-  if (error instanceof Error) return error.message || "出错了，请稍后重试。"
-  return "出错了，请稍后重试。"
-}
-
 export function useDiscoverFeed(query: DiscoverQuery, enabled = true) {
+  const { t } = useI18n()
   const { mode, window: windowKey, channel, language, search } = query
-  const [state, setState] = useState<DiscoverState>(initialState)
+  const [state, setState] = useState<FeedState>(initialState)
   const [tick, setTick] = useState(0)
   const seq = useRef(0)
   const loadingMoreRef = useRef(false)
@@ -91,7 +93,7 @@ export function useDiscoverFeed(query: DiscoverQuery, enabled = true) {
           ...previous,
           status: "error",
           loadingMore: false,
-          error: messageOf(error),
+          error,
         }))
       })
 
@@ -130,7 +132,7 @@ export function useDiscoverFeed(query: DiscoverQuery, enabled = true) {
       setState((previous) => ({
         ...previous,
         loadingMore: false,
-        loadMoreError: messageOf(error),
+        loadMoreError: error,
       }))
     } finally {
       loadingMoreRef.current = false
@@ -139,5 +141,10 @@ export function useDiscoverFeed(query: DiscoverQuery, enabled = true) {
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
 
-  return { ...state, loadMore, reload }
+  const result: DiscoverState = {
+    ...state,
+    error: state.error == null ? null : formatError(state.error, t),
+    loadMoreError: state.loadMoreError == null ? null : formatError(state.loadMoreError, t),
+  }
+  return { ...result, loadMore, reload }
 }

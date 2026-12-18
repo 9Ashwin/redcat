@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest a new capability, provider, or plugin idea
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: If this is a plugin, describe inputs/outputs and whether it needs AI; see docs/plugin-authoring.md.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - GitHub / discovery
+        - AI providers / protocols
+        - AI digest / plugins
+        - UI / accessibility
+        - Packaging / release
+        - Docs / i18n
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered / extra context

@@ -46,7 +46,7 @@ function OwnerAvatar({ owner, url }: { owner: string; url?: string }) {
 }
 
 /**
- * A Xiaohongshu-style feed card: a rounded visual cover or generated text
+ * An editorial-style feed card: a rounded visual cover or generated text
  * poster, followed by a borderless title/author row. The folded top-right
  * corner is redcat's bookmark signature.
  */

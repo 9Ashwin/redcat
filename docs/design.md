@@ -2,7 +2,7 @@
 
 > 2026-12-18 · 设计 v0.1 + 实现落点
 >
-> 状态：首个 0.1 纵切已落地（MyGo 壳、本地 Go host、React 19 小红书式发现流、GitHub 个人区、Device Flow + 钥匙串、媒体代理、host 状态持久化、本地 Claude Code / Codex CLI README 速读、CI 与双平台 Release 工作流）。尚未完成项见 [plan.md](plan.md)。
+> 状态：首个 0.1 纵切已落地（MyGo 壳、本地 Go host、React 19 暖纸编辑流发现流、GitHub 个人区、Device Flow + 钥匙串、媒体代理、host 状态持久化、本地 Claude Code / Codex CLI README 速读、CI 与双平台 Release 工作流）。尚未完成项见 [plan.md](plan.md)。
 
 **一句话**：一个以「刷」为主体验的桌面工作台。先把 GitHub 信息流做好，再把「看什么、怎么排、放在哪一页」交给用户和插件。
 
@@ -40,7 +40,7 @@
 ## 1. 名字与定位
 
 - 中文名：**小红猫**；英文与仓库名：**redcat**（`redcat`）。仓库：[9Ashwin/redcat](https://github.com/9Ashwin/redcat)。
-- 英文名 **redcat** 是「小红猫」的直译（红 + 猫），中文昵称继续叫小红猫。这个名字并非唯一：npm 有 `redcat@10`，GitHub 上有 `aels/redcat`（328★ 的 AI red-team 项目）、redcat PHP 框架、`vhukze/redcat`（小红书 LSPosed 模块）等同名项目，搜索辨识度差是已知代价；`9Ashwin/redcat` 仓库本身可用，靠副标题与清晰的 README 区分。与小红书、GitHub 官方均无关联。
+- 英文名 **redcat** 是「小红猫」的直译（红 + 猫），中文昵称继续叫小红猫。这个名字并非唯一：npm 有 `redcat@10`，GitHub 上有 `aels/redcat`（328★ 的 AI red-team 项目）、redcat PHP 框架、`vhukze/redcat` 等同名项目，搜索辨识度差是已知代价；`9Ashwin/redcat` 仓库本身可用，靠副标题与清晰的 README 区分。本仓库与 GitHub 官方无关联。
 - 英文定位：**A plugin-extensible desktop workbench for browsing GitHub.**
 - GitHub 是第一个、也是 0.x 的主打数据源，但**不是应用本体**：host 只认 Page / Block / Item / Source 这些原语，GitHub 的全部逻辑在 `internal/modules/github`。
 

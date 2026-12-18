@@ -12,8 +12,11 @@ import {
 } from "lucide-react"
 import { Button, PosterCover, cn, useToast } from "@redcat/ui"
 import { fetchAnalysis, fetchReadme, mediaSrc } from "../lib/api"
-import { formatCompact } from "../lib/format"
+import { categoryLabel } from "../lib/display"
+import { formatCompact, formatNumber } from "../lib/format"
+import { formatError } from "../lib/errors"
 import type { DiscoverCard, GitHubAnalysis, GitHubReadme } from "../lib/types"
+import { useI18n, type TFunction } from "../i18n"
 
 interface PosterDetailModalProps {
   card: DiscoverCard | null
@@ -46,17 +49,17 @@ export function PosterDetailModal({
   )
 }
 
-function formatNumber(value: number): string {
-  return value.toLocaleString("zh-CN")
-}
-
 /** Turns common README Markdown into readable plain text without executing HTML. */
-function softReadme(raw: string): string {
+function softReadme(raw: string, t: TFunction): string {
   let text = raw.replace(/\r\n/g, "\n")
   text = text.replace(/```[^\n]*\n?/g, "")
   text = text.replace(/<!--[\s\S]*?-->/g, "")
-  text = text.replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt: string) => (alt.trim() ? `〔图片：${alt.trim()}〕` : ""))
-  text = text.replace(/!\[([^\]]*)\]\[[^\]]*\]/g, (_, alt: string) => (alt.trim() ? `〔图片：${alt.trim()}〕` : ""))
+  text = text.replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt: string) =>
+    alt.trim() ? t("detail.imageAlt", { alt: alt.trim() }) : "",
+  )
+  text = text.replace(/!\[([^\]]*)\]\[[^\]]*\]/g, (_, alt: string) =>
+    alt.trim() ? t("detail.imageAlt", { alt: alt.trim() }) : "",
+  )
   text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
   text = text.replace(/\[([^\]]+)\]\[[^\]]*\]/g, "$1")
   text = text.replace(/^#{1,6}\s+/gm, "")
@@ -70,12 +73,6 @@ function softReadme(raw: string): string {
   text = text.replace(/[ \t]+\n/g, "\n")
   text = text.replace(/\n{3,}/g, "\n\n")
   return text.trim()
-}
-
-function errorText(error: unknown): string {
-  if (error instanceof DOMException && error.name === "AbortError") return ""
-  if (error instanceof Error) return error.message
-  return "请求失败，请稍后重试。"
 }
 
 function DetailSheet({
@@ -94,14 +91,15 @@ function DetailSheet({
   onOpenAISettings?: () => void
 }) {
   const { toast } = useToast()
+  const { locale, t } = useI18n()
   const [imageFailed, setImageFailed] = useState(false)
   const [analysis, setAnalysis] = useState<GitHubAnalysis | null>(null)
   const [analysisLoading, setAnalysisLoading] = useState(true)
-  const [analysisError, setAnalysisError] = useState<string | null>(null)
+  const [analysisError, setAnalysisError] = useState<unknown>(null)
   const [analysisNonce, setAnalysisNonce] = useState(0)
   const [readme, setReadme] = useState<GitHubReadme | null>(null)
   const [readmeLoading, setReadmeLoading] = useState(true)
-  const [readmeError, setReadmeError] = useState<string | null>(null)
+  const [readmeError, setReadmeError] = useState<unknown>(null)
   const [readmeNonce, setReadmeNonce] = useState(0)
 
   const cover = mediaSrc(card.coverUrl)
@@ -130,7 +128,7 @@ function DetailSheet({
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
-        setAnalysisError(errorText(error))
+        setAnalysisError(error)
       })
       .finally(() => {
         if (!controller.signal.aborted) setAnalysisLoading(false)
@@ -148,7 +146,7 @@ function DetailSheet({
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
-        setReadmeError(errorText(error))
+        setReadmeError(error)
       })
       .finally(() => {
         if (!controller.signal.aborted) setReadmeLoading(false)
@@ -159,20 +157,24 @@ function DetailSheet({
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(card.url)
-      toast("已复制仓库链接", { tone: "success" })
+      toast(t("detail.copySuccess"), { tone: "success" })
     } catch {
-      toast("复制失败，请手动选择链接", { tone: "danger" })
+      toast(t("detail.copyFailed"), { tone: "danger" })
     }
   }
 
-  const readmeText = readme ? softReadme(readme.text) : ""
+  const analysisErrorMessage = analysisError == null ? null : formatError(analysisError, t)
+  const readmeErrorMessage = readmeError == null ? null : formatError(readmeError, t)
+  const readmeText = readme ? softReadme(readme.text, t) : ""
   const hashtags = card.topics.length > 0 ? card.topics.slice(0, 10) : (analysis?.tags ?? [])
+  const categoryText = analysis?.category || card.category
+  const displayCategory = categoryText ? categoryLabel(categoryText, t) : t("detail.otherCategory")
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`${card.fullName} 详情`}
+      aria-label={t("detail.dialogAria", { repo: card.fullName })}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -180,7 +182,7 @@ function DetailSheet({
     >
       <button
         type="button"
-        aria-label="关闭详情"
+        aria-label={t("detail.closeAria")}
         onClick={onClose}
         autoFocus
         className="rc-transition fixed top-5 left-5 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-surface)]/90 text-[var(--ink-primary)] shadow-[var(--shadow-card)] ring-1 ring-[var(--border-subtle)] hover:bg-[var(--bg-surface)] sm:top-7 sm:left-7"
@@ -208,7 +210,7 @@ function DetailSheet({
                 seed={card.fullName}
                 title={title}
                 language={card.language}
-                category={card.category}
+                category={displayCategory}
                 repoName={card.repoName}
                 large
               />
@@ -245,7 +247,7 @@ function DetailSheet({
               onClick={() => onOpenExternal(card)}
               className="h-9 shrink-0 rounded-full px-4 text-[13px] font-semibold"
             >
-              打开 GitHub
+              {t("detail.openGitHub")}
             </Button>
           </header>
 
@@ -278,7 +280,7 @@ function DetailSheet({
                   {analysis.engine === "heuristic" ? (
                     <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--ink-muted)]">
                       <span>
-                        {analysis.degraded ? "未调用 AI CLI，当前为规则速读。" : "规则速读。"}
+                        {analysis.degraded ? t("detail.heuristicDegraded") : t("detail.heuristic")}
                       </span>
                       {onOpenAISettings ? (
                         <button
@@ -286,7 +288,7 @@ function DetailSheet({
                           onClick={onOpenAISettings}
                           className="shrink-0 text-[var(--link)] underline-offset-2 hover:underline"
                         >
-                          配置 AI 工具
+                          {t("detail.configureAI")}
                         </button>
                       ) : null}
                     </div>
@@ -295,17 +297,17 @@ function DetailSheet({
               ) : card.description ? (
                 <p>{card.description}</p>
               ) : (
-                <p className="text-[var(--ink-muted)]">这个仓库还没有写简介。</p>
+                <p className="text-[var(--ink-muted)]">{t("detail.noDescription")}</p>
               )}
-              {analysisError && !analysis ? (
+              {analysisErrorMessage && !analysis ? (
                 <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] px-3 py-2 text-[11.5px] text-[var(--ink-muted)]">
-                  <span>AI 速读暂不可用：{analysisError}</span>
+                  <span>{t("detail.analysisUnavailable", { error: analysisErrorMessage })}</span>
                   <button
                     type="button"
                     className="shrink-0 text-[var(--link)] hover:underline"
                     onClick={() => setAnalysisNonce((value) => value + 1)}
                   >
-                    重试
+                    {t("common.retry")}
                   </button>
                 </div>
               ) : null}
@@ -320,23 +322,23 @@ function DetailSheet({
             ) : null}
 
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-[var(--border-subtle)] pb-3.5 text-[12px] tabular-nums text-[var(--ink-muted)]">
-              <span>{analysis?.category || card.category || "其他"}</span>
+              <span>{displayCategory}</span>
               {card.language ? <span>· {card.language}</span> : null}
               <span className="inline-flex items-center gap-1">
                 <Heart aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {formatCompact(card.stars)}
+                {formatCompact(card.stars, locale)}
               </span>
               {card.starsPerDay && card.starsPerDay > 0 ? (
-                <span className="text-[var(--status-success)]" title="平均每天新增 Star">
-                  +{formatCompact(Math.round(card.starsPerDay))}
+                <span className="text-[var(--status-success)]" title={t("detail.avgStarsTitle")}>
+                  +{formatCompact(Math.round(card.starsPerDay), locale)}
                 </span>
               ) : null}
               <button
                 type="button"
                 onClick={() => setAnalysisNonce((value) => value + 1)}
                 disabled={analysisLoading}
-                aria-label="重新生成 AI 速读"
-                title="重新生成 AI 速读"
+                aria-label={t("detail.regenerateAria")}
+                title={t("detail.regenerateAria")}
                 className="rc-transition ml-auto inline-flex items-center gap-1 text-[11.5px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] disabled:opacity-50"
               >
                 {analysisLoading ? (
@@ -344,7 +346,7 @@ function DetailSheet({
                 ) : (
                   <BrainCircuit aria-hidden="true" className="h-3 w-3" />
                 )}
-                <span>{analysisLoading ? "分析中…" : "刷新速读"}</span>
+                <span>{analysisLoading ? t("detail.analyzing") : t("detail.refreshSummary")}</span>
               </button>
             </div>
 
@@ -353,32 +355,32 @@ function DetailSheet({
                 <span>README</span>
                 {readme ? (
                   <span className="font-normal tabular-nums text-[var(--ink-muted)]">
-                    {formatNumber(readme.characters)} 字
+                    {t("detail.readmeChars", { count: formatNumber(readme.characters, locale) })}
                   </span>
                 ) : null}
               </div>
               {readmeLoading && !readme ? (
-                <div className="py-2 text-[12.5px] text-[var(--ink-muted)]">正在读取 README…</div>
-              ) : readmeError && !readme ? (
+                <div className="py-2 text-[12.5px] text-[var(--ink-muted)]">{t("detail.readmeLoading")}</div>
+              ) : readmeErrorMessage && !readme ? (
                 <div className="flex items-center justify-between gap-2 py-2 text-[12.5px] text-[var(--ink-muted)]">
-                  <span>README 读取失败：{readmeError}</span>
+                  <span>{t("detail.readmeError", { error: readmeErrorMessage })}</span>
                   <button
                     type="button"
                     onClick={() => setReadmeNonce((value) => value + 1)}
                     className="shrink-0 text-[var(--link)] hover:underline"
                   >
-                    重试
+                    {t("common.retry")}
                   </button>
                 </div>
               ) : readme && readmeText ? (
                 <div className="rc-scroll overflow-x-auto">
                   <pre className="font-sans text-[12.5px] leading-[1.72] whitespace-pre-wrap break-words text-[var(--ink-secondary)]">
                     {readmeText}
-                    {readme.truncated ? "\n\n…（README 较长，仅显示前 60,000 字）" : ""}
+                    {readme.truncated ? t("detail.readmeTruncated") : ""}
                   </pre>
                 </div>
               ) : readme ? (
-                <div className="py-2 text-[12.5px] text-[var(--ink-muted)]">该项目没有 README。</div>
+                <div className="py-2 text-[12.5px] text-[var(--ink-muted)]">{t("detail.readmeEmpty")}</div>
               ) : null}
             </section>
           </div>
@@ -401,7 +403,7 @@ function DetailSheet({
                 ) : (
                   <Bookmark aria-hidden="true" className="h-3.5 w-3.5" />
                 )}
-                <span>{bookmarked ? "已收藏" : "收藏"}</span>
+                <span>{bookmarked ? t("detail.saved") : t("detail.save")}</span>
               </button>
               <button
                 type="button"
@@ -409,22 +411,22 @@ function DetailSheet({
                 className="rc-transition flex h-8 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink-primary)]"
               >
                 <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>复制链接</span>
+                <span>{t("detail.copyLink")}</span>
               </button>
             </div>
             <div className="flex items-center gap-3 text-[12.5px] tabular-nums text-[var(--ink-secondary)]">
-              <span className="inline-flex items-center gap-1" title={`${formatNumber(card.stars)} Stars`}>
+              <span className="inline-flex items-center gap-1" title={t("detail.starsTitle", { count: formatNumber(card.stars, locale) })}>
                 <Heart aria-hidden="true" className="h-[17px] w-[17px]" strokeWidth={1.75} />
-                {formatCompact(card.stars)}
+                {formatCompact(card.stars, locale)}
               </span>
-              <span className="inline-flex items-center gap-1" title={`${formatNumber(card.forks)} Forks`}>
+              <span className="inline-flex items-center gap-1" title={t("detail.forksTitle", { count: formatNumber(card.forks, locale) })}>
                 <GitFork aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.75} />
-                {formatCompact(card.forks)}
+                {formatCompact(card.forks, locale)}
               </span>
               <button
                 type="button"
-                aria-label="在浏览器打开 GitHub"
-                title="在浏览器打开 GitHub"
+                aria-label={t("detail.openInBrowserAria")}
+                title={t("detail.openInBrowserAria")}
                 onClick={() => onOpenExternal(card)}
                 className="rc-transition inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
               >

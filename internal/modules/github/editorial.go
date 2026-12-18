@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// enrichCards adds the derived editorial fields the Xiaohongshu-style cards
+// enrichCards adds the derived editorial fields the editorial-style cards
 // need. Network-backed cover lookup is best-effort and cached by coverResolver.
 func (s *Service) enrichCards(ctx context.Context, cards []Card) {
 	now := s.now()

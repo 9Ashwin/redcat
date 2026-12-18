@@ -15,8 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/9Ashwin/redcat/internal/modules/aicli"
+	"github.com/9Ashwin/redcat/internal/modules/ai"
 	gh "github.com/9Ashwin/redcat/internal/modules/github"
+	"github.com/9Ashwin/redcat/internal/modules/modelcatalog"
 	"github.com/9Ashwin/redcat/internal/plugins/digest"
 )
 
@@ -29,8 +30,9 @@ type StartOptions struct {
 	Media    MediaFetcher
 	Auth     Authenticator
 	Analyst  Analyst
-	AI       *aicli.Manager
+	AI       *ai.Manager
 	Digest   *digest.Service
+	Catalog  *modelcatalog.Service
 	State    *StateStore
 }
 
@@ -54,7 +56,7 @@ func NewToken() string {
 // provided), and returns the URL to open. The caller owns Close.
 func Start(opts StartOptions) (*Running, error) {
 	if opts.AI == nil {
-		opts.AI = aicli.NewManager(filepath.Join(DefaultStateDir(), "ai-providers.json"))
+		opts.AI = ai.NewManager(filepath.Join(DefaultStateDir(), "ai-providers.json"))
 	}
 	if opts.Github == nil && opts.Personal == nil {
 		service := gh.New()
@@ -69,6 +71,9 @@ func Start(opts StartOptions) (*Running, error) {
 	}
 	if opts.Digest == nil {
 		opts.Digest = digest.NewService(opts.Github, opts.AI, filepath.Join(DefaultStateDir(), "plugins", "digest"))
+	}
+	if opts.Catalog == nil {
+		opts.Catalog = modelcatalog.NewService(filepath.Join(DefaultStateDir(), "cache"))
 	}
 	addr := opts.Addr
 	if addr == "" {
@@ -88,6 +93,7 @@ func Start(opts StartOptions) (*Running, error) {
 		Analyst:  opts.Analyst,
 		AI:       opts.AI,
 		Digest:   opts.Digest,
+		Catalog:  opts.Catalog,
 		State:    opts.State,
 		Static:   opts.Static,
 		Token:    opts.Token,

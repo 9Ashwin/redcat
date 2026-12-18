@@ -14,7 +14,7 @@
   - 媒体代理：GitHub 域名 / 路径 allowlist、HTTPS、重定向检查、图片类型检查、8 MiB 上限、24h 内存缓存。
   - 登录：OAuth Device Flow + `go-keyring` 系统钥匙串持久化；`GITHUB_TOKEN` / `REDCAT_GITHUB_TOKEN` / 本机 `gh auth token` 兜底。
   - AI 速读：自动发现本机 Claude Code 与 Codex CLI；偏好、启用、路径与模型可配置并持久化；README 读取（15 分钟缓存）与分析结果（6 小时缓存）；失败退回规则速读。
-- **UI / UX**：暖纸画布 + 白色内容面 + 深红强调；小红书式侧栏、居中胶囊搜索、时间窗分段、语言下拉、频道下划线 tab、四列瀑布流、图片 + 海报卡、爱心计数、`+Stars` 胶囊、折角收藏；双栏详情弹窗（左舞台 flex-1 / 右 440）、左上悬浮关闭、上下安全留白（底栏不贴边）；AI 速读、话题标签、README 与底栏；登录弹窗与 AI 工具设置弹窗。
+- **UI / UX**：暖纸画布 + 白色内容面 + 深红强调；编辑流式侧栏、居中胶囊搜索、时间窗分段、语言下拉、频道下划线 tab、四列瀑布流、图片 + 海报卡、爱心计数、`+Stars` 胶囊、折角收藏；双栏详情弹窗（左舞台 flex-1 / 右 440）、左上悬浮关闭、上下安全留白（底栏不贴边）；AI 速读、话题标签、README 与底栏；登录弹窗与 AI 工具设置弹窗。
 - **状态与快捷键**：主题、频道、时间窗、语言、收藏、AI 配置跨重启保存；`J/K`、方向键、`Enter`、`S`、`O`、`/`、`⌘K`、`Esc`；骨架 / 空态 / 错误态 / 减少动效。
 - **工程化**：
   - ESLint 10 + typescript-eslint + React hooks 规则：`pnpm lint`。
@@ -50,7 +50,12 @@
 - Host 增加内置插件注册：`hostPlugins()` 注册 `github`（source）与 `ai-digest`（feature）两个 manifest 及各自路由；`/api/plugins` 返回列表。GitHub 与 AI 日报已走同一注册入口，但前端 GitHub 页面本身仍由核心 UI 渲染，尚未做到动态页面 loader 的“一切皆插件”。
 - 新增 AI 日报插件（`internal/plugins/digest` + `DigestView`）：过去 24h 候选 → AI 生成标题 / 摘要 / 4–8 条精选 / 标签；失败退回规则榜单；按日期原子存档与历史列表；侧栏「插件」与命令面板入口。
 - 模型提供商扩展：`opencode` CLI（`opencode run --model …`，沿用 opencode.json 的 provider/headers）、OpenAI 兼容 API（Base URL、模型、自定义请求头、API Key 存系统钥匙串，不回传/不落配置文件）；设置页可配置，支持首选与回退；Go 单测覆盖 API Key/headers/digest。
-- 尚未落地 / 未验证：上述 0.2 预览只通过单测、类型检查、lint 与 MyGo 构建，尚未重新做浏览器/真机点按验收；`agy`（Antigravity）需要 ACP client（`agy acp`）而不能用一次性 CLI 文本方式硬接；models.dev 模型目录、DESIGN.md 包结构、以及「一切皆插件」的动态前端 loader / 外部插件加载仍是下一阶段工作。
+- 工作台壳子：左侧顶层插件切换（总览 / GitHub / AI 日报），GitHub 二级导航只在 GitHub 插件内显示；新增总览面板（账号、未读/收藏、模型可用性/首选/发现列表、今日 AI 日报、插件卡片、常用入口），默认启动进入总览，`⌘1` / 命令面板可到达。
+- 模型提供商完整化：除 OpenCode CLI 与 OpenAI 兼容 API 外，新增 Anthropic Messages / Gemini 原生协议、`agy`（Antigravity）最小 ACP 客户端（真实已登录 agy 实测通过）、models.dev host 侧目录（ETag/TTL/32MiB/0600/stale，`/api/ai/catalog` + 设置页模型 datalist）。发现改为「只发现、不导入」，用户勾选导入/填写配置并保存后才启用；API Key 仍只进钥匙串。通用 AI 模块抽为 `internal/modules/ai`（`Request{Task, System, Prompt, Locale, JSON}`、`Generator` / `JSONCompleter` / `CompleteJSON`），GitHub 与 AI 日报只依赖窄接口。
+- 界面与 i18n：Vera 风格 zh/en 词表、类型化 key、占位符检查与硬编码 CJK 检查（515 keys）；UI 壳、总览、侧栏、发现流、详情弹窗、登录/模型设置、AI 日报、命令面板全部双语；locale 持久化到 host state；总览英文截图。默认 Editorial Red `#ed0242` 在浅/深色与折角/按钮/下划线/角标一致；新增自定义配色弹窗（6 预设 + 任意 hex + 对比色 + host state 持久化）。
+- 文档与贡献：`packages/ui/DESIGN.md`、English `AGENTS.md`、English `CONTRIBUTING.md`、社区/安全/支持/维护者/CHANGELOG、Issue/PR 模板、Dependabot、`docs/plugin-authoring.md` 与 `.agents/skills/{redcat-plugin,redcat-ui,redcat-ai-provider}`。README/README.en 换成含总览、**打开的 GitHub 详情弹窗**、模型设置、AI 日报、英文界面的实机截图。
+- 已验证：`make check` 级别命令（typecheck、ESLint + i18n check、web build、gofmt、Go tests、golangci-lint、host build）通过；`/api/ai/catalog?protocol=anthropic` 返回 models.dev 16 个 Anthropic 模型；AI 日报经 agy 真实生成并存档；详情弹窗经 agy 真实 AI 速读；自定义配色经浏览器设置靛蓝 → 重载仍保持 → 恢复默认验证；中英切换验证。Windows 实机、外部云 API 真实调用与完整浏览器自动化回归仍未验证。
+- 仍未落地：「一切皆插件」的动态前端页面 loader、外部可执行插件 runtime（0.3 草案）、完整 Markdown README 渲染、GitHub 写操作、GitHub/AI 日报的 AI 输出按 locale 切换（当前 host prompt 仍为中文）、Windows 实机验证与签名/公证。
 
 - 外部数据源插件 runtime（manifest、supervisor、JSON-RPC、能力同意）；规范草案已在 `spec/v1/`。
 - 把更多数据源（RSS、博客、书签）接到统一 Item 模型；可配置工作台页面。

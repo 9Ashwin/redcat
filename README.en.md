@@ -1,137 +1,164 @@
+<div align="center">
+  <img src="assets/logo/mark-256.png" alt="redcat" width="96" />
+  <h1>redcat · 小红猫</h1>
+  <p><strong>A local-first, plugin-oriented desktop GitHub workspace. The outer layer is the workspace; GitHub and AI Digest are switchable plugins.</strong></p>
+  <p>
+    <a href="https://github.com/9Ashwin/redcat/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/latest%20release-v0.1.0-18181B?style=flat-square" alt="Latest release v0.1.0" /></a>
+    <img src="https://img.shields.io/badge/macOS%20%2B%20Windows-preview-EA4C89?style=flat-square" alt="macOS + Windows preview" />
+    <img src="https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square" alt="Go 1.27" />
+    <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square" alt="React 19" />
+    <img src="https://img.shields.io/badge/MyGo-1.0.0--beta.14-4355E8?style=flat-square" alt="MyGo 1.0.0-beta.14" />
+  </p>
+  <p><a href="README.md">简体中文</a> · English</p>
+</div>
+
+> Status: `v0.1.0` is published ([Release](https://github.com/9Ashwin/redcat/releases/tag/v0.1.0): macOS DMG, Windows amd64/arm64 installers, `SHA256SUMS.txt`). `main` is the unreleased 0.2 preview: workspace overview, plugin switcher, AI Digest, multi-protocol model APIs / OpenCode / agy, models.dev catalog, zh/en i18n, custom color schemes, and the `cmd/redcat` entry. Local macOS builds are ad-hoc signed; Windows installers are CI-built and not yet exercised on Windows hardware.
+
+## Screenshots
+
 <p align="center">
-  <img src="assets/logo/mark-256.png" alt="redcat" width="112" />
+  <img src="docs/screenshots/overview.png" alt="redcat workspace overview with the workspace plugin switcher and GitHub / model provider / AI Digest cards" width="920" />
+  <br/><sub><strong>Workspace overview</strong>: the top-level sidebar switches between workspace plugins (Overview / GitHub / AI Digest); GitHub is no longer the whole app. Overview summarizes account, model availability, today’s digest, and shortcuts.</sub>
 </p>
 
-<h1 align="center">redcat</h1>
+| GitHub detail dialog (AI summary + README) | Warm-paper editorial feed |
+| :---: | :---: |
+| <a href="docs/screenshots/detail-light.png"><img src="docs/screenshots/detail-light.png" alt="Open GitHub detail dialog with AI summary, README, bookmark and copy-link footer" width="100%" /></a> | <a href="docs/screenshots/home-light.png"><img src="docs/screenshots/home-light.png" alt="Warm-paper editorial discovery feed" width="100%" /></a> |
+| **Detail dialog**: two-column stage + 440px content column with a fixed footer, shown with a real AI summary and README | **GitHub plugin**: pill search, channel underline tabs, four-column masonry, poster covers, heart counts, and bookmark corners |
 
-<p align="center"><strong>A local-first, plugin-friendly desktop GitHub workspace. First make browsing GitHub feel as effortless as a Xiaohongshu feed, then let everyone shape it into their own workspace.</strong></p>
+| Model providers & onboarding | Model API: protocols / models.dev / custom headers |
+| :---: | :---: |
+| <a href="docs/screenshots/ai-settings.png"><img src="docs/screenshots/ai-settings.png" alt="Model provider settings: discover without importing, explicit import action per CLI" width="100%" /></a> | <a href="docs/screenshots/ai-providers.png"><img src="docs/screenshots/ai-providers.png" alt="Model API settings: OpenAI / Anthropic / Gemini protocols, models.dev suggestions, custom headers" width="100%" /></a> |
+| **Discover ≠ import**: local Claude Code / Codex / OpenCode / Antigravity CLIs are detected, but only become active after the user ticks “Import & enable” or supplies a custom path / API config and saves | **Generic AI module**: OpenAI-compatible / Anthropic Messages / native Gemini protocols; model suggestions come from host-cached models.dev; API keys go to the system keychain |
 
-<p align="center"><a href="README.md">简体中文</a> · English</p>
-
-> Status: `0.1.0` developer preview. macOS and Windows packages are built by the GitHub Actions tag release workflow. They are currently unsigned (no Developer ID / notarization or Windows code-signing certificate configured).
+| AI Digest plugin | English workspace UI |
+| :---: | :---: |
+| <a href="docs/screenshots/digest.png"><img src="docs/screenshots/digest.png" alt="AI Digest plugin with today’s title, summary, tags and highlight cards" width="100%" /></a> | <a href="docs/screenshots/overview-en.png"><img src="docs/screenshots/overview-en.png" alt="redcat workspace overview in English" width="100%" /></a> |
+| Picks candidates from new GitHub repos, falls back to a heuristic list when the preferred model is unavailable, archives by date and supports history | Instant zh / English switch covering titles, empty states, errors, dates/numbers and aria labels |
 
 <p align="center">
-  <img src="docs/screenshots/home-light.png" alt="redcat discovery feed, light theme" width="920" />
-</p>
-<p align="center">
-  <a href="docs/screenshots/detail-light.png">Detail modal with README analysis</a> ·
+  <a href="docs/screenshots/settings.png">Settings dialog</a> ·
+  <a href="docs/screenshots/palette-dialog.png">Color scheme dialog</a> ·
   <a href="docs/screenshots/home-dark.png">Dark theme</a> ·
-  <a href="docs/screenshots/saved.png">Bookmarked</a> ·
-  <a href="docs/screenshots/ai-settings.png">AI tool settings</a>
+  <a href="docs/screenshots/saved.png">Folded-corner bookmarks</a>
 </p>
 
 ## What it does today
 
-- **Editorial discovery feed**: warm-paper rail, centered pill search, segmented time windows, language select and red underline channel tabs; four-column waterfall; README images proxied by the host allowlist; generated text posters with highlighter strokes when no image is available (lavender, cream, mint, sky and Notes themes). Default GitHub OG cards are no longer dumped into the feed.
-- **Card details**: owner avatar and name, heart counts, a `+Stars` pill on image covers, and a folded-corner bookmark signature. Theme, filters, bookmarks and AI preferences live in a host-owned state file and survive restarts.
-- **Detail modal**: a 620px visual stage plus a 440px content column; rounded split card, floating top-left close button, author bar with a crimson primary action, AI quick-read, hashtags, README and a bottom bookmark/share bar.
-- **GitHub views**: `Home / Following / Latest / Saved`, plus a personal area for `Notifications` (unread and mark all read), `Review requests`, `My PRs`, `Issues` and `Repositories`.
-- **Sign in with GitHub**: OAuth Device Flow is the primary sign-in path (one-time code, automatic polling, optional `repo` scope). Access tokens are kept only on the host in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). `GITHUB_TOKEN` / `REDCAT_GITHUB_TOKEN` and the local `gh auth token` remain fallbacks.
-- **AI README analysis**: automatically discovers and imports local **Claude Code CLI** and **Codex CLI**, reusing the login each CLI already has. Sidebar → `AI 分析工具` or `⌘K` lets you pick the preferred tool, enable/disable providers, and override the binary path or model. The detail modal asks the preferred CLI for a hook title, summary, highlights, tags and audience; if it fails or no CLI is available it falls back to a deterministic quick-read. Analyses are cached for 6 hours and README content for 15 minutes.
-- **Local-first**: the Go host owns state (atomic `0600` files); React is just the view. Each session gets a one-time API token, the Host header accepts loopback only, and the media proxy allows only allowlisted HTTPS hosts, image types and an 8 MiB cap.
-- **Keyboard and accessibility**: `J/K` or arrows move, `Enter` opens, `S` bookmarks, `O` opens externally, `/` focuses search, `⌘K / Ctrl+K` opens the command palette, `Esc` closes dialogs; `aria-*`, skeletons, empty/error states and `prefers-reduced-motion` are handled.
+### Workspace shell
+- **Start from the workspace**: the top-level sidebar is a workspace plugin switcher (Overview / GitHub / AI Digest). GitHub’s Home, Following, Latest, Saved and personal navigation only appears while the GitHub plugin is active; AI Digest shows just its own page.
+- **Settings entry**: the sidebar footer keeps only Settings and the version; theme (Light/Dark), language (中文/EN), color scheme, model providers and Refresh current page live in the Settings dialog, while the `⌘K` palette still exposes direct commands.
+- **Overview panel**: GitHub connection state, unread/saved counts, model availability/preference/detected list, today’s digest card, plugin cards and quick links. `⌘1` / `Ctrl+1` or the command palette returns to Overview; refresh reloads the data sources.
+- **Editorial Red `#ed0242` default** on warm-paper light and true-dark themes; bookmark corners, unread badges, active underlines and primary actions share the exact same red. **Custom color schemes** (Settings → Color scheme): six presets plus any `#rrggbb` color, with automatic dark/light ink contrast, saved in host `state.json` and easy to reset.
+- **zh / en i18n**: typed catalogs with `{name}` interpolation and locale → English → key fallback; `?lang=zh|en` overrides and persists to host state; switch it from the Settings dialog or command palette. Numbers/dates use `Intl` or localized helpers; `web/scripts/check-i18n.mjs` enforces key/placeholder parity and flags hard-coded CJK in UI code.
 
-## Run it
+### GitHub plugin
+- **Discovery feed**: warm-paper canvas, 208px sidebar, centered pill search, `24h / 3d / 7d` windows and language filter, channel underline tabs, four-column masonry, README image covers or five generated poster themes, heart Star counts, `+N` pill and folded-corner bookmarks.
+- **Detail dialog**: desktop `height: min(760px, calc(100dvh - 7.5rem))`; left visual stage + 440px content column, floating close button, fixed footer kept inside the viewport at 1440×900 and 1280×700. AI hook title/summary/features/tags + README plain text + bookmark/copy-link/open footer.
+- **Personal area**: notifications (unread + mark all read), review PRs, authored PRs, assigned issues, repositories; GitHub OAuth Device Flow with the token stored only in the host system keychain, plus `GITHUB_TOKEN` / `gh auth token` fallbacks and optional `repo` scope.
+- **Local-first state**: theme, channel, window, language, locale, bookmarks, custom accent and AI config live in host `state.json` / `ai-providers.json` (atomic writes, mode `0600`); business state is not persisted in localStorage.
 
-Requirements: Go 1.27+, Node.js 24+, pnpm 11. The project pins MyGo `1.0.0-beta.14`.
+### AI Digest plugin
+- Registered as a first-party feature plugin with a manifest and routes (`/api/plugins/digest*`), shown in the plugin switcher, overview and command palette.
+- Generates a Chinese digest from GitHub discovery candidates from the last 24 hours: title, summary, intro, 4–8 highlights (hook + take + reason) and tags; when AI fails it degrades to a heuristic list and marks it.
+- Archives per day under `DefaultStateDir()/plugins/digest/digests/<date>.json`; supports history, regenerate and highlight cards. Verified live with local `agy` (Antigravity ACP).
+
+### Generic AI module (not GitHub-specific)
+Feature code depends only on `ai.Generator` (free text) or `ai.JSONCompleter` / `ai.CompleteJSON` (structured JSON) from `internal/modules/ai`, passing `ai.Request{Task, System, Prompt, Locale, JSON}`. Prompt assembly, preferred-provider fallback, credentials, protocols, timeouts and error mapping stay in the module. See [docs/plugin-authoring.md](docs/plugin-authoring.md) and [.agents/skills/redcat-plugin/SKILL.md](.agents/skills/redcat-plugin/SKILL.md).
+
+- **CLI providers** (auto-discovered only; users explicitly tick “Import & enable” and save in settings):
+  - Claude Code: `claude -p --tools "" --no-session-persistence --output-format json`, prompt via stdin.
+  - Codex CLI: `codex exec --skip-git-repo-check --ephemeral --sandbox read-only --color never --output-last-message <tmp> -`, prompt via stdin.
+  - OpenCode: `opencode run --model <provider/model>`, reusing the user’s own `opencode.json / opencode.jsonc` (providers, models and headers stay in OpenCode’s config).
+  - Antigravity (`agy`): a minimal **Agent Client Protocol** client over `agy acp` (initialize → session/new → optional session/set_model → session/prompt), collecting only `agent_message_chunk` text. It advertises no filesystem/terminal capabilities, cancels permission requests, and never passes `--dangerously-skip-permissions`. Verified against a logged-in local agy.
+- **Model API provider** (`GET/PUT /api/ai/providers`; config stays on the host and keys go only to the system keychain):
+  - Protocols: **OpenAI-compatible Chat Completions**, **Anthropic Messages** (`x-api-key` + `anthropic-version: 2023-06-01`), **Google Gemini `generateContent`** (`x-goog-api-key`).
+  - Configurable Base URL (protocol switch fills defaults), model, write-only API key, and up to 20 custom request headers (`Name: Value`; can override Authorization).
+  - **models.dev catalog**: host-only fetch of `https://models.dev/api.json` (clients cannot pass a URL), ETag revalidation, 30-minute TTL, 32 MiB cap, protocol normalization/sorting, `0600` disk snapshot and stale fallback. `GET /api/ai/catalog?protocol=openai|anthropic|gemini|opencode` feeds the model datalist in settings.
+- Falls back in preferred order across imported, available providers; when none work, features degrade gracefully.
+- Custom paths, models and preference are managed in the AI settings dialog; default tests use fakes/httptest and never call live models.
+
+## Quick start
+
+Requires Go 1.27+, Node.js 24+, pnpm 11. Pinned to MyGo `1.0.0-beta.14`.
 
 ```sh
-pnpm install
-pnpm dev                 # MyGo dev: Vite + local host + desktop window
+pnpm install --frozen-lockfile
+pnpm dev                                  # MyGo dev: Vite + local host + desktop window
+pnpm build:web && go build -o .local/redcat ./cmd/redcat
+.local/redcat                             # desktop window (embedded SPA + loopback host + per-launch token)
+go run ./cmd/redcat --serve --addr 127.0.0.1:7788   # host only; prints the tokenized URL
 ```
 
-Production build and browser debugging:
+Packaging:
 
 ```sh
-pnpm build:web
-go build -o .local/redcat ./cmd/redcat
-.local/redcat             # desktop window (embedded SPA, random loopback port, one-time token)
-go run ./cmd/redcat --serve   # host only; prints the tokenized URL
+pnpm exec mygo build -platform darwin/universal     # macOS build/darwin-universal/redcat-0.1.0.dmg (local ad-hoc)
+pnpm exec mygo build -platform windows/amd64        # needs NSIS; Windows artifacts are primarily built in CI
 ```
 
-Local desktop packages:
-
-```sh
-pnpm exec mygo build -platform darwin/universal     # macOS: build/darwin-universal/redcat-0.1.0.dmg
-pnpm exec mygo build -platform windows/amd64        # needs NSIS; skipped on macOS if NSIS is absent
-```
-
-## Authentication and configuration
+## Configuration
 
 | Variable | Purpose |
 | --- | --- |
-| `REDCAT_GITHUB_CLIENT_ID` | Public Client ID of a GitHub OAuth App with Device Flow enabled. Without it, the Connect dialog shows setup guidance and `gh` / `GITHUB_TOKEN` still work. |
-| `REDCAT_GITHUB_TOKEN` / `GITHUB_TOKEN` | Optional explicit GitHub token. Anonymous search is limited to roughly 10 requests/minute; a token raises the limit. |
-| `REDCAT_STATE_DIR` | Override the host state directory (defaults to `os.UserConfigDir()/redcat`; contains `state.json` and `ai-providers.json`). |
-| `REDCAT_GITHUB_API_BASE` | Override the GitHub API base URL (tests / enterprise proxies). |
-| `REDCAT_GITHUB_OAUTH_BASE` | Override the OAuth base URL (tests only). |
+| `REDCAT_GITHUB_CLIENT_ID` | Public Client ID of a Device Flow-enabled GitHub OAuth App; when omitted, the connect dialog explains the fallback to `gh` / `GITHUB_TOKEN` |
+| `REDCAT_GITHUB_TOKEN` / `GITHUB_TOKEN` | Optional GitHub token (anonymous search is ~10 req/min); process-only, never written to disk |
+| `REDCAT_STATE_DIR` | Overrides the host state dir (default `os.UserConfigDir()/redcat`; holds `state.json`, `ai-providers.json`, `cache/models-dev.json`, `plugins/`) |
+| `REDCAT_GITHUB_API_BASE` / `REDCAT_GITHUB_OAUTH_BASE` | Override GitHub API / OAuth base URLs for testing or enterprise proxies |
+| `REDCAT_LIVE_AGY` | Set to `1` to run the live `agy acp` test (`go test ./internal/modules/ai -run TestAgyACPGenerateLive`) |
 
-- **Device Flow setup**: create an OAuth App in GitHub Developer settings, enable Device Flow, and expose its public Client ID as `REDCAT_GITHUB_CLIENT_ID`. The base scope is `read:user notifications`; ticking the private-repos option in the dialog adds `repo`. Tokens are persisted only in the OS keychain on the host side and are never embedded in page code, URLs or logs.
-- **Fallback order**: explicit env token → Device Flow token in the keychain → `gh auth token`. `GITHUB_TOKEN` is process-local and is not written to disk.
-- **No usable keychain** (e.g. a headless Linux session): the Device Flow token still works in memory for the current host session and the UI warns that it will not survive a restart.
+- **Device Flow**: create an OAuth App in GitHub Developer settings, enable Device Flow, and export its Client ID. Default scope is `read:user notifications`; ticking “read private repos/notifications” adds `repo`. Tokens are written to the system keychain by the host and never reach pages, URLs or logs.
+- **Model API keys**: written only to the system keychain via `go-keyring`; `GET /api/ai/providers` exposes `hasApiKey` only. CLI credentials belong to each CLI; redcat never reads or stores them.
 
-## AI analysis tools
-
-Open `AI 分析工具` at the bottom of the sidebar, or `⌘K` → `AI 分析工具…`.
-
-- Auto-detects `claude` and `codex` in `PATH`, `~/.local/bin`, `~/.cargo/bin`, `~/go/bin`, `/opt/homebrew/bin` and `/usr/local/bin`; detected tools are enabled automatically.
-- Configure the preferred provider (Auto: Claude Code first, then Codex CLI), enable/disable each provider, and override the executable path and model.
-- Invocations:
-  - Claude Code: `claude -p --tools "" --no-session-persistence --output-format json`, prompt on stdin.
-  - Codex CLI: `codex exec --skip-git-repo-check --ephemeral --sandbox read-only --color never --output-last-message <tmp> -`, prompt on stdin.
-  - Both run in a fresh temporary directory and use the CLI's existing login. redcat does not read or persist their credentials and leaves agent tools disabled. If the preferred CLI fails, the next enabled CLI is tried; if all fail the modal shows the deterministic quick-read and keeps a `刷新速读` retry.
-- **README**: fetched through the GitHub raw README API (so private repos work with the current token), capped at 60,000 characters in the response with a truncation notice.
-- **Caching**: per-repo analyses are cached in host memory for 6 hours; `刷新速读` forces a fresh CLI run.
-
-Use `claude auth status` and `codex login status` to check each CLI's login state.
-
-## Development checks
+## Development & checks
 
 ```sh
-pnpm typecheck           # web + packages/ui
-pnpm lint                # ESLint 10 + typescript-eslint + React hooks rules
-make lint                # pnpm lint + golangci-lint run ./...
-make check               # typecheck + lint + build:web + fmt-check + go test + go build
+make check            # single gate: typecheck + ESLint/i18n + build:web + gofmt + go test + go build
+make lint             # ESLint + i18n check + golangci-lint
+pnpm check:i18n       # zh/en key/placeholder parity + hard-coded CJK check
+REDCAT_LIVE_AGY=1 go test ./internal/modules/ai -run TestAgyACPGenerateLive -v
 ```
-
-ESLint lives in `eslint.config.js`; Go lint lives in `.golangci.yml` (standard defaults plus bodyclose, errorlint, misspell, modernize, noctx, unconvert and usestdlibvars). `make lint` expects `golangci-lint` v2.16.0 or newer on the machine.
 
 ```text
-cmd/redcat/main.go          MyGo native shell entry point (mygo.config.ts main points here)
-internal/host/              loopback API, auth gate, media/state routes, lifecycle
-internal/shell/             the only package importing mygo
-internal/modules/github/    discovery, personal views, Device Flow, media proxy, covers, README, AI analysis
-internal/modules/aicli/     Claude Code / Codex CLI discovery, persisted config and invocation
-internal/plugins/           built-in plugin manifests/registry: github and ai-digest
-web/                        React 19 + Vite SPA
-packages/ui/                semantic tokens and presentational components
-docs/                       design, plan, UI/UX, screenshots
+cmd/redcat/main.go          MyGo shell entry (mygo.config.ts main: "./cmd/redcat")
+internal/host/              loopback API, token gate, plugin registration, state, media/catalog handlers
+internal/shell/             the only package importing MyGo
+internal/modules/ai/        generic AI module (providers / manager / request / api / cli / agy)
+internal/modules/modelcatalog/  models.dev fetch, normalization, cache and stale fallback
+internal/modules/github/    GitHub plugin backend (discovery, personal area, Device Flow, media, README, AI summary)
+internal/plugins/           plugin registry/manifests; github and ai-digest plugins
+web/                        React 19 + Vite SPA (pages, I/O, i18n catalogs, color schemes)
+packages/ui/                presentation-only package: tokens.css, DESIGN.md, components and hooks
+docs/                       design, plan, UI/UX, plugin authoring and screenshots
+.agents/skills/             coding-agent skills (plugin, UI/i18n/screenshots, AI provider)
 ```
 
-## CI and Releases
+## Build plugins & use AI from any feature
 
-- `.github/workflows/ci.yml` runs on pushes/PRs to `main` (Ubuntu): `pnpm install --frozen-lockfile`, typecheck, ESLint, golangci-lint, SPA build, `gofmt` check, Go tests and host build.
-- `.github/workflows/release.yml` runs on `v*` tags (or `workflow_dispatch`) and builds:
-  - macOS universal: `redcat-0.1.0.dmg`
-  - Windows: `redcat-setup-0.1.0-amd64.exe` and `redcat-setup-0.1.0-arm64.exe` (NSIS installers built on an Ubuntu runner)
-  - The publish job collects the artifacts, writes `SHA256SUMS.txt` and creates or updates the GitHub Release.
-- **Signing**: the workflows do not yet configure an Apple Developer ID / notarization or a Windows code-signing certificate. Release artifacts are unsigned preview builds; add those secrets before a public signed release.
-- **Before releasing**: keep `package.json`, `mygo.config.ts` and the tag in sync (`0.1.0` ↔ `v0.1.0`).
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [docs/plugin-authoring.md](docs/plugin-authoring.md) · [.agents/skills/redcat-plugin/SKILL.md](.agents/skills/redcat-plugin/SKILL.md) · [.agents/skills/redcat-ai-provider/SKILL.md](.agents/skills/redcat-ai-provider/SKILL.md)
+- External executable plugin spec (0.3 draft; built-in plugins do not use an external process yet): [docs/plugin-spec.md](docs/plugin-spec.md)
+- Community & security: [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SUPPORT.md](SUPPORT.md), [MAINTAINERS.md](MAINTAINERS.md), [CHANGELOG.md](CHANGELOG.md)
+
+## CI & Release
+
+- `.github/workflows/ci.yml`: installs with `pnpm install --frozen-lockfile`, runs typecheck, ESLint + i18n check, golangci-lint, web build, gofmt check, Go tests and the host build on push/PR to `main`.
+- `.github/workflows/release.yml`: on `v*` tags (or manual `workflow_dispatch`) builds the macOS universal DMG and Windows amd64/arm64 installers, flattens artifacts, generates `SHA256SUMS.txt` and creates/updates the GitHub Release.
+- `v0.1.0` is published with verified checksums; the 0.2 preview on `main` has no new tag yet. Configure Apple Developer ID notarization and Windows code-signing certificates before a stable public distribution.
+- Before releasing, keep `mygo.config.ts` / `package.json` versions aligned with the tag.
 
 ## Known limits
 
-- GitHub write actions (Star, clone, comment) are not exposed yet. The modal's primary action opens GitHub; bookmarks stay local.
-- Device Flow only works when `REDCAT_GITHUB_CLIENT_ID` is configured; no real Client ID is bundled.
-- README content is rendered as sanitized plain text, not full Markdown, and remote images inside READMEs are not fetched.
-- AI quality depends on the installed CLI's models and quota; offline/headless environments fall back to the deterministic quick-read.
-- Windows installers are built in CI but have not been launched on a physical Windows machine; macOS verification notes live in `docs/plan.md`.
+- External-process plugin runtime, dynamic frontend plugin loading and a fully “everything is a plugin” runtime remain 0.3 work; today plugins use manifests + route registration while pages still compile in `web/src`.
+- The generic AI module supports a `Locale` hint, but GitHub README summaries and AI Digest currently use Chinese host prompts; their AI-generated text may stay Chinese in English UI (heuristic enum labels are mapped). Shell, labels, empty states, errors and settings are fully bilingual.
+- README renders cleaned plain text; README HTML and remote images are not executed or embedded (full Markdown is future work).
+- GitHub write actions (Star, Clone, comments) are not exposed; the detail primary button opens GitHub.
+- Windows installers are CI-built and not tested on Windows hardware; local macOS builds are ad-hoc signed.
+- `agy` is used as a read-only, no-filesystem/terminal ACP client for one-shot analysis; complex tool-using agent sessions are out of scope for this version.
 
-## Contributing and license
+## Contributing & license
 
-Issues and ideas are welcome; see [docs/plan.md](docs/plan.md) for remaining work. MIT licensed — see [LICENSE](LICENSE).
-
-Design details live in [docs/design.md](docs/design.md), [docs/ui-ux.md](docs/ui-ux.md), [docs/plugin-spec.md](docs/plugin-spec.md) and [spec/v1](spec/v1/).
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md); report security issues privately per [SECURITY.md](SECURITY.md). Licensed under [MIT](LICENSE).
 
 ---
 
-redcat is not affiliated with GitHub, Inc. GitHub, Invertocat and Octocat are trademarks of GitHub, Inc. The redcat mark is original artwork — see [assets/logo](assets/logo/).
+redcat is not affiliated with GitHub, Inc. GitHub and related marks are trademarks of their respective owners; the redcat mark is original artwork — see [assets/logo](assets/logo/).

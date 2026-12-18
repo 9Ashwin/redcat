@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to redcat are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+Semantic Versioning once 1.0 is reached. Dates use the maintainer's local time
+(Asia/Shanghai) in `YYYY-MM-DD`.
+
+## [Unreleased] — 0.2 preview on `main`
+
+Not yet tagged/released. Preview notes only:
+
+### Added
+
+- Generic AI module (`internal/modules/ai`, formerly `aicli`) with `Generator` / `JSONCompleter` contracts (`ai.Request`, `ai.CompleteJSON`) for any workbench feature; `ai` request supports task/system/locale/JSON hints.
+- Model protocols in the API provider: OpenAI-compatible Chat Completions, Anthropic Messages (`x-api-key`, `anthropic-version`), and Google Gemini `generateContent` (`x-goog-api-key`) in addition to OpenCode CLI and Antigravity (`agy acp`, Agent Client Protocol).
+- Host-side models.dev catalog cache (`internal/modules/modelcatalog`, `/api/ai/catalog?protocol=`) with ETag revalidation, 30-minute TTL, 32 MiB limit, stale fallback, and 0600 disk snapshot.
+- Plugin registry/manifests: first-party `github` source plugin and `ai-digest` feature plugin, each with manifest + route registration; `/api/plugins` lists manifests.
+- AI 日报 plugin page and backend: daily digest from GitHub discovery candidates, AI generation with heuristic fallback, per-date archive and history, manual regenerate.
+- Built-in `packages/ui/DESIGN.md` design-system document (principles, token table, package layout, consuming rules).
+- `cmd/redcat/main.go` entry point (MyGo `main` config), keeping `redcat` as the single app/bundle identity.
+- Internationalization (515 zh/en keys, typed catalogs, `{name}` interpolation, fallback chain, `web/scripts/check-i18n.mjs`, host state `locale`, zh/en switch in sidebar/command palette) across shell, overview, sidebar, feed, detail dialog, auth/model settings, AI Digest and command palette.
+- Workspace shell: top-level plugin switcher (Overview / GitHub / AI Digest), Overview dashboard, GitHub-only secondary navigation, `⌘1` shortcut, and discovery-only AI provider onboarding (explicit Import & enable).
+- Custom color schemes: six presets plus any `#rrggbb`, automatic contrasting ink, persisted in host state `accentColor`; default Editorial Red `#ed0242` shared across light/dark buttons, underlines, badges and bookmark corners.
+- Unified Settings dialog in the shell: sidebar footer keeps only Settings and the version; theme, language, color scheme, model providers, and refresh live inside concise icon rows. Overview copy was shortened and reduced to two primary actions.
+- English contributor/agent docs (`AGENTS.md`, `CONTRIBUTING.md`, `docs/plugin-authoring.md`, `.agents/skills/{redcat-plugin,redcat-ui,redcat-ai-provider}`), `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `MAINTAINERS.md`, `CLAUDE.md`, Copilot instructions, issue/PR templates, Dependabot, and refreshed README screenshots (including an open GitHub detail dialog and English overview).
+
+## [0.1.0] — 2026-12-18
+
+First tagged release. Published assets: macOS DMG, Windows amd64/arm64
+installers, `SHA256SUMS.txt`.
+
+### Added
+
+- MyGo desktop shell with embedded React SPA and token-gated loopback host (`--serve`), host state persisted atomically in `state.json` (`0600`).
+- GitHub discovery feed with warm-paper editorial UI, five poster themes, README cover extraction, media/avatar allowlisted proxy, 24h/3d/7d windows and language/channel filters.
+- GitHub personal area: GitHub OAuth Device Flow (keychain-backed token), notifications read/read-all, review PRs, authored PRs, assigned issues, repositories.
+- README plain-text reader with AI analysis (Claude Code / Codex CLI auto-detection, configurable preference, fallback, 6h cache) and heuristic fallback.
+- Modal detail view with fixed-height adaptive layout, bookmark corner, copy link, star/fork counts; global keyboard shortcuts and command palette.
+- CI (lint/typecheck/test/build) and tag Release workflow producing flattened Windows installer artifacts with checksums.
+
+### Known limits
+
+- Windows installers are CI-built and were not exercised on a real Windows machine in 0.1.0.
+- macOS local builds are ad-hoc signed; Developer ID signing/notarization not configured.
+- AI README overviews render cleaned plain text, not full Markdown or remote images.

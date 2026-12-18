@@ -9,7 +9,8 @@
     "dev:web": "pnpm --filter @redcat/web dev",
     "build:web": "pnpm --filter @redcat/web build",
     "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "eslint .",
+    "check:i18n": "node web/scripts/check-i18n.mjs",
+    "lint": "node web/scripts/check-i18n.mjs && eslint .",
     "lint:go": "golangci-lint run ./...",
     "test": "pnpm typecheck && pnpm lint && go test ./..."
   },

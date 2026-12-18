@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/9Ashwin/redcat/internal/modules/aicli"
 	gh "github.com/9Ashwin/redcat/internal/modules/github"
 )
 
@@ -29,7 +28,7 @@ func sampleCards() []gh.Card {
 func TestDigestHeuristicRunCacheAndArchive(t *testing.T) {
 	dir := t.TempDir()
 	github := fakeDiscoverer{response: gh.DiscoverResponse{Cards: sampleCards()}}
-	service := NewService(github, (*aicli.Manager)(nil), dir)
+	service := NewService(github, nil, dir)
 	date := "2026-12-18"
 
 	value, err := service.Run(t.Context(), date, false)

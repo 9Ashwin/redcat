@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Search } from "lucide-react"
 import { Kbd } from "@redcat/ui"
+import { useI18n } from "../i18n"
 
 export interface PaletteCommand {
   id: string
@@ -19,6 +20,7 @@ export interface CommandPaletteProps {
 }
 
 export function CommandPalette({ open, onClose, commands, onSearch }: CommandPaletteProps) {
+  const { t } = useI18n()
   const [query, setQuery] = useState("")
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -43,7 +45,7 @@ export function CommandPalette({ open, onClose, commands, onSearch }: CommandPal
       return [
         {
           id: "__search",
-          label: `在发现中搜索 “${trimmed}”`,
+          label: t("palette.searchSuggestion", { query: trimmed }),
           hint: "Enter",
           icon: <Search aria-hidden className="h-4 w-4" />,
           run: () => onSearch(trimmed),
@@ -52,7 +54,7 @@ export function CommandPalette({ open, onClose, commands, onSearch }: CommandPal
       ]
     }
     return base
-  }, [commands, onSearch, trimmed])
+  }, [commands, onSearch, t, trimmed])
 
   if (!open) return null
 
@@ -78,7 +80,7 @@ export function CommandPalette({ open, onClose, commands, onSearch }: CommandPal
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="命令面板"
+        aria-label={t("palette.dialogAria")}
         className="rc-fade-enter w-full max-w-[560px] overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-[var(--shadow-panel)]"
       >
         <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-4 py-3">
@@ -105,8 +107,8 @@ export function CommandPalette({ open, onClose, commands, onSearch }: CommandPal
                 onClose()
               }
             }}
-            placeholder="搜索仓库，或输入一个命令…"
-            aria-label="命令或搜索"
+            placeholder={t("palette.inputPlaceholder")}
+            aria-label={t("palette.inputAria")}
             autoComplete="off"
             spellCheck={false}
             className="h-7 min-w-0 flex-1 bg-transparent text-[var(--text-base)] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)]"
@@ -114,9 +116,9 @@ export function CommandPalette({ open, onClose, commands, onSearch }: CommandPal
           <Kbd>Esc</Kbd>
         </div>
 
-        <div role="listbox" aria-label="命令" className="rc-scroll max-h-[46vh] overflow-y-auto p-1.5">
+        <div role="listbox" aria-label={t("palette.listAria")} className="rc-scroll max-h-[46vh] overflow-y-auto p-1.5">
           {filtered.length === 0 ? (
-            <div className="px-3 py-8 text-center text-[var(--text-sm)] text-[var(--ink-muted)]">没有匹配的命令</div>
+            <div className="px-3 py-8 text-center text-[var(--text-sm)] text-[var(--ink-muted)]">{t("palette.empty")}</div>
           ) : (
             filtered.map((command, index) => (
               <button
@@ -147,13 +149,13 @@ export function CommandPalette({ open, onClose, commands, onSearch }: CommandPal
 
         <div className="flex items-center gap-3 border-t border-[var(--border-subtle)] px-4 py-2 text-[11px] text-[var(--ink-muted)]">
           <span>
-            <Kbd>↑</Kbd> <Kbd>↓</Kbd> 选择
+            <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t("palette.hintSelect")}
           </span>
           <span>
-            <Kbd>↵</Kbd> 执行
+            <Kbd>↵</Kbd> {t("palette.hintRun")}
           </span>
           <span>
-            <Kbd>Esc</Kbd> 关闭
+            <Kbd>Esc</Kbd> {t("palette.hintClose")}
           </span>
         </div>
       </section>

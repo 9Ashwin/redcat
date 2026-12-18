@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react"
 import { Bot, Check, KeyRound, LoaderCircle, RefreshCw, Terminal, X } from "lucide-react"
 import { Button, cn, useToast } from "@redcat/ui"
-import { fetchAIProviders, saveAIProviders } from "../lib/api"
-import type { AIProvider, AIProvidersResponse } from "../lib/types"
+import { fetchAIProviders, fetchModelCatalog, saveAIProviders } from "../lib/api"
+import { formatError } from "../lib/errors"
+import type { AIProvider, AIProvidersResponse, CatalogModel } from "../lib/types"
+import { useI18n, type MessageKey, type TFunction } from "../i18n"
 
 interface AISettingsDialogProps {
   onClose: () => void
@@ -13,6 +15,7 @@ interface DraftProvider {
   binaryOverride: string
   model: string
   baseURL: string
+  protocol: string
   headersText: string
   apiKey: string
 }
@@ -46,6 +49,7 @@ function draftFrom(response: AIProvidersResponse): Record<string, DraftProvider>
       binaryOverride: provider.binaryOverride ?? "",
       model: provider.model ?? "",
       baseURL: provider.baseUrl ?? "",
+      protocol: provider.protocol ?? "openai",
       headersText: headersToText(provider.headers),
       apiKey: "",
     }
@@ -53,14 +57,20 @@ function draftFrom(response: AIProvidersResponse): Record<string, DraftProvider>
   return draft
 }
 
-function providerHint(provider: AIProvider): string {
+function providerHint(provider: AIProvider, t: TFunction): string {
   if (provider.kind === "api") {
-    return provider.baseUrl || "填写 OpenAI 兼容的 Base URL（通常以 /v1 结尾）"
+    return provider.baseUrl || t("ai.hintApiUrl")
   }
   if (provider.detected) return provider.binary ?? ""
-  if (provider.id === "claude") return "未在 PATH / ~/.local/bin 找到 claude；安装并执行 claude auth login。"
-  if (provider.id === "opencode") return "未在 PATH / ~/.local/bin 找到 opencode；安装并完成 opencode auth login。"
-  return "未在 PATH / ~/.local/bin 找到 codex；安装并执行 codex login。"
+  if (provider.id === "claude") return t("ai.hintClaudeMissing")
+  if (provider.id === "opencode") return t("ai.hintOpencodeMissing")
+  if (provider.id === "agy") return t("ai.hintAgyMissing")
+  return t("ai.hintCodexMissing")
+}
+
+function providerLabel(provider: AIProvider, t: TFunction): string {
+  if (provider.kind === "api") return t("ai.providerLabelApi")
+  return provider.label
 }
 
 function ProviderIcon({ id, api }: { id: string; api: boolean }) {
@@ -69,15 +79,43 @@ function ProviderIcon({ id, api }: { id: string; api: boolean }) {
   return <Terminal aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
 }
 
+function defaultBaseURL(protocol: string): string {
+  switch (protocol) {
+    case "anthropic":
+      return "https://api.anthropic.com"
+    case "gemini":
+      return "https://generativelanguage.googleapis.com/v1beta"
+    default:
+      return "https://api.openai.com/v1"
+  }
+}
+
+function modelPlaceholder(protocol: string): string {
+  switch (protocol) {
+    case "anthropic":
+      return "claude-sonnet-4-6"
+    case "gemini":
+      return "gemini-2.5-flash"
+    default:
+      return "gpt-4.1-mini / deepseek-chat"
+  }
+}
+
 export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
   const { toast } = useToast()
+  const { t } = useI18n()
   const [data, setData] = useState<AIProvidersResponse | null>(null)
   const [draft, setDraft] = useState<Record<string, DraftProvider>>({})
   const [preferred, setPreferred] = useState("auto")
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ value: unknown; fallback: MessageKey } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [catalogModels, setCatalogModels] = useState<CatalogModel[]>([])
+  const [catalogState, setCatalogState] = useState<"idle" | "loading" | "ready" | "error">("idle")
+
+  const apiProvider = data?.providers.find((provider) => provider.kind === "api")
+  const apiProtocol = apiProvider ? (draft[apiProvider.id]?.protocol ?? apiProvider.protocol ?? "openai") : ""
 
   useEffect(() => {
     let cancelled = false
@@ -91,7 +129,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
         setPreferred(response.preferred || "auto")
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "读取 AI 工具失败")
+        if (!cancelled) setError({ value: err, fallback: "ai.loadFailed" })
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -100,6 +138,24 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
       cancelled = true
     }
   }, [reloadKey])
+
+  useEffect(() => {
+    if (!apiProtocol) return
+    const controller = new AbortController()
+    setCatalogState("loading")
+    fetchModelCatalog(apiProtocol, controller.signal)
+      .then((response) => {
+        if (controller.signal.aborted) return
+        setCatalogModels(response.providers[0]?.models ?? [])
+        setCatalogState("ready")
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setCatalogModels([])
+        setCatalogState("error")
+      })
+    return () => controller.abort()
+  }, [apiProtocol])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -123,7 +179,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
         data.providers.map((provider) => {
           const entry =
             draft[provider.id] ??
-            { enabled: provider.enabled, binaryOverride: "", model: "", baseURL: "", headersText: "", apiKey: "" }
+            { enabled: provider.enabled, binaryOverride: "", model: "", baseURL: "", protocol: "openai", headersText: "", apiKey: "" }
           const base = {
             id: provider.id,
             enabled: provider.kind === "api" ? entry.enabled : provider.detected ? entry.enabled : provider.enabled || entry.enabled,
@@ -132,6 +188,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
           if (provider.kind === "api") {
             return {
               ...base,
+              protocol: entry.protocol,
               baseUrl: entry.baseURL.trim(),
               headers: parseHeaders(entry.headersText),
               ...(entry.apiKey.trim() ? { apiKey: entry.apiKey.trim() } : {}),
@@ -143,19 +200,22 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
       setData(response)
       setDraft(draftFrom(response))
       setPreferred(response.preferred || "auto")
-      toast("模型提供商配置已保存", { tone: "success" })
+      setError(null)
+      toast(t("ai.toastSaved"), { tone: "success" })
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存模型提供商配置失败")
+      setError({ value: err, fallback: "ai.saveFailed" })
     } finally {
       setSaving(false)
     }
   }
 
+  const errorMessage = error ? formatError(error.value, t, error.fallback) : null
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="AI 分析工具设置"
+      aria-label={t("ai.dialogAria")}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -168,15 +228,15 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
               <Bot aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </span>
             <div>
-              <h2 className="text-[19px] leading-tight font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">模型提供商</h2>
+              <h2 className="text-[19px] leading-tight font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{t("ai.title")}</h2>
               <p className="mt-1 text-[var(--text-xs)] leading-relaxed text-[var(--ink-secondary)]">
-                自动发现本机 Claude Code / Codex / OpenCode CLI，也可以直连自有 API Key 的 OpenAI 兼容服务；用于详情页的 README 速读与 AI 日报。
+                {t("ai.subtitle")}
               </p>
             </div>
           </div>
           <button
             type="button"
-            aria-label="关闭 AI 工具设置"
+            aria-label={t("ai.closeAria")}
             onClick={onClose}
             className="rc-transition flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
           >
@@ -188,28 +248,33 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
           {loading && !data ? (
             <div className="flex items-center gap-2 py-8 text-[var(--text-sm)] text-[var(--ink-muted)]">
               <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
-              正在检测本机 CLI 与模型配置…
+              {t("ai.loading")}
             </div>
           ) : null}
 
           {data ? (
             <>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+                <span className="font-medium text-[var(--ink-primary)]">{t("ai.onboardingTitle")}</span>
+                <span>{t("ai.onboardingSteps")}</span>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] px-3.5 py-3">
                 <div>
-                  <div className="text-[var(--text-sm)] font-medium text-[var(--ink-primary)]">首选分析工具</div>
-                  <div className="mt-0.5 text-[11px] text-[var(--ink-muted)]">首选不可用或失败时，会自动尝试其它已启用且可用的提供商。</div>
+                  <div className="text-[var(--text-sm)] font-medium text-[var(--ink-primary)]">{t("ai.preferredTitle")}</div>
+                  <div className="mt-0.5 text-[11px] text-[var(--ink-muted)]">{t("ai.preferredHint")}</div>
                 </div>
                 <select
-                  aria-label="首选 AI 工具"
+                  aria-label={t("ai.preferredAria")}
                   value={preferred}
                   onChange={(event) => setPreferred(event.target.value)}
                   className="h-8 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[var(--text-xs)] text-[var(--ink-primary)] outline-none"
                 >
-                  <option value="auto">自动（CLI 优先，最后 API）</option>
+                  <option value="auto">{t("ai.preferredAuto")}</option>
                   <option value="claude">Claude Code</option>
                   <option value="codex">Codex CLI</option>
                   <option value="opencode">OpenCode</option>
-                  <option value="api">OpenAI 兼容 API</option>
+                  <option value="agy">{t("ai.preferredAgy")}</option>
+                  <option value="api">{t("ai.preferredApi")}</option>
                 </select>
               </div>
 
@@ -217,7 +282,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
                 const api = provider.kind === "api"
                 const entry =
                   draft[provider.id] ??
-                  { enabled: provider.enabled, binaryOverride: "", model: "", baseURL: "", headersText: "", apiKey: "" }
+                  { enabled: provider.enabled, binaryOverride: "", model: "", baseURL: "", protocol: "openai", headersText: "", apiKey: "" }
                 const checked = api ? entry.enabled : provider.detected && entry.enabled
                 return (
                   <section
@@ -241,22 +306,26 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
                         </span>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-[var(--text-md)] font-semibold text-[var(--ink-primary)]">{provider.label}</h3>
+                            <h3 className="text-[var(--text-md)] font-semibold text-[var(--ink-primary)]">{providerLabel(provider, t)}</h3>
                             {provider.detected ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--accent)]">
                                 <Check aria-hidden="true" className="h-3 w-3" />
-                                {api ? "已配置 API" : provider.source === "custom" ? "自定义路径已导入" : "已自动发现并导入"}
+                                {api
+                                  ? t("ai.statusApiConfigured")
+                                  : entry.enabled
+                                    ? t("ai.statusImported")
+                                    : t("ai.statusDiscovered")}
                               </span>
                             ) : (
                               <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10.5px] text-[var(--ink-muted)]">
-                                {api ? "未配置 API" : "未检测到"}
+                                {api ? t("ai.statusApiUnconfigured") : t("ai.statusNotDetected")}
                               </span>
                             )}
                           </div>
                           <div className="mt-1 break-all font-mono text-[11px] leading-relaxed text-[var(--ink-muted)]">
-                            {providerHint(provider)}
+                            {providerHint(provider, t)}
                             {provider.version ? ` · ${provider.version}` : ""}
-                            {api && provider.hasApiKey ? " · API Key 已保存在系统钥匙串" : ""}
+                            {api && provider.hasApiKey ? t("ai.hasKeySuffix") : ""}
                           </div>
                         </div>
                       </div>
@@ -265,7 +334,13 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
                           "flex shrink-0 items-center gap-1.5 text-[var(--text-xs)]",
                           api || provider.detected ? "cursor-pointer text-[var(--ink-secondary)]" : "cursor-not-allowed text-[var(--ink-muted)]",
                         )}
-                        title={api ? "启用这个 API 提供商" : provider.detected ? "取消勾选后不参与分析" : "检测到 CLI 后会自动启用"}
+                        title={
+                          api
+                            ? t("ai.enableTitleApi")
+                            : provider.detected
+                              ? t("ai.enableTitleDetected")
+                              : t("ai.enableTitleUndetected")
+                        }
                       >
                         <input
                           type="checkbox"
@@ -274,7 +349,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
                           onChange={(event) => updateDraft(provider.id, { enabled: event.target.checked })}
                           className="accent-[var(--accent)]"
                         />
-                        启用
+                        {api || !provider.detected || entry.enabled ? t("ai.enable") : t("ai.importEnable")}
                       </label>
                     </div>
 
@@ -282,23 +357,33 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
                       <div className="mt-3 space-y-2">
                         <div className="grid gap-2 sm:grid-cols-2">
                           <label className="block">
+                            <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">{t("ai.protocolLabel")}</span>
+                            <select
+                              aria-label={t("ai.protocolLabel")}
+                              value={entry.protocol || "openai"}
+                              onChange={(event) => {
+                                const protocol = event.target.value
+                                const currentBase = entry.baseURL.trim()
+                                const nextBase =
+                                  !currentBase || currentBase === defaultBaseURL(entry.protocol || "openai")
+                                    ? defaultBaseURL(protocol)
+                                    : currentBase
+                                updateDraft(provider.id, { protocol, baseURL: nextBase })
+                              }}
+                              className="h-8 w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent)]"
+                            >
+                              <option value="openai">{t("ai.protocolOpenAI")}</option>
+                              <option value="anthropic">{t("ai.protocolAnthropic")}</option>
+                              <option value="gemini">{t("ai.protocolGemini")}</option>
+                            </select>
+                          </label>
+                          <label className="block">
                             <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">Base URL</span>
                             <input
                               type="text"
                               value={entry.baseURL}
                               onChange={(event) => updateDraft(provider.id, { baseURL: event.target.value })}
-                              placeholder="https://api.openai.com/v1"
-                              spellCheck={false}
-                              className="h-8 w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-[11px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)]"
-                            />
-                          </label>
-                          <label className="block">
-                            <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">模型</span>
-                            <input
-                              type="text"
-                              value={entry.model}
-                              onChange={(event) => updateDraft(provider.id, { model: event.target.value })}
-                              placeholder="gpt-4.1-mini / deepseek-chat"
+                              placeholder={defaultBaseURL(entry.protocol || "openai")}
                               spellCheck={false}
                               className="h-8 w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-[11px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)]"
                             />
@@ -306,37 +391,66 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
                         </div>
                         <div className="grid gap-2 sm:grid-cols-2">
                           <label className="block">
-                            <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">API Key（只写，保存到系统钥匙串）</span>
+                            <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">{t("ai.modelLabel")}</span>
+                            <input
+                              type="text"
+                              value={entry.model}
+                              onChange={(event) => updateDraft(provider.id, { model: event.target.value })}
+                              list={`catalog-models-${provider.id}`}
+                              placeholder={modelPlaceholder(entry.protocol || "openai")}
+                              spellCheck={false}
+                              className="h-8 w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-[11px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)]"
+                            />
+                            <datalist id={`catalog-models-${provider.id}`}>
+                              {catalogModels.map((model) => (
+                                <option key={model.id} value={model.id}>
+                                  {model.name}
+                                  {model.context ? ` · ${Math.round(model.context / 1000)}k` : ""}
+                                </option>
+                              ))}
+                            </datalist>
+                            <span className="mt-1 block text-[10px] text-[var(--ink-muted)]">
+                              {catalogState === "loading"
+                                ? t("ai.catalogLoading")
+                                : catalogState === "error"
+                                  ? t("ai.catalogUnavailable")
+                                  : catalogState === "ready"
+                                    ? t("ai.catalogReady", { count: catalogModels.length })
+                                    : ""}
+                            </span>
+                          </label>
+                          <label className="block">
+                            <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">{t("ai.apiKeyLabel")}</span>
                             <input
                               type="password"
                               value={entry.apiKey}
                               onChange={(event) => updateDraft(provider.id, { apiKey: event.target.value })}
-                              placeholder={provider.hasApiKey ? "已保存（留空不修改）" : "sk-…"}
+                              placeholder={provider.hasApiKey ? t("ai.apiKeyPlaceholderSaved") : t("ai.apiKeyPlaceholderNew")}
                               autoComplete="off"
                               spellCheck={false}
                               className="h-8 w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-[11px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)]"
                             />
                           </label>
-                          <label className="block">
-                            <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">自定义请求头（每行 Name: Value，可留空）</span>
+                        </div>
+                        <label className="block">
+                            <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">{t("ai.headersLabel")}</span>
                             <textarea
                               value={entry.headersText}
                               onChange={(event) => updateDraft(provider.id, { headersText: event.target.value })}
-                              placeholder={"x-custom-header: value\nx-opencode-client: redcat"}
+                              placeholder={t("ai.headersPlaceholder")}
                               rows={2}
                               spellCheck={false}
                               className="min-h-[52px] w-full resize-y rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-[11px] leading-[1.5] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)]"
                             />
                           </label>
-                        </div>
                         <p className="text-[10.5px] leading-relaxed text-[var(--ink-muted)]">
-                          API Key 经 host 存入系统钥匙串，接口不会回传明文。OpenCode Zen 或自建网关若要求额外鉴权头，在这里逐行填写；同时支持自定义 Authorization。
+                          {t("ai.apiNote")}
                         </p>
                       </div>
                     ) : (
                       <div className="mt-3 grid gap-2 sm:grid-cols-2">
                         <label className="block">
-                          <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">自定义可执行文件路径（留空自动发现）</span>
+                          <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">{t("ai.binaryLabel")}</span>
                           <input
                             type="text"
                             value={entry.binaryOverride}
@@ -347,17 +461,19 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
                           />
                         </label>
                         <label className="block">
-                          <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">模型（留空使用 CLI 默认）</span>
+                          <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">{t("ai.modelLabelCli")}</span>
                           <input
                             type="text"
                             value={entry.model}
                             onChange={(event) => updateDraft(provider.id, { model: event.target.value })}
                             placeholder={
                               provider.id === "claude"
-                                ? "例如 claude-sonnet-4-6"
+                                ? t("ai.modelPlaceholderClaude")
                                 : provider.id === "opencode"
-                                  ? "provider/model，例如 anthropic/claude-sonnet-4"
-                                  : "例如 gpt-5-codex"
+                                  ? t("ai.modelPlaceholderOpencode")
+                                  : provider.id === "agy"
+                                    ? t("ai.modelPlaceholderAgy")
+                                    : t("ai.modelPlaceholderCodex")
                             }
                             spellCheck={false}
                             className="h-8 w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-[11px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)]"
@@ -365,7 +481,12 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
                         </label>
                         {provider.id === "opencode" ? (
                           <p className="text-[10.5px] leading-relaxed text-[var(--ink-muted)] sm:col-span-2">
-                            OpenCode 的 provider、模型与请求头沿用其自身的 <code className="rc-mono">opencode.json / opencode.jsonc</code> 配置（或环境变量）；redcat 只调用 <code className="rc-mono">opencode run --model …</code>，不改写其配置。
+                            {t("ai.opencodeNoteBefore")} <code className="rc-mono">opencode.json / opencode.jsonc</code> {t("ai.opencodeNoteMiddle")} <code className="rc-mono">opencode run --model …</code>{t("ai.opencodeNoteAfter")}
+                          </p>
+                        ) : null}
+                        {provider.id === "agy" ? (
+                          <p className="text-[10.5px] leading-relaxed text-[var(--ink-muted)] sm:col-span-2">
+                            {t("ai.agyNote")}
                           </p>
                         ) : null}
                       </div>
@@ -375,14 +496,14 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
               })}
 
               <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
-                CLI 各自使用本机已有登录（Claude Code / Codex / OpenCode），redcat 只读取它们的文本输出，不读取或保存这些 CLI 的 token；API Key 仅保存在 host 侧系统钥匙串。
+                {t("ai.footerNote")}
               </p>
             </>
           ) : null}
 
-          {error ? (
+          {errorMessage ? (
             <p role="alert" className="rounded-[var(--radius-control)] bg-[var(--accent-soft)] px-3 py-2 text-[var(--text-xs)] text-[var(--status-danger)]">
-              {error}
+              {errorMessage}
             </p>
           ) : null}
         </div>
@@ -395,11 +516,11 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
             disabled={loading || saving}
             onClick={() => setReloadKey((value) => value + 1)}
           >
-            重新检测
+            {t("ai.detectAgain")}
           </Button>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="ghost" onClick={onClose}>
-              关闭
+              {t("common.close")}
             </Button>
             <Button
               size="sm"
@@ -409,7 +530,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
               onClick={() => void handleSave()}
               className="rounded-full px-4"
             >
-              保存配置
+              {t("ai.save")}
             </Button>
           </div>
         </footer>

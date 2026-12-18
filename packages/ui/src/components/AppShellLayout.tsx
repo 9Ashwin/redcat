@@ -4,7 +4,7 @@ import { cn } from "../cn"
 export interface AppShellLayoutProps {
   /** Brand, primary navigation and account/actions; rendered in the 208px rail. */
   sidebar: ReactNode
-  /** Optional fixed area above the content. New Xiaohongshu screens usually omit it. */
+  /** Optional fixed area above the content. New editorial screens usually omit it. */
   topbar?: ReactNode
   children: ReactNode
   /** Optional legacy right-hand drawer; the editorial detail uses a modal instead. */

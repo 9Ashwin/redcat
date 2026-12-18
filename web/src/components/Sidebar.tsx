@@ -1,24 +1,24 @@
 import type { ReactNode } from "react"
 import {
   Bell,
-  Bot,
   Bookmark,
   CircleDot,
   Compass,
   GitCommit,
+  GitBranch,
   GitPullRequest,
   KeyRound,
-  Moon,
+  LayoutDashboard,
   Newspaper,
-  RefreshCw,
+  Settings,
   Sparkles,
-  Sun,
   Users,
 } from "lucide-react"
 import { cn, type Theme } from "@redcat/ui"
 import { mediaSrc } from "../lib/api"
 import type { GitHubProfile, PluginManifest, Primary } from "../lib/types"
 import { brandMarkLarge, brandMarkOnDark } from "../brand"
+import { useI18n, type TFunction } from "../i18n"
 
 export interface SidebarProps {
   primary: Primary
@@ -28,10 +28,7 @@ export interface SidebarProps {
   profileLoading?: boolean
   onProfileClick: () => void
   theme: Theme
-  onToggleTheme: () => void
-  onRefresh: () => void
-  refreshing?: boolean
-  onOpenAI: () => void
+  onOpenSettings: () => void
   plugins?: PluginManifest[]
 }
 
@@ -82,17 +79,22 @@ function ProfileRow({
   active: boolean
   onClick: () => void
 }) {
+  const { t } = useI18n()
   const authenticated = Boolean(profile?.authenticated)
   const login = profile?.login?.trim() ?? ""
   const avatar = mediaSrc(profile?.avatarUrl)
-  const label = authenticated ? login || "已连接 GitHub" : loading ? "读取 GitHub…" : "连接 GitHub"
+  const label = authenticated
+    ? login || t("sidebar.connected")
+    : loading
+      ? t("sidebar.loadingGitHub")
+      : t("common.connectGitHub")
 
   return (
     <button
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      title={authenticated ? `@${login} · 最近更新的仓库` : "连接 GitHub"}
+      title={authenticated ? t("sidebar.profileTitleConnected", { login }) : t("common.connectGitHub")}
       className={cn(
         "rc-transition flex h-11 w-full items-center gap-2.5 rounded-full px-3 text-left text-[var(--text-sm)]",
         active
@@ -122,6 +124,12 @@ function ProfileRow({
   )
 }
 
+function pluginLabel(plugin: PluginManifest, t: TFunction): string {
+  if (plugin.id === "github") return t("plugins.github.name")
+  if (plugin.id === "ai-digest") return t("plugins.aiDigest.name")
+  return plugin.name
+}
+
 export function Sidebar({
   primary,
   onPrimaryChange,
@@ -130,13 +138,14 @@ export function Sidebar({
   profileLoading = false,
   onProfileClick,
   theme,
-  onToggleTheme,
-  onRefresh,
-  refreshing = false,
-  onOpenAI,
+  onOpenSettings,
   plugins = [],
 }: SidebarProps) {
-  const discoverActive = primary === "home" || primary === "following" || primary === "latest" || primary === "saved"
+  const { t } = useI18n()
+  const activePluginId =
+    plugins.find((plugin) => plugin.primary === primary)?.id ??
+    (plugins.length === 0 || (primary !== "digest" && primary !== "overview") ? "github" : "")
+  const showGitHubNav = activePluginId === "github"
 
   return (
     <div className="flex h-full min-h-0 flex-col px-3 pt-5 pb-4">
@@ -150,64 +159,99 @@ export function Sidebar({
           draggable={false}
         />
         <div className="min-w-0">
-          <div className="text-[19px] leading-none font-bold tracking-[-0.03em] text-[var(--ink-primary)]">redcat</div>
-          <div className="mt-1 text-[11px] leading-none text-[var(--ink-muted)]">小红猫 · 刷 GitHub</div>
+          <div className="text-[19px] leading-none font-bold tracking-[-0.03em] text-[var(--ink-primary)]">
+            {t("brand.name")}
+          </div>
+          <div className="mt-1 text-[11px] leading-none text-[var(--ink-muted)]">{t("brand.tagline")}</div>
         </div>
       </div>
 
-      <nav aria-label="主导航" className="rc-scroll min-h-0 flex-1 overflow-y-auto">
+      <nav aria-label={t("sidebar.mainNav")} className="rc-scroll min-h-0 flex-1 overflow-y-auto">
+        <p className="px-4 pb-1.5 text-[11px] font-medium tracking-[0.12em] text-[var(--ink-muted)]">
+          {t("sidebar.workspacePlugins")}
+        </p>
+        <div className="space-y-1">
+          <NavRow
+            active={primary === "overview"}
+            icon={<LayoutDashboard {...iconProps} />}
+            label={t("sidebar.overview")}
+            onClick={() => onPrimaryChange("overview")}
+          />
+          {plugins.map((plugin) => (
+            <NavRow
+              key={plugin.id}
+              active={activePluginId === plugin.id}
+              icon={
+                plugin.icon === "github" ? (
+                  <GitBranch {...iconProps} />
+                ) : plugin.icon === "newspaper" ? (
+                  <Newspaper {...iconProps} />
+                ) : (
+                  <Sparkles {...iconProps} />
+                )
+              }
+              label={pluginLabel(plugin, t)}
+              onClick={() => onPrimaryChange(plugin.primary as Primary)}
+            />
+          ))}
+        </div>
+
+        {showGitHubNav ? (
+          <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
         <div className="space-y-1">
           <NavRow
             active={primary === "home"}
             icon={<Compass {...iconProps} />}
-            label="首页"
+            label={t("sidebar.home")}
             onClick={() => onPrimaryChange("home")}
           />
           <NavRow
             active={primary === "following"}
             icon={<Users {...iconProps} />}
-            label="关注"
+            label={t("sidebar.following")}
             onClick={() => onPrimaryChange("following")}
           />
           <NavRow
             active={primary === "latest"}
             icon={<Sparkles {...iconProps} />}
-            label="最新"
+            label={t("sidebar.latest")}
             onClick={() => onPrimaryChange("latest")}
           />
           <NavRow
             active={primary === "saved"}
             icon={<Bookmark {...iconProps} />}
-            label="收藏"
+            label={t("sidebar.saved")}
             onClick={() => onPrimaryChange("saved")}
           />
         </div>
 
-        <p className="px-4 pt-5 pb-1.5 text-[11px] font-medium tracking-[0.12em] text-[var(--ink-muted)]">我的 GitHub</p>
+        <p className="px-4 pt-5 pb-1.5 text-[11px] font-medium tracking-[0.12em] text-[var(--ink-muted)]">
+          {t("sidebar.myGitHub")}
+        </p>
         <div className="space-y-1">
           <NavRow
             active={primary === "notifications"}
             icon={<Bell {...iconProps} />}
-            label="通知"
+            label={t("sidebar.notifications")}
             count={unread}
             onClick={() => onPrimaryChange("notifications")}
           />
           <NavRow
             active={primary === "review"}
             icon={<GitPullRequest {...iconProps} />}
-            label="待审 PR"
+            label={t("sidebar.review")}
             onClick={() => onPrimaryChange("review")}
           />
           <NavRow
             active={primary === "authored"}
             icon={<GitCommit {...iconProps} />}
-            label="我的 PR"
+            label={t("sidebar.authored")}
             onClick={() => onPrimaryChange("authored")}
           />
           <NavRow
             active={primary === "issues"}
             icon={<CircleDot {...iconProps} />}
-            label="Issue"
+            label={t("sidebar.issues")}
             onClick={() => onPrimaryChange("issues")}
           />
           <ProfileRow
@@ -218,56 +262,20 @@ export function Sidebar({
           />
         </div>
 
-        {plugins.length > 0 ? (
-          <>
-            <p className="px-4 pt-5 pb-1.5 text-[11px] font-medium tracking-[0.12em] text-[var(--ink-muted)]">插件</p>
-            <div className="space-y-1">
-              {plugins.filter((plugin) => plugin.id !== "github").map((plugin) => (
-                <NavRow
-                  key={plugin.id}
-                  active={primary === plugin.primary}
-                  icon={plugin.icon === "newspaper" ? <Newspaper {...iconProps} /> : <Sparkles {...iconProps} />}
-                  label={plugin.name}
-                  onClick={() => onPrimaryChange(plugin.primary as Primary)}
-                />
-              ))}
-            </div>
-          </>
+          </div>
         ) : null}
       </nav>
 
       <div className="mt-3 shrink-0 space-y-1 border-t border-[var(--border-subtle)] pt-3">
         <button
           type="button"
-          onClick={onOpenAI}
+          onClick={onOpenSettings}
           className="rc-transition flex h-9 w-full items-center gap-3 rounded-full px-4 text-left text-[var(--text-sm)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
         >
-          <Bot aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.75} />
-          <span>AI 分析工具</span>
+          <Settings aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.75} />
+          <span>{t("sidebar.settings")}</span>
         </button>
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={refreshing}
-          className="rc-transition flex h-9 w-full items-center gap-3 rounded-full px-4 text-left text-[var(--text-sm)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-60"
-        >
-          <RefreshCw aria-hidden="true" className={cn("h-[15px] w-[15px]", refreshing && "animate-spin")} strokeWidth={1.75} />
-          <span>{primary === "digest" ? "刷新日报" : discoverActive ? "刷新推荐" : "刷新 GitHub"}</span>
-        </button>
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
-          className="rc-transition flex h-9 w-full items-center gap-3 rounded-full px-4 text-left text-[var(--text-sm)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
-        >
-          {theme === "dark" ? (
-            <Sun aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.75} />
-          ) : (
-            <Moon aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.75} />
-          )}
-          <span>{theme === "dark" ? "浅色外观" : "深色外观"}</span>
-        </button>
-        <div className="px-4 pt-1 font-mono text-[10.5px] text-[var(--ink-muted)]">v0.1.0 · 本地优先</div>
+        <div className="px-4 pt-1 font-mono text-[10.5px] text-[var(--ink-muted)]">{t("sidebar.localFirst")}</div>
       </div>
     </div>
   )

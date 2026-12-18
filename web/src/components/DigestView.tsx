@@ -2,8 +2,11 @@ import { useEffect, useState } from "react"
 import { BrainCircuit, CalendarDays, ExternalLink, Heart, LoaderCircle, Newspaper, RefreshCw, Sparkles } from "lucide-react"
 import { Button, cn } from "@redcat/ui"
 import { fetchDigest, fetchDigestArchive, runDigest } from "../lib/api"
-import { formatDateTime } from "../lib/format"
+import { categoryLabel, digestReasonLabel } from "../lib/display"
+import { formatError } from "../lib/errors"
+import { formatDateTime, formatNumber } from "../lib/format"
 import type { DailyDigest, DigestArchiveEntry } from "../lib/types"
+import { useI18n, type MessageKey, type TFunction } from "../i18n"
 
 interface DigestViewProps {
   refreshNonce: number
@@ -11,7 +14,7 @@ interface DigestViewProps {
   onOpenSettings: () => void
 }
 
-function engineLabel(engine: string): string {
+function engineLabel(engine: string, t: TFunction): string {
   switch (engine) {
     case "claude":
       return "Claude Code"
@@ -19,25 +22,24 @@ function engineLabel(engine: string): string {
       return "Codex CLI"
     case "opencode":
       return "OpenCode"
+    case "agy":
+      return "Antigravity (agy)"
     case "api":
-      return "自定义 API"
+      return t("digest.engineApi")
     default:
-      return "规则整理"
+      return t("digest.engineHeuristic")
   }
 }
 
-function formatNumber(value: number): string {
-  return value.toLocaleString("zh-CN")
-}
-
 export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestViewProps) {
+  const { locale, t } = useI18n()
   const [selectedDate, setSelectedDate] = useState("")
   const [date, setDate] = useState("")
   const [digest, setDigest] = useState<DailyDigest | null>(null)
   const [exists, setExists] = useState(false)
   const [loading, setLoading] = useState(true)
   const [running, setRunning] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ value: unknown; fallback: MessageKey } | null>(null)
   const [archive, setArchive] = useState<DigestArchiveEntry[]>([])
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -54,7 +56,7 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
-        setError(err instanceof Error ? err.message : "读取 AI 日报失败")
+        setError({ value: err, fallback: "digest.loadFailed" })
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
@@ -81,7 +83,7 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
       setExists(true)
       setReloadKey((value) => value + 1)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "生成 AI 日报失败，请稍后重试")
+      setError({ value: err, fallback: "digest.runFailed" })
     } finally {
       setRunning(false)
     }
@@ -89,6 +91,7 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
 
   const isToday = !selectedDate
   const archiveDates = archive.filter((item) => item.date !== date)
+  const errorMessage = error ? formatError(error.value, t, error.fallback) : null
 
   return (
     <div className="rc-scroll h-full overflow-y-auto">
@@ -100,11 +103,13 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] text-[var(--ink-primary)]">AI 日报</h1>
-                <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--ink-muted)]">插件 · v0.1.0</span>
+                <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.025em] text-[var(--ink-primary)]">{t("digest.title")}</h1>
+                <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--ink-muted)]">
+                  {t("digest.versionBadge")}
+                </span>
               </div>
               <p className="mt-1 text-[var(--text-sm)] text-[var(--ink-secondary)]">
-                每天一份 GitHub 开源项目速览，由你配置的 AI 分析工具编辑整理。
+                {t("digest.subtitle")}
               </p>
             </div>
           </div>
@@ -112,12 +117,12 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
             <label className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 text-[var(--text-xs)] text-[var(--ink-secondary)]">
               <CalendarDays aria-hidden="true" className="h-3.5 w-3.5" />
               <select
-                aria-label="选择日报日期"
+                aria-label={t("digest.chooseDateAria")}
                 value={selectedDate}
                 onChange={(event) => setSelectedDate(event.target.value)}
                 className="cursor-pointer bg-transparent outline-none"
               >
-                <option value="">今天{date ? ` · ${date}` : ""}</option>
+                <option value="">{t("digest.today")}{date ? ` · ${date}` : ""}</option>
                 {archiveDates.map((item) => (
                   <option key={item.date} value={item.date}>
                     {item.date}
@@ -133,16 +138,16 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
               onClick={() => setReloadKey((value) => value + 1)}
               className="rounded-full"
             >
-              刷新
+              {t("common.refresh")}
             </Button>
           </div>
         </header>
 
-        {error ? (
+        {errorMessage ? (
           <div role="alert" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-[var(--text-sm)] text-[var(--status-danger)]">
-            <span>{error}</span>
+            <span>{errorMessage}</span>
             <Button size="sm" variant="secondary" onClick={() => setReloadKey((value) => value + 1)}>
-              重试
+              {t("common.retry")}
             </Button>
           </div>
         ) : null}
@@ -163,10 +168,10 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
               <Sparkles aria-hidden="true" className="h-6 w-6" strokeWidth={1.6} />
             </span>
             <h2 className="mt-4 text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
-              {isToday ? "今天还没有 AI 日报" : `${selectedDate} 没有日报存档`}
+              {isToday ? t("digest.emptyTodayTitle") : t("digest.emptyArchiveTitle", { date: selectedDate })}
             </h2>
             <p className="mt-2 max-w-[480px] text-[var(--text-sm)] leading-relaxed text-[var(--ink-secondary)]">
-              生成时 redcat 会从过去 24 小时的 GitHub 新仓库里挑出候选，再交给首选模型洞察编辑成 4–8 条重点。没有可用模型时会退回规则榜单。
+              {t("digest.emptyBody")}
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
               <Button
@@ -176,21 +181,21 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
                 onClick={() => void handleRun()}
                 className="rounded-full px-5"
               >
-                {isToday ? "生成今日 AI 日报" : "请回到今天生成"}
+                {isToday ? t("digest.generateToday") : t("digest.returnToday")}
               </Button>
               <Button variant="ghost" onClick={onOpenSettings} className="rounded-full">
-                配置模型提供商
+                {t("digest.configure")}
               </Button>
             </div>
-            <p className="mt-3 text-[11px] text-[var(--ink-muted)]">生成一次通常需要 10–60 秒，可随时离开页面；完成后写入本机日报存档。</p>
+            <p className="mt-3 text-[11px] text-[var(--ink-muted)]">{t("digest.durationNote")}</p>
           </section>
         ) : null}
 
         {running ? (
           <section className="mt-6 flex flex-col items-center justify-center rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-16 text-center">
             <LoaderCircle aria-hidden="true" className="h-7 w-7 animate-spin text-[var(--accent)]" />
-            <h2 className="mt-4 text-[18px] font-semibold text-[var(--ink-primary)]">正在生成 AI 日报…</h2>
-            <p className="mt-1.5 text-[var(--text-sm)] text-[var(--ink-secondary)]">正在读取今日候选项目，并请首选模型挑选重点。</p>
+            <h2 className="mt-4 text-[18px] font-semibold text-[var(--ink-primary)]">{t("digest.runningTitle")}</h2>
+            <p className="mt-1.5 text-[var(--text-sm)] text-[var(--ink-secondary)]">{t("digest.runningBody")}</p>
           </section>
         ) : null}
 
@@ -200,12 +205,12 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
               <div className="border-b border-[var(--border-subtle)] px-6 py-6 md:px-8 md:py-7">
                 <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--ink-muted)]">
                   <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-medium text-[var(--accent)]">
-                    {engineLabel(digest.engine)}
+                    {engineLabel(digest.engine, t)}
                   </span>
                   <span className="rc-tabular">{digest.date}</span>
                   <span>·</span>
-                  <span>生成于 {formatDateTime(digest.generatedAt)}</span>
-                  {digest.cached ? <span>· 已存档</span> : null}
+                  <span>{t("digest.generatedAt", { time: formatDateTime(digest.generatedAt, locale) })}</span>
+                  {digest.cached ? <span>{t("digest.archived")}</span> : null}
                 </div>
                 <h2 className="mt-3 text-[26px] leading-[1.3] font-semibold tracking-[-0.025em] text-[var(--ink-primary)] md:text-[30px]">
                   {digest.title}
@@ -221,9 +226,9 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
                 ) : null}
                 {digest.engine === "heuristic" ? (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-[12px] text-[var(--ink-muted)]">
-                    <span>AI 模型暂不可用，这份日报由规则榜单生成；配置可用模型后可重新生成。</span>
+                    <span>{t("digest.heuristicNote")}</span>
                     <button type="button" onClick={onOpenSettings} className="shrink-0 text-[var(--link)] hover:underline">
-                      配置模型提供商
+                      {t("digest.configure")}
                     </button>
                   </div>
                 ) : null}
@@ -232,9 +237,9 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
                 <div className="mb-3 flex items-center justify-between text-[12px] text-[var(--ink-muted)]">
                   <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-secondary)]">
                     <BrainCircuit aria-hidden="true" className="h-3.5 w-3.5" />
-                    今日精选
+                    {t("digest.highlightsTitle")}
                   </span>
-                  <span className="rc-tabular">{digest.highlights.length} 个项目</span>
+                  <span className="rc-tabular">{t("digest.highlightsCount", { count: digest.highlights.length })}</span>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {digest.highlights.map((item, index) => (
@@ -245,24 +250,28 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
                       <div className="flex items-start justify-between gap-3">
                         <span className="rc-tabular font-mono text-[11px] text-[var(--accent)]">{String(index + 1).padStart(2, "0")}</span>
                         <span className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--ink-muted)]">
-                          {item.language || item.category || "开源"}
+                          {item.language || (item.category ? categoryLabel(item.category, t) : t("digest.itemFallback"))}
                         </span>
                       </div>
                       <h3 className="mt-1.5 text-[16px] leading-[1.45] font-semibold tracking-[-0.01em] text-[var(--ink-primary)]">
                         {item.hookTitle || item.repo}
                       </h3>
                       <p className="mt-1.5 line-clamp-3 text-[13px] leading-[1.65] text-[var(--ink-secondary)]">{item.summary}</p>
-                      {item.reason ? <p className="mt-2 text-[12px] leading-relaxed text-[var(--ink-muted)]">{item.reason}</p> : null}
+                      {item.reason ? (
+                        <p className="mt-2 text-[12px] leading-relaxed text-[var(--ink-muted)]">
+                          {digestReasonLabel(item.reason, t)}
+                        </p>
+                      ) : null}
                       <div className="mt-auto flex items-center justify-between gap-2 pt-4">
                         <span className="rc-tabular inline-flex min-w-0 items-center gap-1.5 text-[11.5px] text-[var(--ink-muted)]">
                           <Heart aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                          {formatNumber(item.stars)}
+                          {formatNumber(item.stars, locale)}
                           <span className="truncate font-mono">· {item.repo}</span>
                         </span>
                         <button
                           type="button"
                           onClick={() => onOpenUrl(item.url)}
-                          aria-label={`在 GitHub 打开 ${item.repo}`}
+                          aria-label={t("digest.openOnGitHubAria", { repo: item.repo })}
                           className="rc-transition inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
                         >
                           <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -273,7 +282,7 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
                 </div>
                 <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
                   <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
-                    由本机 {engineLabel(digest.engine)} 生成 · 结果为 AI 整理，请以仓库实际 README 为准。
+                    {t("digest.footer", { engine: engineLabel(digest.engine, t) })}
                   </p>
                   {isToday ? (
                     <Button
@@ -284,11 +293,11 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
                       onClick={() => void handleRun()}
                       className="rounded-full"
                     >
-                      重新生成日报
+                      {t("digest.regenerate")}
                     </Button>
                   ) : (
                     <Button size="sm" variant="ghost" onClick={() => setSelectedDate("")}>
-                      回到今日
+                      {t("digest.backToToday")}
                     </Button>
                   )}
                 </footer>
@@ -297,7 +306,7 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
 
             {archive.length > 0 ? (
               <section className="pt-2">
-                <h3 className="mb-2 text-[12px] font-medium tracking-wide text-[var(--ink-muted)]">历史日报</h3>
+                <h3 className="mb-2 text-[12px] font-medium tracking-wide text-[var(--ink-muted)]">{t("digest.archiveTitle")}</h3>
                 <div className="flex flex-wrap gap-2">
                   {archive.map((item) => (
                     <button
@@ -312,7 +321,7 @@ export function DigestView({ refreshNonce, onOpenUrl, onOpenSettings }: DigestVi
                       )}
                     >
                       <span>{item.date}</span>
-                      <span className="text-[var(--ink-muted)]">{item.highlightCount} 项</span>
+                      <span className="text-[var(--ink-muted)]">{t("digest.archiveCount", { count: item.highlightCount })}</span>
                     </button>
                   ))}
                 </div>

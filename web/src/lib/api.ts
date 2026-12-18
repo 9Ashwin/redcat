@@ -1,8 +1,8 @@
 import type {
   AIProviderUpdate,
   AIProvidersResponse,
+  AppState,
   DailyDigest,
-  DiscoverCard,
   DiscoverMode,
   DiscoverResponse,
   DiscoverWindow,
@@ -11,11 +11,14 @@ import type {
   GitHubReadme,
   DigestArchiveEntry,
   IssuesResponse,
+  ModelCatalogResponse,
   NotificationsResponse,
   PluginManifest,
   PullsResponse,
   ReposResponse,
 } from "./types"
+
+export type { AppState } from "./types"
 
 const TOKEN_KEY = "redcat.apiToken"
 
@@ -37,15 +40,6 @@ function bootstrapToken(): string {
 }
 
 const apiToken = bootstrapToken()
-
-export interface AppState {
-  version?: number
-  theme?: "light" | "dark"
-  channel?: string
-  window?: DiscoverWindow
-  language?: string
-  bookmarks?: Record<string, DiscoverCard>
-}
 
 export function fetchState(): Promise<AppState> {
   return request<AppState>("/api/state")
@@ -105,12 +99,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     })
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error
-    throw new ApiRequestError("连接不到本地 host，请确认 redcat 还在运行。", 0, "network")
+    throw new ApiRequestError("Connection to the local host failed", 0, "network")
   }
 
   if (!response.ok) {
     let code = "http_" + response.status
-    let message = `请求失败（${response.status}）`
+    let message = `Request failed (${response.status})`
     try {
       const payload = (await response.json()) as { error?: { code?: string; message?: string } }
       if (payload.error?.code) code = payload.error.code
@@ -261,6 +255,11 @@ export function saveAIProviders(
     method: "PUT",
     body: JSON.stringify({ preferred, providers }),
   })
+}
+
+export function fetchModelCatalog(protocol: string, signal?: AbortSignal): Promise<ModelCatalogResponse> {
+  const query = new URLSearchParams({ protocol })
+  return request<ModelCatalogResponse>(`/api/ai/catalog?${query.toString()}`, { signal })
 }
 
 export function fetchPlugins(): Promise<{ plugins: PluginManifest[] }> {

@@ -1,4 +1,4 @@
-package aicli
+package ai
 
 import (
 	"context"
@@ -42,7 +42,7 @@ func TestDiscoverAutoImportsLocalCLIAndPersistsPreferences(t *testing.T) {
 	manager := NewManager(configPath)
 	response := manager.Discover(t.Context())
 	claude := findProvider(t, response, ProviderClaude)
-	if !claude.Detected || !claude.Enabled || !claude.Available || claude.Source != "auto" {
+	if !claude.Detected || claude.Enabled || claude.Available || claude.Source != "auto" {
 		t.Fatalf("claude provider = %+v", claude)
 	}
 	if claude.Version != "fake-claude 1.0" {
@@ -56,8 +56,11 @@ func TestDiscoverAutoImportsLocalCLIAndPersistsPreferences(t *testing.T) {
 	updated, err := manager.Update(t.Context(), UpdateRequest{
 		Preferred: ProviderClaude,
 		Providers: []ProviderUpdate{
-			{ID: ProviderClaude, Enabled: false},
+			{ID: ProviderClaude, Enabled: true},
 			{ID: ProviderCodex, Enabled: false},
+			{ID: ProviderOpenCode, Enabled: false},
+			{ID: ProviderAgy, Enabled: false},
+			{ID: ProviderAPI, Enabled: false},
 		},
 	})
 	if err != nil {
@@ -67,6 +70,20 @@ func TestDiscoverAutoImportsLocalCLIAndPersistsPreferences(t *testing.T) {
 		t.Errorf("preferred = %q", updated.Preferred)
 	}
 	claude = findProvider(t, updated, ProviderClaude)
+	if !claude.Enabled || !claude.Available {
+		t.Errorf("imported claude = %+v", claude)
+	}
+
+	disabled, err := manager.Update(t.Context(), UpdateRequest{
+		Preferred: ProviderClaude,
+		Providers: []ProviderUpdate{
+			{ID: ProviderClaude, Enabled: false},
+		},
+	})
+	if err != nil {
+		t.Fatalf("disable Update: %v", err)
+	}
+	claude = findProvider(t, disabled, ProviderClaude)
 	if claude.Enabled || claude.Available {
 		t.Errorf("disabled claude = %+v", claude)
 	}
@@ -142,6 +159,9 @@ func TestAnalyzeWithoutProvider(t *testing.T) {
 		Providers: []ProviderUpdate{
 			{ID: ProviderClaude, Enabled: false},
 			{ID: ProviderCodex, Enabled: false, Binary: filepath.Join(dir, "missing")},
+			{ID: ProviderOpenCode, Enabled: false, Binary: filepath.Join(dir, "missing")},
+			{ID: ProviderAgy, Enabled: false, Binary: filepath.Join(dir, "missing")},
+			{ID: ProviderAPI, Enabled: false},
 		},
 	}); err != nil {
 		t.Fatalf("Update: %v", err)

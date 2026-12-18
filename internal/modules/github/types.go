@@ -83,7 +83,7 @@ type Card struct {
 	OwnerAvatar string   `json:"ownerAvatar"`
 	IsArchived  bool     `json:"isArchived,omitzero"`
 
-	// Editorial fields for the Xiaohongshu-style card. They are derived from
+	// Editorial fields for the editorial-style card. They are derived from
 	// the repository data and README, never from private user content.
 	HookTitle   string  `json:"hookTitle,omitempty"`
 	Summary     string  `json:"summary,omitempty"`

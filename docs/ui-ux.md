@@ -4,7 +4,7 @@
 
 ## 1. 气质
 
-**暖纸底上的小红书式编辑流（Warm Paper & Editorial Feed）**：白色内容面、暖米色画布与侧栏、深红强调色、圆角媒体、柔和的手写感荧光笔标题。redcat 自己的 logo 仍是品牌锚点，不出现 GitHub logo 或第三方产品名。
+**暖纸底上的编辑流（Warm Paper & Editorial Feed）**：白色内容面、暖米色画布与侧栏、深红强调色、圆角媒体、柔和的手写感荧光笔标题。redcat 自己的 logo 仍是品牌锚点，不出现 GitHub logo 或第三方产品名。
 
 - 信息流是主角：封面 / 文字海报占视觉面积，标题最多两行，作者与爱心计数退到 12px 辅助层。
 - 深红 `--accent` 只用于主按钮、当前激活下划线、关键红点和收藏态，不铺满导航或卡片底色。
@@ -22,7 +22,7 @@
 | `--bg-inset` | `#f5f5f5` | 详情左侧视觉舞台的留白底色（中性浅灰） |
 | `--border-subtle` / `--border-strong` | `#e7e5e1` / `#d6d3cd` | 发丝分割线 / 悬停与聚焦描边 |
 | `--ink-primary` / `--ink-secondary` / `--ink-muted` | `#1c1b19` / `#5a5752` / `#8a8680` | 标题 / 正文摘要 / 辅助信息 |
-| `--accent` / `--accent-strong` / `--accent-soft` | `#ed0242` / `#c80039` / `rgba(237,2,66,.10)` | 珊瑚绯红主动作（oklch(0.60 0.24 19) 的 sRGB 解析）/ 折角与按压 / 轻强调底 |
+| `--accent` / `--accent-strong` / `--accent-soft` | `#ed0242` / `#ed0242` / `rgba(237,2,66,.10)` | 与参考实现一致的 Editorial Red（`oklch(0.60 0.24 19)` → sRGB `#ed0242`）：主按钮、激活下划线、未读角标、折角收藏同色；深色也保持同一红色，不用偏橙/粉的替换色 |
 | `--link` | `#5566c9` | 话题标签、README 错误重试等文本链接（区别于主按钮） |
 | `--status-success` / `--status-warning` / `--status-danger` | `#1f8a4c` / `#b86b00` / `#c81822` | 同步通过 / 限流提示 / 错误 |
 | `--overlay` | `rgba(0,0,0,.36)` | 弹窗遮罩 |
@@ -30,13 +30,13 @@
 
 ### Dark
 
-`--bg-canvas #101114`、`--bg-surface #17181c`、`--bg-subtle #1f2127`、`--bg-inset #131417`、`--bg-elevated #24262e`；`--ink-primary #f2f1ee`、`--ink-secondary #a3a09a`、`--ink-muted #6e6c67`；`--accent #ed0242`、`--accent-strong #ff3d68`、`--accent-soft rgba(237,2,66,.18)`、`--link #9aadff`。`prefers-color-scheme: dark` 且未显式选择主题时使用同一套暗色。
+`--bg-canvas #101114`、`--bg-surface #17181c`、`--bg-subtle #1f2127`、`--bg-inset #131417`、`--bg-elevated #24262e`；`--ink-primary #f2f1ee`、`--ink-secondary #a3a09a`、`--ink-muted #6e6c67`；`--accent #ed0242`、`--accent-strong #ed0242`、`--accent-soft rgba(237,2,66,.18)`、`--link #9aadff`。`prefers-color-scheme: dark` 且未显式选择主题时使用同一套暗色。
 
 ### 媒体上文字与胶囊
 
 `--media-pill-bg rgba(17,17,20,.55)`、`--media-pill-ink #ffffff`；图片上的语言胶囊使用 `color-mix(oklab, var(--bg-surface) 82%, transparent)`，暗色下依然可读。
 
-## 3. 卡片：小红书式瀑布流
+## 3. 卡片：编辑流瀑布流
 
 - 桌面 `≥1280px` 四列，`lg` 三列，`sm` 两列，手机单列；列间距 `--feed-gap: 20px`；CSS columns，卡片 `break-inside: avoid`。
 - **封面**：`--radius-cover: 16px` 圆角，默认 `aspect-[4/3]`，`object-cover`，hover 轻微放大（`1.02`，200ms，`prefers-reduced-motion` 下关闭）。没有可用 README 图片时改用文字海报（不再使用 GitHub 默认 OG 白卡）。
@@ -51,7 +51,7 @@
 - **卡片脚注**：`px-1 pt-2.5`，标题 `14px / 1.45 / font-medium` 两行截断；下方 `12px` 行左侧 20px 圆形头像 + 用户名，右侧 **爱心（`Heart`）描边图标** + Star 计数（不是星形图标）。可选 `reason` 行仅在跟随动态出现，11px muted。
 - 聚焦态：`ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-canvas)]`；卡片 `tabIndex=-1`，通过 `J/K` 由应用移动焦点，Enter/Space 打开。
 
-## 4. 详情弹窗（对齐小红书 Web 的双栏比例）
+## 4. 详情弹窗（对齐编辑流的双栏比例）
 
 - 桌面居中 `w-[min(94vw,1060px)]`，高度显式写 `height: min(760px, calc(100dvh - 7.5rem))`（不依赖 `h-full` 百分比解析），外框 `rounded-[20px]`、1px 暖发丝边、`--shadow-panel`，覆盖 `--overlay` 并带 2px backdrop blur。遮罩留白 `pt-20 pb-10`（小屏 `pt-16 pb-8`）；即便浏览器窗口被 Dock 压低或不能拉满，底栏也始终留在视口内，底部至少保留 40px 呼吸位，不贴边、不被裁切。
 - **左上悬浮关闭按钮**：`fixed top-7 left-7`，40px 圆形白色 90% 底 + 发丝 ring；`autoFocus`，`Esc` 与点遮罩都可关闭。
@@ -68,7 +68,7 @@
 ## 5. 外壳、导航与头部
 
 - `AppShellLayout`：全高 flex。左侧栏 `--sidebar-width: 208px`，**与画布同为暖纸色 `--bg-canvas`**，右侧发丝分割线；主区 `flex-1` 自己管理滚动。
-- **侧栏**：顶部 redcat 原标（34px）+ `redcat` 19px 粗体 + 「小红猫 · 刷 GitHub」11px；主导航（首页 / 关注 / 最新 / 收藏）与「我的 GitHub」分组（通知 / 待审 PR / 我的 PR / Issue / 账户 / 仓库入口）使用 40px 高胶囊行、18px lucide 描边图标。账户入口显示 `mediaSrc(avatar)` 圆形头像 + 登录名（未登录则显示钥匙图标 +「连接 GitHub」），不再显示「我 · 仓库」文案。分组底部分割线下依次是「AI 分析工具」（Bot 图标）、「刷新推荐 / 刷新 GitHub」、「深色外观 / 浅色外观」和 `v0.1.0 · 本地优先` 版本行。未读通知红点用 `--accent` 底白字。
+- **侧栏**：顶部 redcat 原标（34px）+ `redcat` 19px 粗体 + 「小红猫 · 刷 GitHub」11px；主导航（首页 / 关注 / 最新 / 收藏）与「我的 GitHub」分组（通知 / 待审 PR / 我的 PR / Issue / 账户 / 仓库入口）使用 40px 高胶囊行、18px lucide 描边图标。账户入口显示 `mediaSrc(avatar)` 圆形头像 + 登录名（未登录则显示钥匙图标 +「连接 GitHub」），不再显示「我 · 仓库」文案。分组底部分割线下只保留一个「设置」（Settings 图标）与 `v0.1.0 · 本地优先` 版本行；AI 工具、刷新、主题、语言、配色都收进设置弹窗（`⌘K` 命令面板仍可直接调用）。未读通知红点用 `--accent` 底白字。
 - **头部（发现页）**：`DiscoverHeader` 在内容区顶部居中放置 44px 高的白色胶囊搜索框（`SearchField pill`，`max-w-[560px] xl:max-w-[620px]`，⌘K 提示）。右上角不再放账户 chip。非收藏页显示时间窗分段（首页用 `24h 热榜 / 3天 / 7天`，其他页用短标签）与语言下拉（`全部语言`）。首页额外显示频道横排下划线 tab：`推荐 / AI / 效率 / 桌面 / 前端 / 后端 / 工具 / 其他`，激活为 2.5px 深红短线。收藏页隐藏筛选行。
 - **信息流页眉**：一行 12px 辅助信息，左侧为当前上下文说明，右侧显示缓存标记、结果数、更新时间（等宽数字）。
 - **空态 / 骨架 / 错误**：居中的 EmptyState 带图标、标题、说明和单个主要动作；加载时 12 个两行骨架列；错误卡片带重试。列表尾部若还有下一页，用 `IntersectionObserver` 距底 720px 自动触发加载更多；末页显示「共 N 个开源项目」和键盘提示。
@@ -78,6 +78,13 @@
 - `AISettingsDialog`：`z-80` 遮罩 + 最大 620px 圆角面板，`max-h-[min(90vh,780px)]`，头部标题/说明 + 关闭；内容可滚动。首选项 `select`（自动先 Claude Code / Claude Code / Codex CLI）；每个 provider 卡片含图标、状态徽章（已自动发现并导入 / 自定义路径已导入 / 未检测到）、路径与版本（等宽 11px）、启用 checkbox、自定义路径与模型输入（留空自动）；底部「重新检测 / 关闭 / 保存配置」。错误显示在内容区内。
 - `ConnectGitHubDialog`：480px 面板。流程：检查登录方式 → 未配置 Client ID 时显示配置说明与 `gh`/`GITHUB_TOKEN` 兜底 → 已配置时显示可选 `repo` 权限复选框与「获取 GitHub 验证码」→ 大字等宽一次性代码、`在 GitHub 打开`、`复制验证码`、自动轮询提示、重新获取。轮询节奏按服务端 `interval`（`slow_down` 会再加 5s），过期的验证码自动停止并提示重新获取；成功通过 toast 提示并回调刷新 profile。所有关闭路径统一清理 `setTimeout`。
 - 两种弹窗都锁定 `role="dialog"`、`aria-modal`，点击遮罩关闭，`Esc` 关闭；打开任一弹窗时全局键盘导航暂停。
+
+## 7. 0.2 工作台壳子与配色补充
+
+- **顶层是工作台**：左侧栏顶部「工作台」分组固定列出总览、GitHub 插件、AI 日报插件；GitHub 的首页/关注/最新/收藏与「我的 GitHub」二级导航仅在 GitHub 插件激活时显示。默认启动进入总览；总览包含连接状态、未读数、收藏数、模型提供商可用数 / 首选 / 已发现列表、今日 AI 日报摘要、工作区插件卡片与常用入口。插件页通过 `/api/plugins` manifest 的 `primary` 进入。
+- **Editorial Red 与自定义配色**：默认强调色为 `#ed0242`（`oklch(0.60 0.24 19)` 的 sRGB 解析，浅/深色同一值），主按钮、激活下划线、未读角标、折角收藏、AI 日报重点标记都使用它。设置 →「配色方案」（命令面板也可打开）：6 个预设（绯红（默认）、靛蓝、天青、青柠、琥珀、紫藤）+ 任意 `#rrggbb`；通过覆盖 `--accent` / `--accent-strong` / `--accent-soft` / `--ink-on-accent` 生效，按钮文字按亮度自动切换深/浅；值写入 host state `accentColor`，可恢复默认。画布、暖纸底、圆角与排版不随强调色变化。
+- **AI 设置引导**：顶部三步引导「① 只发现 → ② 导入并启用 / 填写自定义路径或 API 配置 → ③ 保存」；CLI 徽章区分「已发现 · 待导入」与「已导入并启用」，未导入时不显示为可用。模型 API 卡片提供协议（OpenAI 兼容 / Anthropic Messages / Gemini）、默认 Base URL、来自 `/api/ai/catalog` 的模型 datalist、只写的 API Key 与多行自定义请求头；`agy` 卡片注明经 `agy acp` 无 fs/terminal 权限调用。
+- **设置弹窗与双语**：单一设置弹窗分「外观（主题 / 语言 / 配色方案）/ AI（模型提供商）/ 工作区（刷新当前页面）」三组图标行，底部只留版本与关闭；中英切换在设置与命令面板可用。总览只保留「浏览 GitHub / 打开 AI 日报」两个动作，卡片与插件卡片仅保留必要短句与图标，避免高密度解释文案。截图位于 `docs/screenshots/`，被 `README.md` / `README.en.md` 引用。
 
 ## 7. 动效与无障碍
 

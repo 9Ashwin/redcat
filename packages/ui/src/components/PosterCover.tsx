@@ -89,7 +89,7 @@ function splitHighlight(title: string): [string, string, string] {
 
 /**
  * The editorial text-poster used when a repository has no usable cover image.
- * Its warm pastel sheets and highlighter-pen stroke echo the Xiaohongshu
+ * Its warm pastel sheets and highlighter-pen stroke echo the editorial
  * poster cards while staying on the token system (and in dark mode via
  * color-mix against --bg-surface).
  */

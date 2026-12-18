@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/9Ashwin/redcat/internal/modules/aicli"
+	"github.com/9Ashwin/redcat/internal/modules/ai"
 )
 
 const (
@@ -56,7 +56,7 @@ type Service struct {
 	cache  map[string]cacheEntry
 	covers *coverResolver
 
-	ai *aicli.Manager
+	ai ai.Generator
 
 	readmeMu    sync.Mutex
 	readmeCache map[string]readmeCacheEntry
@@ -89,13 +89,13 @@ func New() *Service {
 		cacheTTL:  defaultCacheTTL,
 		cache:     make(map[string]cacheEntry),
 		covers:    newCoverResolver(),
-		ai:        aicli.NewManager(""),
+		ai:        ai.NewManager(""),
 	}
 }
 
 // SetAI replaces the on-demand analysis manager (and its persisted config).
-func (s *Service) SetAI(manager *aicli.Manager) {
-	s.ai = manager
+func (s *Service) SetAI(generator ai.Generator) {
+	s.ai = generator
 }
 
 // authToken returns the env token, or quietly borrows the local `gh` CLI's

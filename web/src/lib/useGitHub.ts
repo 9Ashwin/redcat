@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react"
+import { useI18n } from "../i18n"
 import {
-  ApiRequestError,
   fetchIssues,
   fetchNotifications,
   fetchProfile,
   fetchPulls,
   fetchRepos,
 } from "./api"
+import { formatError } from "./errors"
 import type {
   GitHubProfile,
   IssuesResponse,
@@ -21,14 +22,27 @@ export interface Resource<T> {
   error: string | null
 }
 
-function errorText(error: unknown): string {
-  if (error instanceof ApiRequestError) return error.message
-  if (error instanceof Error) return error.message
-  return "请求失败，请稍后重试。"
+interface ResourceState<T> {
+  data: T | null
+  loading: boolean
+  error: unknown
+}
+
+function initialResource<T>(): ResourceState<T> {
+  return { data: null, loading: false, error: null }
+}
+
+function localizeResource<T>(state: ResourceState<T>, t: ReturnType<typeof useI18n>["t"]): Resource<T> {
+  return {
+    data: state.data,
+    loading: state.loading,
+    error: state.error == null ? null : formatError(state.error, t),
+  }
 }
 
 export function useGitHubProfile() {
-  const [state, setState] = useState<Resource<GitHubProfile>>({ data: null, loading: true, error: null })
+  const { t } = useI18n()
+  const [state, setState] = useState<ResourceState<GitHubProfile>>({ data: null, loading: true, error: null })
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
@@ -40,7 +54,7 @@ export function useGitHubProfile() {
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setState((previous) => ({ ...previous, loading: false, error: errorText(error) }))
+          setState((previous) => ({ ...previous, loading: false, error }))
         }
       })
     return () => {
@@ -49,11 +63,12 @@ export function useGitHubProfile() {
   }, [tick])
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
-  return { ...state, reload }
+  return { ...localizeResource(state, t), reload }
 }
 
 export function useNotifications(enabled: boolean) {
-  const [state, setState] = useState<Resource<NotificationsResponse>>({ data: null, loading: false, error: null })
+  const { t } = useI18n()
+  const [state, setState] = useState<ResourceState<NotificationsResponse>>(initialResource)
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
@@ -66,7 +81,7 @@ export function useNotifications(enabled: boolean) {
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setState((previous) => ({ ...previous, loading: false, error: errorText(error) }))
+          setState((previous) => ({ ...previous, loading: false, error }))
         }
       })
     return () => {
@@ -75,11 +90,12 @@ export function useNotifications(enabled: boolean) {
   }, [enabled, tick])
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
-  return { ...state, reload }
+  return { ...localizeResource(state, t), reload }
 }
 
 export function usePulls(filter: "review" | "authored", enabled: boolean) {
-  const [state, setState] = useState<Resource<PullsResponse>>({ data: null, loading: false, error: null })
+  const { t } = useI18n()
+  const [state, setState] = useState<ResourceState<PullsResponse>>(initialResource)
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
@@ -92,7 +108,7 @@ export function usePulls(filter: "review" | "authored", enabled: boolean) {
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setState((previous) => ({ ...previous, loading: false, error: errorText(error) }))
+          setState((previous) => ({ ...previous, loading: false, error }))
         }
       })
     return () => {
@@ -101,11 +117,12 @@ export function usePulls(filter: "review" | "authored", enabled: boolean) {
   }, [enabled, filter, tick])
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
-  return { ...state, reload }
+  return { ...localizeResource(state, t), reload }
 }
 
 export function useIssues(enabled: boolean) {
-  const [state, setState] = useState<Resource<IssuesResponse>>({ data: null, loading: false, error: null })
+  const { t } = useI18n()
+  const [state, setState] = useState<ResourceState<IssuesResponse>>(initialResource)
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
@@ -118,7 +135,7 @@ export function useIssues(enabled: boolean) {
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setState((previous) => ({ ...previous, loading: false, error: errorText(error) }))
+          setState((previous) => ({ ...previous, loading: false, error }))
         }
       })
     return () => {
@@ -127,11 +144,12 @@ export function useIssues(enabled: boolean) {
   }, [enabled, tick])
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
-  return { ...state, reload }
+  return { ...localizeResource(state, t), reload }
 }
 
 export function useRepos(enabled: boolean) {
-  const [state, setState] = useState<Resource<ReposResponse>>({ data: null, loading: false, error: null })
+  const { t } = useI18n()
+  const [state, setState] = useState<ResourceState<ReposResponse>>(initialResource)
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
@@ -144,7 +162,7 @@ export function useRepos(enabled: boolean) {
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setState((previous) => ({ ...previous, loading: false, error: errorText(error) }))
+          setState((previous) => ({ ...previous, loading: false, error }))
         }
       })
     return () => {
@@ -153,5 +171,5 @@ export function useRepos(enabled: boolean) {
   }, [enabled, tick])
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
-  return { ...state, reload }
+  return { ...localizeResource(state, t), reload }
 }

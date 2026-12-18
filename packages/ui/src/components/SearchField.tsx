@@ -9,7 +9,7 @@ export interface SearchFieldProps
   onChange: (value: string) => void
   shortcut?: string
   ariaLabel?: string
-  /** Pill uses the large Xiaohongshu-style search capsule with a white surface. */
+  /** Pill uses the large editorial-style search capsule with a white surface. */
   pill?: boolean
 }
 

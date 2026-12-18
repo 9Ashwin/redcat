@@ -2,12 +2,15 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { ToastProvider } from "@redcat/ui"
 import App from "./App"
+import { I18nProvider } from "./i18n"
 import "./main.css"
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ToastProvider>
-      <App />
-    </ToastProvider>
+    <I18nProvider>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </I18nProvider>
   </StrictMode>,
 )

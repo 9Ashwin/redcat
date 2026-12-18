@@ -17,8 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/9Ashwin/redcat/internal/modules/aicli"
+	"github.com/9Ashwin/redcat/internal/modules/ai"
 	gh "github.com/9Ashwin/redcat/internal/modules/github"
+	"github.com/9Ashwin/redcat/internal/modules/modelcatalog"
 	"github.com/9Ashwin/redcat/internal/plugins"
 	"github.com/9Ashwin/redcat/internal/plugins/digest"
 	ghplugin "github.com/9Ashwin/redcat/internal/plugins/github"
@@ -62,8 +63,9 @@ type Options struct {
 	Media    MediaFetcher
 	Auth     Authenticator
 	Analyst  Analyst
-	AI       *aicli.Manager
+	AI       *ai.Manager
 	Digest   *digest.Service
+	Catalog  *modelcatalog.Service
 	State    *StateStore
 	Static   fs.FS
 	Token    string
@@ -75,8 +77,9 @@ type Server struct {
 	media    MediaFetcher
 	auth     Authenticator
 	analyst  Analyst
-	ai       *aicli.Manager
+	ai       *ai.Manager
 	digest   *digest.Service
+	catalog  *modelcatalog.Service
 	state    *StateStore
 	static   fs.FS
 	token    string
@@ -92,9 +95,9 @@ func New(opts Options) *Server {
 	if state == nil {
 		state = NewStateStore("")
 	}
-	ai := opts.AI
-	if ai == nil {
-		ai = aicli.NewManager("")
+	aiManager := opts.AI
+	if aiManager == nil {
+		aiManager = ai.NewManager("")
 	}
 	analyst := opts.Analyst
 	if analyst == nil {
@@ -104,7 +107,7 @@ func New(opts Options) *Server {
 	}
 	s := &Server{
 		github: opts.Github, personal: opts.Personal, media: media, auth: opts.Auth,
-		analyst: analyst, ai: ai, digest: opts.Digest, state: state, static: opts.Static, token: opts.Token,
+		analyst: analyst, ai: aiManager, digest: opts.Digest, catalog: opts.Catalog, state: state, static: opts.Static, token: opts.Token,
 	}
 
 	mux := http.NewServeMux()
@@ -113,6 +116,7 @@ func New(opts Options) *Server {
 	mux.HandleFunc("PUT /api/state", s.handlePutState)
 	mux.HandleFunc("GET /api/ai/providers", s.handleAIProviders)
 	mux.HandleFunc("PUT /api/ai/providers", s.handleAIProvidersUpdate)
+	mux.HandleFunc("GET /api/ai/catalog", s.handleAICatalog)
 	mux.HandleFunc("GET /api/plugins", s.handlePlugins)
 	mux.HandleFunc("/", s.handleStatic)
 	s.installPlugins(mux)
@@ -595,7 +599,7 @@ func (s *Server) handleAIProvidersUpdate(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusServiceUnavailable, "ai_unavailable", "AI 工具服务未初始化")
 		return
 	}
-	var body aicli.UpdateRequest
+	var body ai.UpdateRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_ai_config", "AI 工具配置不是有效的 JSON")
 		return
@@ -605,6 +609,25 @@ func (s *Server) handleAIProvidersUpdate(w http.ResponseWriter, r *http.Request)
 	response, err := s.ai.Update(ctx, body)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_ai_config", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+func (s *Server) handleAICatalog(w http.ResponseWriter, r *http.Request) {
+	if s.catalog == nil {
+		writeError(w, http.StatusServiceUnavailable, "catalog_unavailable", "模型目录服务未初始化")
+		return
+	}
+	protocol := strings.TrimSpace(r.URL.Query().Get("protocol"))
+	if protocol == "" {
+		protocol = "openai"
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 18*time.Second)
+	defer cancel()
+	response, err := s.catalog.Provider(ctx, protocol)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "catalog_unavailable", err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, response)

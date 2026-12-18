@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sync"
 )
 
@@ -15,12 +16,14 @@ const StateVersion = 1
 // launches. Bookmarks are kept as raw JSON so future data sources can add
 // their own item shape without changing the host store.
 type State struct {
-	Version   int                        `json:"version"`
-	Theme     string                     `json:"theme,omitempty"`
-	Channel   string                     `json:"channel,omitempty"`
-	Window    string                     `json:"window,omitempty"`
-	Language  string                     `json:"language,omitempty"`
-	Bookmarks map[string]json.RawMessage `json:"bookmarks,omitempty"`
+	Version     int                        `json:"version"`
+	Theme       string                     `json:"theme,omitempty"`
+	Channel     string                     `json:"channel,omitempty"`
+	Window      string                     `json:"window,omitempty"`
+	Language    string                     `json:"language,omitempty"`
+	Locale      string                     `json:"locale,omitempty"`
+	AccentColor string                     `json:"accentColor,omitempty"`
+	Bookmarks   map[string]json.RawMessage `json:"bookmarks,omitempty"`
 }
 
 // DefaultStateDir resolves REDCAT_STATE_DIR, then the OS user config dir.
@@ -145,8 +148,18 @@ func validateState(state State) error {
 	if len(state.Language) > 64 {
 		return errors.New("language is too long")
 	}
+	switch state.Locale {
+	case "", "zh", "en":
+	default:
+		return errors.New("locale must be zh or en")
+	}
+	if state.AccentColor != "" && !accentColorRe.MatchString(state.AccentColor) {
+		return errors.New("accentColor must be a #rrggbb hex color")
+	}
 	if len(state.Bookmarks) > 500 {
 		return errors.New("too many bookmarks")
 	}
 	return nil
 }
+
+var accentColorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)

@@ -15,9 +15,11 @@ import {
 } from "lucide-react"
 import { Badge, Button, EmptyState, cn, useToast } from "@redcat/ui"
 import { markAllNotificationsRead, markNotificationRead } from "../lib/api"
+import { formatError, localizeServerText } from "../lib/errors"
 import { formatDateTime, formatRelativeTime } from "../lib/format"
 import { useIssues, useNotifications, usePulls, useRepos } from "../lib/useGitHub"
 import type { GitHubProfile, PersonalTab } from "../lib/types"
+import { useI18n, type MessageKey, type TFunction } from "../i18n"
 
 export interface PersonalViewProps {
   tab: PersonalTab
@@ -49,73 +51,93 @@ interface Row {
   pushedAt?: string
 }
 
-const REASON_LABELS: Record<string, string> = {
-  review_requested: "请求审查",
-  mention: "提到你",
-  team_mention: "提到你的团队",
-  assign: "指派给你",
-  comment: "新评论",
-  author: "你创建的",
-  ci_activity: "CI 动态",
-  manual: "手动订阅",
-  state_change: "状态变更",
-  subscribed: "已订阅",
-  security_alert: "安全告警",
-  invitation: "邀请",
-  approval_requested: "请求批准",
+const REASON_LABEL_KEYS: Record<string, MessageKey> = {
+  review_requested: "personal.reasons.review_requested",
+  mention: "personal.reasons.mention",
+  team_mention: "personal.reasons.team_mention",
+  assign: "personal.reasons.assign",
+  comment: "personal.reasons.comment",
+  author: "personal.reasons.author",
+  ci_activity: "personal.reasons.ci_activity",
+  manual: "personal.reasons.manual",
+  state_change: "personal.reasons.state_change",
+  subscribed: "personal.reasons.subscribed",
+  security_alert: "personal.reasons.security_alert",
+  invitation: "personal.reasons.invitation",
+  approval_requested: "personal.reasons.approval_requested",
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  PullRequest: "Pull Request",
-  Issue: "Issue",
-  CheckSuite: "检查套件",
-  Discussion: "讨论",
-  Release: "发布",
-  Commit: "提交",
-  RepositoryVulnerabilityAlert: "安全告警",
-  RepositoryInvitation: "仓库邀请",
+const TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  PullRequest: "personal.types.PullRequest",
+  Issue: "personal.types.Issue",
+  CheckSuite: "personal.types.CheckSuite",
+  Discussion: "personal.types.Discussion",
+  Release: "personal.types.Release",
+  Commit: "personal.types.Commit",
+  RepositoryVulnerabilityAlert: "personal.types.RepositoryVulnerabilityAlert",
+  RepositoryInvitation: "personal.types.RepositoryInvitation",
 }
 
-const TAB_COPY: Record<PersonalTab, { title: string; subtitle: string; emptyTitle: string; emptyBody: string }> = {
+interface TabCopyKeys {
+  title: MessageKey
+  subtitle: MessageKey
+  emptyTitle: MessageKey
+  emptyBody: MessageKey
+}
+
+const TAB_COPY_KEYS: Record<PersonalTab, TabCopyKeys> = {
   notifications: {
-    title: "通知",
-    subtitle: "来自 GitHub 的提及、审查请求与仓库动态",
-    emptyTitle: "没有未读通知",
-    emptyBody: "有新的审查请求、提及或评论时会出现在这里。",
+    title: "personal.tabs.notifications.title",
+    subtitle: "personal.tabs.notifications.subtitle",
+    emptyTitle: "personal.tabs.notifications.emptyTitle",
+    emptyBody: "personal.tabs.notifications.emptyBody",
   },
   review: {
-    title: "待审 PR",
-    subtitle: "待你审查的 open Pull Request",
-    emptyTitle: "没有待你审查的 PR",
-    emptyBody: "需要你 review 的 open PR 会出现在这里。",
+    title: "personal.tabs.review.title",
+    subtitle: "personal.tabs.review.subtitle",
+    emptyTitle: "personal.tabs.review.emptyTitle",
+    emptyBody: "personal.tabs.review.emptyBody",
   },
   authored: {
-    title: "我的 PR",
-    subtitle: "你创建的 open Pull Request",
-    emptyTitle: "没有你创建的 open PR",
-    emptyBody: "你发起的 open PR 会出现在这里，方便跟踪进展。",
+    title: "personal.tabs.authored.title",
+    subtitle: "personal.tabs.authored.subtitle",
+    emptyTitle: "personal.tabs.authored.emptyTitle",
+    emptyBody: "personal.tabs.authored.emptyBody",
   },
   issues: {
-    title: "Issue",
-    subtitle: "指派给你的 open Issue",
-    emptyTitle: "没有指派给你的 Issue",
-    emptyBody: "有人把 Issue 指派给你时会出现在这里。",
+    title: "personal.tabs.issues.title",
+    subtitle: "personal.tabs.issues.subtitle",
+    emptyTitle: "personal.tabs.issues.emptyTitle",
+    emptyBody: "personal.tabs.issues.emptyBody",
   },
   repos: {
-    title: "仓库",
-    subtitle: "最近更新的仓库",
-    emptyTitle: "没有可展示的仓库",
-    emptyBody: "你的仓库和参与协作的仓库会出现在这里。",
+    title: "personal.tabs.repos.title",
+    subtitle: "personal.tabs.repos.subtitle",
+    emptyTitle: "personal.tabs.repos.emptyTitle",
+    emptyBody: "personal.tabs.repos.emptyBody",
   },
 }
 
-function reasonLabel(reason?: string): string {
-  if (!reason) return "通知"
-  return REASON_LABELS[reason] ?? reason
+function tabCopy(tab: PersonalTab, t: TFunction): { title: string; subtitle: string; emptyTitle: string; emptyBody: string } {
+  const keys = TAB_COPY_KEYS[tab]
+  return {
+    title: t(keys.title),
+    subtitle: t(keys.subtitle),
+    emptyTitle: t(keys.emptyTitle),
+    emptyBody: t(keys.emptyBody),
+  }
 }
 
-function typeLabel(type?: string): string {
-  return type ? (TYPE_LABELS[type] ?? type) : ""
+function reasonLabel(reason: string | undefined, t: TFunction): string {
+  if (!reason) return t("personal.reasons.default")
+  const key = REASON_LABEL_KEYS[reason]
+  return key ? t(key) : reason
+}
+
+function typeLabel(type: string | undefined, t: TFunction): string {
+  if (!type) return ""
+  const key = TYPE_LABEL_KEYS[type]
+  return key ? t(key) : type
 }
 
 function rowIcon(row: Row): ReactNode {
@@ -136,8 +158,10 @@ function rowIcon(row: Row): ReactNode {
   }
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : "请求失败，请稍后重试。"
+function resourceError(resourceFailed: string | null, serverError: string | undefined, t: TFunction): string | null {
+  if (resourceFailed) return resourceFailed
+  if (!serverError) return null
+  return localizeServerText(serverError, t) ?? serverError
 }
 
 function ListSkeleton() {
@@ -175,6 +199,7 @@ export function PersonalView({
   onConnect,
 }: PersonalViewProps) {
   const { toast } = useToast()
+  const { locale, t } = useI18n()
   const authenticated = Boolean(profile?.authenticated)
   const notifications = useNotifications(tab === "notifications" && authenticated)
   const review = usePulls("review", tab === "review" && authenticated)
@@ -187,7 +212,7 @@ export function PersonalView({
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [markingAll, setMarkingAll] = useState(false)
 
-  const copy = TAB_COPY[tab]
+  const copy = tabCopy(tab, t)
   let rows: Row[] = []
   let loading = false
   let error: string | null = null
@@ -197,7 +222,7 @@ export function PersonalView({
   switch (tab) {
     case "notifications": {
       loading = notifications.loading
-      error = notifications.error ?? notifications.data?.error ?? null
+      error = resourceError(notifications.error, notifications.data?.error, t)
       authenticatedByResource = notifications.data?.authenticated ?? true
       reload = notifications.reload
       rows = (notifications.data?.items ?? []).map((item) => ({
@@ -217,7 +242,7 @@ export function PersonalView({
     case "authored": {
       const resource = tab === "review" ? review : authored
       loading = resource.loading
-      error = resource.error ?? resource.data?.error ?? null
+      error = resourceError(resource.error, resource.data?.error, t)
       authenticatedByResource = resource.data?.authenticated ?? true
       reload = resource.reload
       rows = (resource.data?.items ?? []).map((pull) => ({
@@ -235,7 +260,7 @@ export function PersonalView({
     }
     case "issues": {
       loading = issues.loading
-      error = issues.error ?? issues.data?.error ?? null
+      error = resourceError(issues.error, issues.data?.error, t)
       authenticatedByResource = issues.data?.authenticated ?? true
       reload = issues.reload
       rows = (issues.data?.items ?? []).map((issue) => ({
@@ -252,7 +277,7 @@ export function PersonalView({
     }
     case "repos": {
       loading = repos.loading
-      error = repos.error ?? repos.data?.error ?? null
+      error = resourceError(repos.error, repos.data?.error, t)
       authenticatedByResource = repos.data?.authenticated ?? true
       reload = repos.reload
       rows = (repos.data?.items ?? []).map((repo) => ({
@@ -282,9 +307,9 @@ export function PersonalView({
       await markNotificationRead(row.key)
       notifications.reload()
       onProfileReload()
-      toast("已标为已读", { tone: "success" })
+      toast(t("personal.toastMarkedRead"), { tone: "success" })
     } catch (err) {
-      toast(errorText(err), { tone: "danger" })
+      toast(formatError(err, t), { tone: "danger" })
     } finally {
       setPendingId(null)
     }
@@ -297,9 +322,9 @@ export function PersonalView({
       await markAllNotificationsRead()
       notifications.reload()
       onProfileReload()
-      toast("全部通知已标为已读", { tone: "success" })
+      toast(t("personal.toastAllMarkedRead"), { tone: "success" })
     } catch (err) {
-      toast(errorText(err), { tone: "danger" })
+      toast(formatError(err, t), { tone: "danger" })
     } finally {
       setMarkingAll(false)
     }
@@ -325,7 +350,7 @@ export function PersonalView({
             leadingIcon={<CheckCheck aria-hidden="true" className="h-3.5 w-3.5" />}
             onClick={() => void handleMarkAllRead()}
           >
-            全部已读
+            {t("personal.markAllRead")}
           </Button>
         ) : null}
         <Button
@@ -334,7 +359,7 @@ export function PersonalView({
           leadingIcon={<RefreshCw aria-hidden="true" className={cn("h-3.5 w-3.5", loading && "animate-spin")} />}
           onClick={refreshActive}
         >
-          刷新
+          {t("common.refresh")}
         </Button>
       </div>
     </header>
@@ -346,20 +371,22 @@ export function PersonalView({
         {header}
         <div className="flex min-h-0 flex-1 items-center justify-center px-6 pb-10">
           {profileLoading && !profile ? (
-            <p className="text-[var(--text-sm)] text-[var(--ink-muted)]">正在检查 GitHub 登录…</p>
+            <p className="text-[var(--text-sm)] text-[var(--ink-muted)]">{t("personal.checkingAuth")}</p>
           ) : (
             <EmptyState
               icon={<KeyRound aria-hidden="true" className="h-5 w-5" />}
-              title="连接 GitHub，解锁你的工作区"
-              description={profile?.error || profileError || "通知、PR、Issue 和仓库需要先登录 GitHub。"}
+              title={t("personal.authTitle")}
+              description={
+                (profile?.error ? (localizeServerText(profile.error, t) ?? profile.error) : profileError) ||
+                t("personal.authBody")
+              }
               action={
                 <div className="flex max-w-[420px] flex-col items-center gap-2">
                   <Button variant="primary" onClick={onConnect}>
-                    连接 GitHub
+                    {t("common.connectGitHub")}
                   </Button>
                   <p className="text-center text-[var(--text-xs)] leading-relaxed text-[var(--ink-muted)]">
-                    推荐用 GitHub Device Flow 登录；也可以在终端运行 <code className="rc-mono">gh auth login</code>，或设置{" "}
-                    <code className="rc-mono">GITHUB_TOKEN</code> 后重启。
+                    {t("personal.authHintBefore")} <code className="rc-mono">gh auth login</code>{t("personal.authHintMiddle")} <code className="rc-mono">GITHUB_TOKEN</code>{" "}{t("personal.authHintAfter")}
                   </p>
                 </div>
               }
@@ -377,16 +404,16 @@ export function PersonalView({
         <div className="flex min-h-0 flex-1 items-center justify-center px-6 pb-10">
           <EmptyState
             icon={<ShieldAlert aria-hidden="true" className="h-5 w-5" />}
-            title="读取 GitHub 数据失败"
+            title={t("personal.dataErrorTitle")}
             description={error}
             action={
               <div className="flex items-center gap-2">
                 <Button variant="primary" onClick={refreshActive}>
-                  重试
+                  {t("common.retry")}
                 </Button>
                 {!authenticatedByResource ? (
                   <Button variant="ghost" onClick={onConnect}>
-                    重新连接
+                    {t("personal.reconnect")}
                   </Button>
                 ) : null}
               </div>
@@ -409,8 +436,12 @@ export function PersonalView({
               className="mx-2 mt-2 flex shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-[11.5px] text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
             >
               <span className="rounded-[5px] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10.5px]">CI</span>
-              <span className="min-w-0 flex-1">检查动态 · {ciRows.length} 条{showCI ? "" : "（已折叠）"}</span>
-              <span className="shrink-0 text-[10.5px]">{showCI ? "收起" : "展开"}</span>
+              <span className="min-w-0 flex-1">
+                {t("personal.ciLabel", { count: ciRows.length })}{showCI ? "" : t("personal.ciFoldedSuffix")}
+              </span>
+              <span className="shrink-0 text-[10.5px]">
+                {showCI ? t("personal.ciCollapse") : t("personal.ciExpand")}
+              </span>
             </button>
           ) : null}
 
@@ -449,12 +480,12 @@ export function PersonalView({
                     <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-[var(--ink-muted)]">
                       {row.repo ? <span className="max-w-[160px] truncate font-mono">{row.repo}</span> : null}
                       {row.repo ? <span>·</span> : null}
-                      <span>{formatRelativeTime(row.updatedAt)}</span>
-                      {row.kind === "notification" ? <span>· {reasonLabel(row.reason)}</span> : null}
-                      {row.draft ? <Badge>草稿</Badge> : null}
+                      <span>{formatRelativeTime(row.updatedAt, locale)}</span>
+                      {row.kind === "notification" ? <span>· {reasonLabel(row.reason, t)}</span> : null}
+                      {row.draft ? <Badge>{t("personal.draft")}</Badge> : null}
                     </span>
                   </span>
-                  {row.unread ? <span aria-label="未读" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" /> : null}
+                  {row.unread ? <span aria-label={t("personal.unread")} className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" /> : null}
                 </button>
               )
             })}
@@ -465,7 +496,7 @@ export function PersonalView({
           {selectedRow ? (
             <article className="mx-auto max-w-[720px]">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={selectedRow.unread ? "accent" : "neutral"}>{reasonForDetail(selectedRow)}</Badge>
+                <Badge tone={selectedRow.unread ? "accent" : "neutral"}>{reasonForDetail(selectedRow, t)}</Badge>
                 {selectedRow.repo ? <span className="font-mono text-[11.5px] text-[var(--ink-muted)]">{selectedRow.repo}</span> : null}
               </div>
               <h2 className="mt-3 text-[21px] leading-[1.4] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]">
@@ -479,23 +510,33 @@ export function PersonalView({
               <dl className="mt-5 space-y-2.5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
                 {selectedRow.kind === "notification" ? (
                   <>
-                    <DetailField label="更新时间">{formatDateTime(selectedRow.updatedAt)}</DetailField>
-                    <DetailField label="原因">{reasonLabel(selectedRow.reason)}</DetailField>
-                    {selectedRow.type ? <DetailField label="类型">{typeLabel(selectedRow.type)}</DetailField> : null}
+                    <DetailField label={t("personal.fieldUpdated")}>{formatDateTime(selectedRow.updatedAt, locale)}</DetailField>
+                    <DetailField label={t("personal.fieldReason")}>{reasonLabel(selectedRow.reason, t)}</DetailField>
+                    {selectedRow.type ? (
+                      <DetailField label={t("personal.fieldType")}>{typeLabel(selectedRow.type, t)}</DetailField>
+                    ) : null}
                   </>
                 ) : null}
                 {selectedRow.kind === "pull" || selectedRow.kind === "issue" ? (
                   <>
-                    <DetailField label="作者">{selectedRow.author || "未知"}</DetailField>
-                    <DetailField label="更新时间">{formatDateTime(selectedRow.updatedAt)}</DetailField>
-                    {selectedRow.kind === "pull" ? <DetailField label="状态">{selectedRow.draft ? "草稿" : "待处理"}</DetailField> : null}
+                    <DetailField label={t("personal.fieldAuthor")}>{selectedRow.author || t("personal.unknown")}</DetailField>
+                    <DetailField label={t("personal.fieldUpdated")}>{formatDateTime(selectedRow.updatedAt, locale)}</DetailField>
+                    {selectedRow.kind === "pull" ? (
+                      <DetailField label={t("personal.fieldStatus")}>
+                        {selectedRow.draft ? t("personal.draft") : t("personal.statusPending")}
+                      </DetailField>
+                    ) : null}
                   </>
                 ) : null}
                 {selectedRow.kind === "repo" ? (
                   <>
-                    <DetailField label="最近更新">{formatDateTime(selectedRow.updatedAt)}</DetailField>
-                    {selectedRow.pushedAt ? <DetailField label="最近推送">{formatDateTime(selectedRow.pushedAt)}</DetailField> : null}
-                    <DetailField label="可见性">{selectedRow.isPrivate ? "私有仓库" : "公开仓库"}</DetailField>
+                    <DetailField label={t("personal.fieldLastUpdated")}>{formatDateTime(selectedRow.updatedAt, locale)}</DetailField>
+                    {selectedRow.pushedAt ? (
+                      <DetailField label={t("personal.fieldLastPushed")}>{formatDateTime(selectedRow.pushedAt, locale)}</DetailField>
+                    ) : null}
+                    <DetailField label={t("personal.fieldVisibility")}>
+                      {selectedRow.isPrivate ? t("personal.visibilityPrivate") : t("personal.visibilityPublic")}
+                    </DetailField>
                   </>
                 ) : null}
               </dl>
@@ -506,7 +547,7 @@ export function PersonalView({
                   leadingIcon={<ExternalLink aria-hidden="true" className="h-4 w-4" />}
                   onClick={() => onOpenExternal(selectedRow.url)}
                 >
-                  在 GitHub 打开
+                  {t("common.openOnGitHub")}
                 </Button>
                 {selectedRow.kind === "notification" && selectedRow.unread ? (
                   <Button
@@ -515,7 +556,7 @@ export function PersonalView({
                     leadingIcon={<Check aria-hidden="true" className="h-4 w-4" />}
                     onClick={() => void handleMarkRead(selectedRow)}
                   >
-                    标为已读
+                    {t("personal.markRead")}
                   </Button>
                 ) : null}
               </div>
@@ -524,8 +565,8 @@ export function PersonalView({
             <div className="flex h-full items-center justify-center">
               <EmptyState
                 icon={<MousePointerClick aria-hidden="true" className="h-5 w-5" />}
-                title="从左侧选择一项"
-                description="在这里查看它的详情，或直接打开 GitHub。"
+                title={t("personal.selectTitle")}
+                description={t("personal.selectBody")}
               />
             </div>
           )}
@@ -535,9 +576,9 @@ export function PersonalView({
   )
 }
 
-function reasonForDetail(row: Row): string {
-  if (row.kind === "notification") return reasonLabel(row.reason)
-  if (row.kind === "pull") return "Pull Request"
-  if (row.kind === "issue") return "Issue"
-  return row.isPrivate ? "私有仓库" : "仓库"
+function reasonForDetail(row: Row, t: TFunction): string {
+  if (row.kind === "notification") return reasonLabel(row.reason, t)
+  if (row.kind === "pull") return t("personal.kinds.pullRequest")
+  if (row.kind === "issue") return t("personal.kinds.issue")
+  return row.isPrivate ? t("personal.kinds.privateRepo") : t("personal.kinds.repo")
 }

@@ -1,138 +1,164 @@
+<div align="center">
+  <img src="assets/logo/mark-256.png" alt="redcat 小红猫" width="96" />
+  <h1>redcat · 小红猫</h1>
+  <p><strong>一个本地优先、可插件化的桌面 GitHub 工作台。外层是工作台，GitHub 与 AI 日报都是可切换的插件。</strong></p>
+  <p>
+    <a href="https://github.com/9Ashwin/redcat/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/latest%20release-v0.1.0-18181B?style=flat-square" alt="Latest release v0.1.0" /></a>
+    <img src="https://img.shields.io/badge/macOS%20%2B%20Windows-preview-EA4C89?style=flat-square" alt="macOS + Windows preview" />
+    <img src="https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square" alt="Go 1.27" />
+    <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square" alt="React 19" />
+    <img src="https://img.shields.io/badge/MyGo-1.0.0--beta.14-4355E8?style=flat-square" alt="MyGo 1.0.0-beta.14" />
+  </p>
+  <p><a href="README.en.md">English</a> · 简体中文</p>
+</div>
+
+> 状态：`v0.1.0` 已发布（[Release](https://github.com/9Ashwin/redcat/releases/tag/v0.1.0)：macOS DMG、Windows amd64/arm64 安装器、`SHA256SUMS.txt`）。`main` 为 0.2 预览：工作台总览、插件切换、AI 日报、多协议模型 API / OpenCode / agy、models.dev 目录、中英 i18n、自定义配色、`cmd/redcat` 入口等，尚未发新 tag。macOS 本地构建为 ad-hoc 签名；Windows 安装器由 CI 构建，尚未在 Windows 实机验证。
+
+## 界面预览
+
 <p align="center">
-  <img src="assets/logo/mark-256.png" alt="redcat 小红猫" width="112" />
+  <img src="docs/screenshots/overview.png" alt="redcat 工作台总览：工作台插件切换、GitHub / 模型提供商 / AI 日报状态卡片" width="920" />
+  <br/><sub><strong>工作台总览</strong>：左侧顶层是工作台与插件切换（总览 / GitHub / AI 日报），不是把 GitHub 当作整个应用；总览汇总账号、模型可用性、今日日报和常用入口。</sub>
 </p>
 
-<h1 align="center">redcat · 小红猫</h1>
+| 打开 GitHub 详情弹窗（AI 速读 + README） | 暖纸编辑流发现页 |
+| :---: | :---: |
+| <a href="docs/screenshots/detail-light.png"><img src="docs/screenshots/detail-light.png" alt="打开的 GitHub 详情弹窗：AI 速读、README、收藏与复制链接底栏" width="100%" /></a> | <a href="docs/screenshots/home-light.png"><img src="docs/screenshots/home-light.png" alt="暖纸编辑流发现页" width="100%" /></a> |
+| **详情弹窗**：双栏舞台 + 440px 内容列，固定底部操作栏，打开时展示真实 AI 速读与 README | **GitHub 插件**：胶囊搜索、频道下划线、四列瀑布流、海报封面、爱心计数与折角收藏 |
 
-<p align="center"><strong>一个本地优先、可插件化的桌面 GitHub 工作台。先把「刷 GitHub」做到像刷小红书一样顺手，再让每个人把它改成自己的工作台。</strong></p>
+| 模型提供商与引导 | 模型 API：协议 / models.dev / 自定义头 |
+| :---: | :---: |
+| <a href="docs/screenshots/ai-settings.png"><img src="docs/screenshots/ai-settings.png" alt="模型提供商设置：只发现不自动导入，CLI 发现状态与导入入口" width="100%" /></a> | <a href="docs/screenshots/ai-providers.png"><img src="docs/screenshots/ai-providers.png" alt="模型 API 配置：OpenAI / Anthropic / Gemini 协议、models.dev 模型建议、自定义 headers" width="100%" /></a> |
+| **发现 ≠ 导入**：自动发现本机 Claude Code / Codex / OpenCode / Antigravity CLI，用户勾选「导入并启用」或填自定义路径 / API 后才生效 | **通用 AI 模块**：OpenAI 兼容 / Anthropic Messages / Gemini 原生协议；模型建议来自 host 缓存的 models.dev；API Key 写系统钥匙串 |
 
-<p align="center"><a href="README.en.md">English</a> · 简体中文</p>
-
-> 状态：`0.1.0` 开发者预览。macOS 与 Windows 安装包由 GitHub Actions 的 tag 发布流水线构建；当前没有 Developer ID / 代码签名证书，安装包是未签名的预览构建。
+| AI 日报插件 | 工作台英文界面 |
+| :---: | :---: |
+| <a href="docs/screenshots/digest.png"><img src="docs/screenshots/digest.png" alt="AI 日报插件：今日标题、摘要、标签与精选项目卡片" width="100%" /></a> | <a href="docs/screenshots/overview-en.png"><img src="docs/screenshots/overview-en.png" alt="redcat workspace overview in English" width="100%" /></a> |
+| 每日从 GitHub 新项目里选候选，首选模型不可用时退回规则榜单；按日期存档、历史切换 | 中文 / English 即时切换，标题、空态、错误、日期数字与 aria 文案全部切换 |
 
 <p align="center">
-  <img src="docs/screenshots/home-light.png" alt="redcat 发现页（浅色）" width="920" />
-</p>
-<p align="center">
-  <a href="docs/screenshots/detail-light.png">详情弹窗与 README 速读</a> ·
+  <a href="docs/screenshots/settings.png">设置弹窗</a> ·
+  <a href="docs/screenshots/palette-dialog.png">配色方案弹窗</a> ·
   <a href="docs/screenshots/home-dark.png">深色主题</a> ·
-  <a href="docs/screenshots/saved.png">折角收藏</a> ·
-  <a href="docs/screenshots/ai-settings.png">AI 工具设置</a>
+  <a href="docs/screenshots/saved.png">折角收藏</a>
 </p>
 
 ## 现在能做什么
 
-- **小红书式发现流**：暖纸色左侧栏、居中胶囊搜索、时间窗分段、语言下拉、频道红色下划线；四列瀑布流；README 图片封面经 host 白名单媒体代理；没有可用封面时生成带荧光笔划线的文字海报（薰衣草 / 奶油 / 薄荷 / 天空 / Notes 五套主题），不再把 GitHub 默认 OG 白卡直接铺进信息流。
-- **卡片细节**：作者头像与用户名、爱心计数、图片右上 `+Star` 计数胶囊、品牌折角收藏签名；`+` 计数、收藏状态与主题写入 host 本地状态文件，重启继续。
-- **双栏详情弹窗**：左侧 620px 视觉舞台 + 右侧 440px 内容栏；圆角卡片、左上悬浮关闭、作者条 + 深红主按钮、AI 速读、话题标签、README 与底部收藏/分享栏。
-- **多种 GitHub 视图**：`首页 / 关注 / 最新 / 收藏`，以及 GitHub 个人区——`通知`（未读与全部已读）、`待审 PR`、`我的 PR`、`Issue`、`仓库`。
-- **连接 GitHub**：OAuth Device Flow 作为正式登录入口（在弹窗展示一次性验证码、自动轮询、可选请求 `repo` 权限）；access token 只保存在 host 侧的系统钥匙串（macOS Keychain / Windows Credential Manager / Linux Secret Service）。也支持 `GITHUB_TOKEN` / `REDCAT_GITHUB_TOKEN` 环境变量和本机 `gh auth token` 兜底。
-- **AI README 速读**：自动发现并导入本机已有的 **Claude Code CLI** 与 **Codex CLI**，复用它们各自已登录的账户；在侧栏「AI 分析工具」或 `⌘K` 中配置首选工具、启用开关、自定义可执行文件路径与模型。详情页按需调用 CLI 生成标题、摘要、亮点、标签与适用人群；失败或没有可用 CLI 时降级为规则速读。分析结果缓存 6 小时，README 缓存 15 分钟。
-- **本地优先**：本地 Go host 持有业务状态（主题、频道、时间窗、语言、收藏、AI 工具配置），原子写入并限制为 `0600`；React 只负责视图。每个会话的 API 有一次性 token，Host 头只接受 loopback，媒体代理只允许白名单 HTTPS 来源、8 MiB 与图片类型。
-- **键盘与无障碍**：`J/K` 或方向键移动、`Enter` 打开、`S` 收藏、`O` 外开、`/` 聚焦搜索、`⌘K / Ctrl+K` 命令面板、`Esc` 关闭弹窗；`aria-*`、骨架屏、空态、错误态与 `prefers-reduced-motion` 降级。
+### 工作台壳子
+- **一切入口从工作台开始**：左侧顶层是「工作台」插件切换器（总览 / GitHub / AI 日报），选中 GitHub 才显示 GitHub 的首页、关注、最新、收藏与个人区二级导航；AI 日报只显示自己的页面。
+- **设置入口**：侧栏底部只保留一个「设置」与版本号；主题（浅色/深色）、语言（中文/EN）、配色方案、模型提供商与「刷新当前页面」都在设置弹窗里，`⌘K` 命令面板仍可直接调用。
+- **总览面板**：账号连接状态、未读通知与收藏数、模型提供商可用数 / 首选 / 已发现列表、今日 AI 日报摘要、工作区插件卡片、常用入口；`⌘1` / `Ctrl+1` 或命令面板可回到总览，刷新会同时刷新各数据源。
+- **默认配色 Editorial Red `#ed0242`**（暖纸浅色底 + 白色内容面 + 深色同级），与参考视觉完全一致；折角收藏、未读角标、激活下划线、主按钮和 AI 日报重点标记统一使用同一红色。支持 **自定义配色**（设置 → 配色方案：6 个预设 + 任意 `#rrggbb` 颜色，自动计算按钮上的深浅文字），保存在 host `state.json`，重启保持，随时恢复默认。
+- **中英双语**：`zh` / `en` 词表类型化、`{name}` 插值、缺失回退；URL `?lang=zh|en` 可覆盖，持久化到 host state；统一收进侧栏「设置」与命令面板。数字/时间按 locale 使用 `Intl` / 本地化格式，`web/scripts/check-i18n.mjs` 检查 key/占位符一致与硬编码 CJK。
 
-## 运行
+### GitHub 插件
+- **发现流**：暖纸画布、208px 侧栏、居中胶囊搜索、`24h / 3d / 7d` 时间窗与语言筛选、首页频道下划线、四列瀑布流、图片封面或五套文字海报（薰衣草 / 奶油 / 薄荷 / 天空 / Notes）、爱心 Star 计数、`+N` 胶囊、折角收藏。
+- **详情弹窗**：桌面 `height: min(760px, calc(100dvh - 7.5rem))`，左视觉舞台 + 右 440px 内容列，左上悬浮关闭，固定底栏在 1440×900 与 1280×700 均留在视口内。AI 速读标题/摘要/亮点/标签 + README 纯文本 + 收藏 / 复制链接 / 外开。
+- **个人区**：通知（未读与全部已读）、待审 PR、我的 PR、指派 Issue、仓库；GitHub OAuth Device Flow 登录，token 仅进 host 系统钥匙串，支持 `GITHUB_TOKEN` / `gh auth token` 兜底；可选 `repo` 权限。
+- **本地优先**：主题、频道、时间窗、语言、locale、收藏、自定义强调色、AI 配置保存在 host `state.json` / `ai-providers.json`（原子写、`0600`）；页面不把业务状态放 localStorage。
 
-要求：Go 1.27+、Node.js 24+、pnpm 11。项目固定使用 MyGo `1.0.0-beta.14`。
+### AI 日报插件
+- 作为第一方功能插件注册 manifest 与路由，出现在工作台插件切换器、总览与命令面板，路由 `/api/plugins/digest*`。
+- 从过去 24 小时 GitHub 发现候选中生成中文日报：标题、摘要、开场、4–8 条精选（短标题 + 推荐语 + 理由）、标签；AI 失败时降级为规则榜单并标注。
+- 按日期存档到 `DefaultStateDir()/plugins/digest/digests/<date>.json`，支持历史日报、重新生成与「今日精选」；当前 `agy`（Antigravity ACP）已实测生成。
+
+### 通用 AI 模块（不只给 GitHub 用）
+业务功能只依赖 `internal/modules/ai` 的 `ai.Generator`（自由文本）或 `ai.JSONCompleter` / `ai.CompleteJSON`（结构化 JSON），传 `ai.Request{Task, System, Prompt, Locale, JSON}`；prompt 组装、provider 首选与回退、凭据、协议、超时与错误分类都由模块处理。详见 [docs/plugin-authoring.md](docs/plugin-authoring.md) 与 [.agents/skills/redcat-plugin/SKILL.md](.agents/skills/redcat-plugin/SKILL.md)。
+
+- **CLI 提供商**（只做自动发现，不自动导入；设置里勾选「导入并启用」并保存）：
+  - Claude Code：`claude -p --tools "" --no-session-persistence --output-format json`，prompt 走 stdin。
+  - Codex CLI：`codex exec --skip-git-repo-check --ephemeral --sandbox read-only --color never --output-last-message <tmp> -`。
+  - OpenCode：`opencode run --model <provider/model>`，沿用用户自己的 `opencode.json / opencode.jsonc`（provider、models、自定义 headers 都在 OpenCode 自己的配置里）。
+  - Antigravity (`agy`)：通过 `agy acp` 的最小 **Agent Client Protocol** 客户端调用（initialize → session/new → 可选 session/set_model → session/prompt），只收集 `agent_message_chunk` 文本；客户端不声明 fs/terminal 能力、拒绝权限请求，不传 `--dangerously-skip-permissions`。已用本机已登录 agy 实测。
+- **模型 API 提供商**（`GET/PUT /api/ai/providers`，配置保存于 host，Key 只进系统钥匙串）：
+  - 协议：**OpenAI 兼容 Chat Completions**、**Anthropic Messages**（`x-api-key` + `anthropic-version: 2023-06-01`）、**Google Gemini `generateContent`**（`x-goog-api-key`）。
+  - 可配 Base URL（选协议自动填默认值）、模型、API Key（只写，不回显）、自定义请求头（每行 `Name: Value`，最多 20 个；可覆盖默认 Authorization）。
+  - **models.dev 目录**：host 侧拉取 `https://models.dev/api.json`（客户端不能传 URL），ETag 复用、30 分钟 TTL、32 MiB 上限、按协议归一化与排序、`0600` 磁盘快照、过期回退；`GET /api/ai/catalog?protocol=openai|anthropic|gemini|opencode` 为设置页模型输入提供 datalist 建议。
+- 首选失败/不可用时按顺序回退到其它已导入且可用的提供商；全部不可用则功能降级。
+- 自定义路径、模型与首选都在 AI 设置弹窗中管理；单测用 fake 依赖/httptest，默认不调用真实模型。
+
+## 快速开始
+
+要求：Go 1.27+、Node.js 24+、pnpm 11。项目固定 MyGo `1.0.0-beta.14`。
 
 ```sh
-pnpm install
-pnpm dev                 # MyGo dev：Vite + 本地 host + 桌面窗口
+pnpm install --frozen-lockfile
+pnpm dev                                  # MyGo：Vite + 本地 host + 桌面窗口
+pnpm build:web && go build -o .local/redcat ./cmd/redcat
+.local/redcat                             # 桌面窗口（内嵌 SPA + loopback host + 一次性 token）
+go run ./cmd/redcat --serve --addr 127.0.0.1:7788   # 只跑 host，打印带 token 的本地地址
 ```
 
-生产构建与浏览器调试：
+打包：
 
 ```sh
-pnpm build:web
-go build -o .local/redcat ./cmd/redcat
-.local/redcat             # 桌面窗口（内嵌 SPA + 随机 loopback 端口 + 一次性 token）
-go run ./cmd/redcat --serve   # 只跑本地 host，打印带 token 的地址
+pnpm exec mygo build -platform darwin/universal     # macOS build/darwin-universal/redcat-0.1.0.dmg（本地 ad-hoc）
+pnpm exec mygo build -platform windows/amd64        # 需要 NSIS；Windows 产物主要由 CI 构建
 ```
 
-开发桌面安装包：
-
-```sh
-pnpm exec mygo build -platform darwin/universal     # macOS：build/darwin-universal/redcat-0.1.0.dmg
-pnpm exec mygo build -platform windows/amd64        # 需要 NSIS；macOS 上未安装 NSIS 时会跳过安装器
-```
-
-## 登录与配置
+## 配置
 
 | 变量 | 作用 |
 | --- | --- |
-| `REDCAT_GITHUB_CLIENT_ID` | 已启用 Device Flow 的 GitHub OAuth App 的公开 Client ID；未设置时「连接 GitHub」弹窗会显示配置说明，并可回退到 `gh` / `GITHUB_TOKEN`。 |
-| `REDCAT_GITHUB_TOKEN` / `GITHUB_TOKEN` | 直接提供 GitHub token（可选）；匿名搜索限流约 10 次/分钟，带 token 额度更高。 |
-| `REDCAT_STATE_DIR` | 覆盖 host 状态目录（默认 `os.UserConfigDir()/redcat`；状态写在其中的 `state.json` 与 `ai-providers.json`）。 |
-| `REDCAT_GITHUB_API_BASE` | 覆盖 GitHub API 地址（仅测试/企业代理时使用）。 |
-| `REDCAT_GITHUB_OAUTH_BASE` | 覆盖 OAuth 地址（仅测试时使用）。 |
+| `REDCAT_GITHUB_CLIENT_ID` | 已启用 Device Flow 的 GitHub OAuth App 公开 Client ID；未设置时可在登录弹窗回退到 `gh` / `GITHUB_TOKEN` |
+| `REDCAT_GITHUB_TOKEN` / `GITHUB_TOKEN` | 可选 GitHub token（匿名搜索约 10 次/分钟）；只对当前进程生效，不落盘 |
+| `REDCAT_STATE_DIR` | 覆盖 host 状态目录（默认 `os.UserConfigDir()/redcat`；含 `state.json`、`ai-providers.json`、`cache/models-dev.json`、`plugins/`） |
+| `REDCAT_GITHUB_API_BASE` / `REDCAT_GITHUB_OAUTH_BASE` | 仅测试/企业代理时覆盖 GitHub API / OAuth 地址 |
+| `REDCAT_LIVE_AGY` | 设为 `1` 才运行真实 `agy acp` 测试（`go test ./internal/modules/ai -run TestAgyACPGenerateLive`） |
 
-- **Device Flow 配置**：在 GitHub 的 Developer settings 创建 OAuth App，在应用设置中启用 Device Flow，然后把公开的 Client ID 放进 `REDCAT_GITHUB_CLIENT_ID`。默认申请 `read:user notifications`；在登录弹窗勾选「读取私有仓库与私有通知」时会额外申请 `repo`。Token 只在 host 侧落到系统钥匙串，不进入页面代码、URL 或日志。
-- **CLI / 环境变量兜底**：host 依次尝试显式 token、系统钥匙串里的 Device Flow token、`gh auth token`。`GITHUB_TOKEN` 只对当前进程生效，不会被写入磁盘。
-- **系统钥匙串不可用**（例如无桌面会话的 Linux）：登录仍会在本次 host 会话内生效，前端会给出提示；重新启动后需要重新登录。
-
-## AI 分析工具
-
-打开侧栏底部的「AI 分析工具」，或 `⌘K` → `AI 分析工具…`。
-
-- 自动探测 `PATH`、`~/.local/bin`、`~/.cargo/bin`、`~/go/bin`、`/opt/homebrew/bin`、`/usr/local/bin` 中的 `claude` 与 `codex`；检测到即自动启用。
-- 可配置首选工具（自动：先 Claude Code，再 Codex CLI）、分别启用/停用、自定义可执行文件路径与模型。
-- 调用方式：
-  - Claude Code：`claude -p --tools "" --no-session-persistence --output-format json`，prompt 走 stdin。
-  - Codex CLI：`codex exec --skip-git-repo-check --ephemeral --sandbox read-only --color never --output-last-message <tmp> -`，prompt 走 stdin。
-  - 两者都在临时目录里运行，优先使用已登录的本机账户；redcat 不读取或保存这些 CLI 的凭据、不启用工具执行。失败时按首选顺序回退，仍失败则展示规则速读并保留「刷新速读」重试。
-- **README 读取**：通过 GitHub API raw README 读取（可含私有仓库，带 token 时使用当前登录），最多保存 60,000 字到响应中，超过时截断并提示。
-- **分析缓存**：每个仓库的分析结果在 host 内存中缓存 6 小时；点「刷新速读」会强制重新调用 CLI。
-
-使用前可先用 `claude auth status` 与 `codex login status` 确认两个 CLI 各自已登录。
+- **Device Flow**：在 GitHub Developer settings 创建 OAuth App 并启用 Device Flow，然后导出 Client ID。默认申请 `read:user notifications`；勾选「读取私有仓库与私有通知」时额外申请 `repo`。Token 只由 host 写入系统钥匙串，不进入页面/URL/日志。
+- **模型 API Key**：只由 host 写入系统钥匙串（`go-keyring`）；`GET /api/ai/providers` 只返回 `hasApiKey`。CLI 凭据由各 CLI 自己保管，redcat 不读取/保存。
 
 ## 开发与检查
 
 ```sh
-pnpm typecheck           # web + packages/ui
-pnpm lint                # ESLint 10 + typescript-eslint + React hooks 规则
-go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 --version # 或使用已安装的 golangci-lint
-make lint                # pnpm lint + golangci-lint run ./...
-make check               # typecheck + lint + build:web + fmt-check + go test + go build
+make check            # 唯一门禁：typecheck + ESLint/i18n + build:web + gofmt + go test + go build
+make lint             # ESLint + i18n check + golangci-lint
+pnpm check:i18n       # zh/en key、占位符、UI 硬编码 CJK 检查
+REDCAT_LIVE_AGY=1 go test ./internal/modules/ai -run TestAgyACPGenerateLive -v
 ```
-
-前端 ESLint 配置在 `eslint.config.js`，Go lint 配置在 `.golangci.yml`（默认标准集合，加上 bodyclose、errorlint、misspell、modernize、noctx、unconvert、usestdlibvars）。`make lint` 需要本机已安装 `golangci-lint` v2.16.0 或更新版本。
 
 ```text
-cmd/redcat/main.go          MyGo 原生壳入口（mygo.config.ts 的 main 指向这里）
-internal/host/              loopback API、认证门、媒体/状态/上传路由、host 生命周期
-internal/shell/             唯一导入 mygo 的桌面壳代码
-internal/modules/github/    发现流、个人视图、Device Flow、媒体代理、封面解析、README、AI 分析
-internal/modules/aicli/     Claude Code / Codex CLI 发现、配置持久化与调用
-internal/plugins/           内置插件 manifest/registry：github 与 ai-digest
-web/                        React 19 + Vite SPA
-packages/ui/                tokens 与纯展示组件（卡片、海报、布局、搜索框、按钮）
-docs/                       设计、计划、UI/UX 与截图
+cmd/redcat/main.go          MyGo 桌面壳入口（mygo.config.ts main: "./cmd/redcat"）
+internal/host/              loopback API、token gate、插件注册、状态、媒体/模型目录代理
+internal/shell/             唯一导入 MyGo 的桌面壳代码
+internal/modules/ai/        通用 AI 模块（providers / manager / request / api / cli / agy）
+internal/modules/modelcatalog/  models.dev 拉取、归一化、缓存与过期回退
+internal/modules/github/    GitHub 插件后端（发现、个人区、Device Flow、媒体、README、AI 速览）
+internal/plugins/           插件 manifest/registry；github 与 ai-digest 插件
+web/                        React 19 + Vite SPA（页面、I/O、i18n 词表、配色）
+packages/ui/                纯展示包：tokens.css、DESIGN.md、组件与 hooks
+docs/                       设计、计划、UI/UX、插件指南与截图
+.agents/skills/             给编码代理的开发 skills（插件、UI/i18n/截图、AI provider）
 ```
+
+## 开发插件 & 用 AI 接入功能
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [docs/plugin-authoring.md](docs/plugin-authoring.md) · [.agents/skills/redcat-plugin/SKILL.md](.agents/skills/redcat-plugin/SKILL.md) · [.agents/skills/redcat-ai-provider/SKILL.md](.agents/skills/redcat-ai-provider/SKILL.md)
+- 外部可执行插件规范（0.3 草案，当前内置插件尚不走外部进程）：[docs/plugin-spec.md](docs/plugin-spec.md)
+- 社区与安全：[SECURITY.md](SECURITY.md)、[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)、[SUPPORT.md](SUPPORT.md)、[MAINTAINERS.md](MAINTAINERS.md)、[CHANGELOG.md](CHANGELOG.md)
 
 ## CI 与 Release
 
-- `.github/workflows/ci.yml`：push / PR 到 `main` 时在 Ubuntu 上执行 `pnpm install --frozen-lockfile`、类型检查、ESLint、golangci-lint、SPA 构建、`gofmt` 检查、Go 单测与 host 构建。
-- `.github/workflows/release.yml`：推送 `v*` tag（或手动运行 `workflow_dispatch`）后构建：
-  - macOS universal：`redcat-0.1.0.dmg`
-  - Windows：`redcat-setup-0.1.0-amd64.exe` 与 `redcat-setup-0.1.0-arm64.exe`（在 Ubuntu runner 上使用 NSIS 生成）
-  - 发布 job 汇总产物，生成 `SHA256SUMS.txt`，创建或更新 GitHub Release。
-- **签名**：当前工作流没有配置 Apple Developer ID / 公证与 Windows 代码签名证书，产物为未签名预览版；正式分发前应补齐签名与公证 secrets。
-- **Release 之前**：确认 `package.json`、`mygo.config.ts` 的版本与 tag 一致，例如 `0.1.0` ↔ `v0.1.0`。
+- `.github/workflows/ci.yml`：push/PR 到 `main` 执行 `pnpm install --frozen-lockfile`、typecheck、ESLint + i18n 检查、golangci-lint、web build、gofmt 检查、Go 单测与 host build。
+- `.github/workflows/release.yml`：推送 `v*` tag（或手动 `workflow_dispatch`）构建 macOS universal DMG 与 Windows amd64/arm64 安装器，扁平化产物后生成 `SHA256SUMS.txt` 并创建/更新 GitHub Release。
+- `v0.1.0` 已发布并验证资产校验和；当前 `main` 的 0.2 预览尚未打新 tag。正式分发前仍应配置 Apple Developer ID 公证与 Windows 代码签名证书。
+- Release 前确认 `mygo.config.ts` / `package.json` 版本与 tag 一致。
 
 ## 已知边界
 
-- GitHub 写操作（Star、Clone、评论等）尚未开放；详情页主按钮是「打开 GitHub」，收藏是本机书签。
-- Device Flow 的可用性取决于 `REDCAT_GITHUB_CLIENT_ID` 是否配置；仓库不包含真实 Client ID。
-- README 以清理后的纯文本呈现，不执行 README 中的 HTML，也不下载其中的远程图片；完整 Markdown 排版留待后续。
-- AI CLI 的分析质量取决于本机已登录 CLI 的可用模型与配额；未安装或在离线环境时会显示规则速读。
-- 0.1 的发布构建尚未在 Windows 实机验证；macOS 实机验证记录见 `docs/plan.md`。
+- 外部进程插件 runtime、动态前端插件加载与完整“一切皆插件”仍属 0.3 计划；当前内置插件走 manifest + 路由注册，页面仍在 `web/src` 编译。
+- 通用 AI 模块支持 `Locale` 提示，但 GitHub README 速览与 AI 日报当前使用中文 host 提示词；英文界面下这两处 AI 生成内容可能仍为中文（heuristic 枚举已做英文显示映射）。UI 壳、标签、空态、错误与设置都已双语。
+- README 展示清理后的纯文本，不执行 README HTML / 远程图片；完整 Markdown 渲染仍在后续。
+- GitHub 写操作（Star/Clone/评论等）未开放；详情主按钮是「打开 GitHub」。
+- Windows 安装器仅由 CI 构建，未在 Windows 实机验证；macOS 本地包为 ad-hoc 签名。
+- `agy` 只用无 fs/terminal 能力的一次性 ACP 会话做只读分析；复杂工具型 Agent 会话不在本版范围。
 
 ## 参与与许可
 
-欢迎在 Issues 里提建议，或从 [docs/plan.md](docs/plan.md) 里未完成的条目开始。项目采用 [MIT](LICENSE)。
-
-设计细节见 [docs/design.md](docs/design.md)、[docs/ui-ux.md](docs/ui-ux.md)、[docs/plugin-spec.md](docs/plugin-spec.md) 与 [spec/v1](spec/v1/)。
+欢迎贡献！先读 [CONTRIBUTING.md](CONTRIBUTING.md)、[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)；安全问题按 [SECURITY.md](SECURITY.md) 私下报告。项目采用 [MIT](LICENSE)。
 
 ---
 
-redcat is not affiliated with GitHub, Inc. GitHub, Invertocat and Octocat are trademarks of GitHub, Inc. The redcat mark is original artwork — see [assets/logo](assets/logo/).
+redcat 与 GitHub, Inc. 无关联。GitHub 及相关名称是其各自所有者的商标；redcat 标志为原创作品，见 [assets/logo](assets/logo/)。

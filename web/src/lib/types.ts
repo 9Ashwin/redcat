@@ -1,7 +1,9 @@
+export type Locale = "zh" | "en"
+
 export type DiscoverWindow = "24h" | "3d" | "7d"
 export type DiscoverMode = "home" | "latest" | "following"
 
-export type Primary = "home" | "following" | "latest" | "saved" | "notifications" | "review" | "authored" | "issues" | "repos" | "digest"
+export type Primary = "overview" | "home" | "following" | "latest" | "saved" | "notifications" | "review" | "authored" | "issues" | "repos" | "digest"
 export type PersonalTab = "notifications" | "review" | "authored" | "issues" | "repos"
 
 export interface DiscoverCard {
@@ -161,6 +163,7 @@ export interface AIProvider {
   version?: string
   model?: string
   baseUrl?: string
+  protocol?: "openai" | "anthropic" | "gemini" | string
   headers?: Record<string, string>
   hasApiKey?: boolean
   source: "auto" | "custom" | string
@@ -177,8 +180,41 @@ export interface AIProviderUpdate {
   binary?: string
   model?: string
   baseUrl?: string
+  protocol?: "openai" | "anthropic" | "gemini" | string
   headers?: Record<string, string>
   apiKey?: string
+}
+
+export interface CatalogModel {
+  id: string
+  name: string
+  family?: string
+  releaseDate?: string
+  reasoning?: boolean
+  toolCall?: boolean
+  attachment?: boolean
+  context?: number
+  output?: number
+  inputModalities?: string[]
+  outputModalities?: string[]
+  cost?: Record<string, number>
+}
+
+export interface CatalogProvider {
+  id: string
+  name: string
+  api?: string
+  doc?: string
+  env?: string[]
+  models: CatalogModel[]
+  total: number
+}
+
+export interface ModelCatalogResponse {
+  source: string
+  fetchedAt: string
+  stale?: boolean
+  providers: CatalogProvider[]
 }
 
 export interface PluginManifest {
@@ -227,4 +263,15 @@ export interface DigestArchiveEntry {
   engine: string
   generatedAt: string
   highlightCount: number
+}
+
+export interface AppState {
+  version?: number
+  theme?: "light" | "dark"
+  channel?: string
+  window?: DiscoverWindow
+  language?: string
+  locale?: Locale
+  accentColor?: string
+  bookmarks?: Record<string, DiscoverCard>
 }

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/9Ashwin/redcat/internal/modules/ai"
 )
 
 const (
@@ -68,7 +70,7 @@ func (s *Service) Analyze(ctx context.Context, fullName, description string, ref
 	result := heuristicAnalysis(fullName, description, readmeText)
 	if s.ai != nil {
 		prompt := analysisPrompt(fullName, description, readmeText)
-		if response, err := s.ai.Analyze(ctx, prompt); err == nil {
+		if response, err := s.ai.Generate(ctx, ai.Request{Prompt: prompt, Task: "github.analysis"}); err == nil {
 			if parsed, parseErr := parseAnalysis(fullName, response.Text); parseErr == nil {
 				parsed.Engine = response.Provider
 				parsed.Model = response.Model

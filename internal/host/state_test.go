@@ -22,11 +22,13 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 	}
 
 	state := State{
-		Theme:     "dark",
-		Channel:   "AI",
-		Window:    "7d",
-		Language:  "Go",
-		Bookmarks: map[string]json.RawMessage{"1": json.RawMessage(`{"id":"1","fullName":"a/b"}`)},
+		Theme:       "dark",
+		Channel:     "AI",
+		Window:      "7d",
+		Language:    "Go",
+		Locale:      "en",
+		AccentColor: "#4f6ef7",
+		Bookmarks:   map[string]json.RawMessage{"1": json.RawMessage(`{"id":"1","fullName":"a/b"}`)},
 	}
 	if err := store.Save(state); err != nil {
 		t.Fatalf("Save: %v", err)
@@ -51,8 +53,11 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if loaded.Theme != "dark" || loaded.Channel != "AI" || loaded.Window != "7d" || loaded.Language != "Go" {
+	if loaded.Theme != "dark" || loaded.Channel != "AI" || loaded.Window != "7d" || loaded.Language != "Go" || loaded.Locale != "en" {
 		t.Errorf("loaded state = %+v", loaded)
+	}
+	if loaded.AccentColor != "#4f6ef7" {
+		t.Errorf("accentColor = %q", loaded.AccentColor)
 	}
 	var bookmark struct {
 		ID       string `json:"id"`
@@ -71,6 +76,9 @@ func TestStateStoreRejectsInvalidValues(t *testing.T) {
 	cases := []State{
 		{Theme: "blue"},
 		{Window: "month"},
+		{Locale: "fr"},
+		{AccentColor: "red"},
+		{AccentColor: "#12345"},
 		{Channel: string(make([]byte, 80))},
 	}
 	for i, state := range cases {
