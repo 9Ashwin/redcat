@@ -36,8 +36,13 @@
 | <a href="docs/screenshots/digest.png"><img src="docs/screenshots/digest.png" alt="AI 日报插件：今日标题、摘要、标签与精选项目卡片" width="100%" /></a> | <a href="docs/screenshots/overview-en.png"><img src="docs/screenshots/overview-en.png" alt="redcat workspace overview in English" width="100%" /></a> |
 | 每日从 GitHub 新项目里选候选，首选模型不可用时退回规则榜单；按日期存档、历史切换 | 中文 / English 即时切换，标题、空态、错误、日期数字与 aria 文案全部切换 |
 
+| 整套色板轮转：靛蓝总览 | 轮转后的详情弹窗（Notes 海报 + 主按钮） |
+| :---: | :---: |
+| <a href="docs/screenshots/palette-indigo-overview.png"><img src="docs/screenshots/palette-indigo-overview.png" alt="靛蓝配色下的工作台总览：冷紫画布、靛蓝按钮、卡片和边框一起转" width="100%" /></a> | <a href="docs/screenshots/palette-indigo-detail.png"><img src="docs/screenshots/palette-indigo-detail.png" alt="靛蓝配色下的详情弹窗：Notes 封面变为玫粉色，主按钮和水墨变为靛蓝" width="100%" /></a> |
+| 画布、表面、卡片、边框、文字、链接与角标一起派生，不只换按钮 | 五套海报与荧光笔高亮按色相轮转；浅/深色各自生成整套色板 |
+
 <p align="center">
-  <a href="docs/screenshots/settings.png">设置弹窗</a> ·
+  <a href="docs/screenshots/settings.png">设置弹窗（含 GitHub 登录）</a> ·
   <a href="docs/screenshots/palette-dialog.png">配色方案弹窗</a> ·
   <a href="docs/screenshots/home-dark.png">深色主题</a> ·
   <a href="docs/screenshots/saved.png">折角收藏</a>
@@ -50,9 +55,11 @@
 - **设置入口**：侧栏底部只保留一个「设置」与版本号；主题（浅色/深色）、语言（中文/EN）、配色方案、模型提供商与「刷新当前页面」都在设置弹窗里，`⌘K` 命令面板仍可直接调用。
 - **总览面板**：账号连接状态、未读通知与收藏数、模型提供商可用数 / 首选 / 已发现列表、今日 AI 日报摘要、工作区插件卡片、常用入口；`⌘1` / `Ctrl+1` 或命令面板可回到总览，刷新会同时刷新各数据源。
 - **默认配色 Editorial Red `#ed0242`**（暖纸浅色底 + 白色内容面 + 深色同级），与参考视觉完全一致；折角收藏、未读角标、激活下划线、主按钮和 AI 日报重点标记统一使用同一红色。支持 **自定义配色**（设置 → 配色方案：6 个预设 + 任意 `#rrggbb` 颜色，自动计算按钮上的深浅文字），保存在 host `state.json`，重启保持，随时恢复默认。
+- **整套色板轮转**：选非默认配色时，不只换主强调色——暖纸画布、卡片表面、边框、主/次/弱文字、链接、五套文字海报（Notes 等）和荧光笔高亮都按所选色相重新派生，浅色与深色分别生成合适明度；圆角与排版不变。默认绯红不派生，保留原暖纸 tokens。颜色保存在 host `state.json`，重启保持，恢复默认会清除所有内联覆写。
 - **中英双语**：`zh` / `en` 词表类型化、`{name}` 插值、缺失回退；URL `?lang=zh|en` 可覆盖，持久化到 host state；统一收进侧栏「设置」与命令面板。数字/时间按 locale 使用 `Intl` / 本地化格式，`web/scripts/check-i18n.mjs` 检查 key/占位符一致与硬编码 CJK。
 
 ### GitHub 插件
+- **GitHub 登录设置**（设置 → GitHub）：账号状态行（`@login` / 未登录）、进入 Device Flow 登录弹窗、OAuth Client ID 输入（Device Flow 需要启用该流程的 GitHub OAuth App 公开 Client ID；保存在 `state.json`，留空回退 `REDCAT_GITHUB_CLIENT_ID` / gh CLI）、退出已保存的钥匙串登录。即使已通过 `gh` CLI 自动登录，也可从这里打开 Device Flow；Device Flow 成功后以钥匙串令牌为准。退出只清除已保存令牌，环境变量或 `gh` CLI 仍可用。
 - **发现流**：暖纸画布、208px 侧栏、居中胶囊搜索、`24h / 3d / 7d` 时间窗与语言筛选、首页频道下划线、四列瀑布流、图片封面或五套文字海报（薰衣草 / 奶油 / 薄荷 / 天空 / Notes）、爱心 Star 计数、`+N` 胶囊、折角收藏。
 - **详情弹窗**：桌面 `height: min(760px, calc(100dvh - 7.5rem))`，左视觉舞台 + 右 440px 内容列，左上悬浮关闭，固定底栏在 1440×900 与 1280×700 均留在视口内。AI 速读标题/摘要/亮点/标签 + README 纯文本 + 收藏 / 复制链接 / 外开。
 - **个人区**：通知（未读与全部已读）、待审 PR、我的 PR、指派 Issue、仓库；GitHub OAuth Device Flow 登录，token 仅进 host 系统钥匙串，支持 `GITHUB_TOKEN` / `gh auth token` 兜底；可选 `repo` 权限。

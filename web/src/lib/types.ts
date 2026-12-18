@@ -273,5 +273,6 @@ export interface AppState {
   language?: string
   locale?: Locale
   accentColor?: string
+  githubClientId?: string
   bookmarks?: Record<string, DiscoverCard>
 }

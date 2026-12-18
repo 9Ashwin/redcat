@@ -226,10 +226,10 @@
     "hexAria": "Enter a #rrggbb color",
     "customHint": "#rrggbb",
     "hexInvalid": "Use the #rrggbb format",
-    "note": "Changes the accent only; saved on this device and easy to reset.",
+    "note": "The whole palette turns together: canvas, cards, borders, ink, links, posters and highlights; typography and radii stay.",
     "reset": "Reset to Editorial red",
     "save": "Save color",
-    "toastSaved": "Color scheme saved",
+    "toastSaved": "Color saved — the whole palette switched",
     "toastDefault": "Reset to Editorial red",
     "presetEditorial": "Editorial red (default)"
   },
@@ -375,9 +375,9 @@
     "useExisting": "Use existing local auth",
     "loadingOptions": "Checking available sign-in options…",
     "unconfiguredTitle": "Device Flow needs an OAuth App Client ID",
-    "unconfiguredDetailBefore": "The Client ID is public and needs no client secret. A maintainer creates an OAuth App in GitHub's Developer settings, enables Device Flow, and sets it as",
-    "unconfiguredDetailAfter": "; release builds should ship with it.",
-    "fallbackBefore": "Without one, you can still use an existing",
+    "unconfiguredDetailBefore": "Enter an OAuth App public Client ID in Settings → GitHub (enable Device Flow), or set",
+    "unconfiguredDetailAfter": "; no client secret is needed. It is stored in local state.json.",
+    "fallbackBefore": "When left blank, an existing",
     "fallbackMiddle": "result, or the",
     "fallbackAfter": "environment variable.",
     "codePrompt": "Enter this code on GitHub",
@@ -389,7 +389,8 @@
     "privateAfter": "scope).",
     "privateNote": "When unchecked, only the permissions needed for public data are requested.",
     "getCode": "Get GitHub code",
-    "fallbackNote": "Without a Client ID, local gh CLI or GITHUB_TOKEN still works as a fallback"
+    "fallbackNote": "Set the Client ID in Settings → GitHub; gh CLI or GITHUB_TOKEN still works without one",
+    "currentAccount": "Currently signed in as @{login}; a successful Device Flow switches to the keychain token."
   },
   "ai": {
     "hintApiUrl": "Enter the model API Base URL (OpenAI usually ends in /v1; Gemini ends in /v1beta)",
@@ -615,6 +616,16 @@
     "providers": "Model providers",
     "workspace": "Workspace",
     "refresh": "Refresh current page",
-    "chinese": "中文"
+    "chinese": "中文",
+    "github": "GitHub",
+    "githubAccount": "GitHub account",
+    "githubConnected": "Connected",
+    "githubNotConnected": "Not connected",
+    "githubOpenLogin": "Sign in / Device Flow…",
+    "githubClientId": "OAuth Client ID",
+    "githubClientIdPlaceholder": "Public Client ID; blank uses env",
+    "githubClientIdHint": "OAuth App must enable Device Flow; stored locally.",
+    "githubLogout": "Clear saved sign-in",
+    "githubLogoutDone": "Saved token cleared; gh CLI / env still apply"
   }
 }

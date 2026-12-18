@@ -44,13 +44,14 @@ type Service struct {
 	now      func() time.Time
 	cacheTTL time.Duration
 
-	authMu     sync.Mutex
-	userToken  string
-	userLoaded bool
-	ghToken    string
-	ghChecked  bool
-	clientID   string
-	oauthBase  string
+	authMu      sync.Mutex
+	userToken   string
+	userLoaded  bool
+	ghToken     string
+	ghChecked   bool
+	clientID    string
+	envClientID string
+	oauthBase   string
 
 	mu     sync.Mutex
 	cache  map[string]cacheEntry
@@ -80,16 +81,17 @@ func New() *Service {
 		oauthBase = "https://github.com"
 	}
 	return &Service{
-		apiBase:   strings.TrimRight(base, "/"),
-		token:     token,
-		clientID:  clientID,
-		oauthBase: oauthBase,
-		client:    &http.Client{Timeout: 15 * time.Second},
-		now:       time.Now,
-		cacheTTL:  defaultCacheTTL,
-		cache:     make(map[string]cacheEntry),
-		covers:    newCoverResolver(),
-		ai:        ai.NewManager(""),
+		apiBase:     strings.TrimRight(base, "/"),
+		token:       token,
+		clientID:    clientID,
+		envClientID: clientID,
+		oauthBase:   oauthBase,
+		client:      &http.Client{Timeout: 15 * time.Second},
+		now:         time.Now,
+		cacheTTL:    defaultCacheTTL,
+		cache:       make(map[string]cacheEntry),
+		covers:      newCoverResolver(),
+		ai:          ai.NewManager(""),
 	}
 }
 

@@ -82,9 +82,10 @@
 ## 7. 0.2 工作台壳子与配色补充
 
 - **顶层是工作台**：左侧栏顶部「工作台」分组固定列出总览、GitHub 插件、AI 日报插件；GitHub 的首页/关注/最新/收藏与「我的 GitHub」二级导航仅在 GitHub 插件激活时显示。默认启动进入总览；总览包含连接状态、未读数、收藏数、模型提供商可用数 / 首选 / 已发现列表、今日 AI 日报摘要、工作区插件卡片与常用入口。插件页通过 `/api/plugins` manifest 的 `primary` 进入。
-- **Editorial Red 与自定义配色**：默认强调色为 `#ed0242`（`oklch(0.60 0.24 19)` 的 sRGB 解析，浅/深色同一值），主按钮、激活下划线、未读角标、折角收藏、AI 日报重点标记都使用它。设置 →「配色方案」（命令面板也可打开）：6 个预设（绯红（默认）、靛蓝、天青、青柠、琥珀、紫藤）+ 任意 `#rrggbb`；通过覆盖 `--accent` / `--accent-strong` / `--accent-soft` / `--ink-on-accent` 生效，按钮文字按亮度自动切换深/浅；值写入 host state `accentColor`，可恢复默认。画布、暖纸底、圆角与排版不随强调色变化。
+- **Editorial Red 与整套色板轮转**：默认强调色为 `#ed0242`（`oklch(0.60 0.24 19)` 的 sRGB 解析，浅/深色同一值），主按钮、激活下划线、未读角标、折角收藏、AI 日报重点标记都使用它。设置 →「配色方案」（命令面板也可打开）：6 个预设（绯红（默认）、靛蓝、天青、青柠、琥珀、紫藤）+ 任意 `#rrggbb`；选择非默认色时 `accent.ts` 的 `buildAccentScheme` 按所选色相派生整套色板：`--bg-canvas` / `--bg-surface` / `--bg-subtle` / `--bg-inset` / `--bg-elevated`、`--border-subtle` / `--border-strong`、`--ink-primary` / `--ink-secondary` / `--ink-muted`、`--link`，以及 `--poster-tint-*` / `--poster-ink-*` / `--poster-highlight-*`（五套海报与高亮按默认色到所选色的色相偏移轮转）；`--accent` / `--accent-strong` 保留精确所选色，`--accent-soft` 按主题透明度混色，`--ink-on-accent` 按亮度自动取深/浅，浅色与深色各生成一套明度。值写入 host state `accentColor`，切换浅/深色时重新派生；恢复默认会移除全部内联覆写，回到 tokens.css 暖纸色。圆角与排版不变。
 - **AI 设置引导**：顶部三步引导「① 只发现 → ② 导入并启用 / 填写自定义路径或 API 配置 → ③ 保存」；CLI 徽章区分「已发现 · 待导入」与「已导入并启用」，未导入时不显示为可用。模型 API 卡片提供协议（OpenAI 兼容 / Anthropic Messages / Gemini）、默认 Base URL、来自 `/api/ai/catalog` 的模型 datalist、只写的 API Key 与多行自定义请求头；`agy` 卡片注明经 `agy acp` 无 fs/terminal 权限调用。
 - **设置弹窗与双语**：单一设置弹窗分「外观（主题 / 语言 / 配色方案）/ AI（模型提供商）/ 工作区（刷新当前页面）」三组图标行，底部只留版本与关闭；中英切换在设置与命令面板可用。总览只保留「浏览 GitHub / 打开 AI 日报」两个动作，卡片与插件卡片仅保留必要短句与图标，避免高密度解释文案。截图位于 `docs/screenshots/`，被 `README.md` / `README.en.md` 引用。
+- **GitHub 登录设置**：设置弹窗顶部新增「GitHub」组——账号状态行 `@login` / 未登录（点击打开 `ConnectGitHubDialog` Device Flow 弹窗）、`OAuth Client ID` 输入（公开 Client ID，存 host state `githubClientId`；`github.Service.SetOAuthClientID` 热更新 `AuthOptions` 与 Device Flow，留空回退 `REDCAT_GITHUB_CLIENT_ID` / gh CLI）、已登录时显示「退出已保存登录」（只清钥匙串令牌，不清 gh CLI / 环境变量）。已通过 gh CLI 自动登录也能从设置进入 Device Flow；成功后钥匙串令牌优先。浏览器实测：设置填入 `Ov23liExampleClientId` → state 持久化 → `/api/github/auth/options` 返回 `deviceFlow:true` → 打开弹窗显示当前账号与「获取 GitHub 验证码」；清空后回落 `deviceFlow:false`。
 
 ## 7. 动效与无障碍
 

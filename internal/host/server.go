@@ -52,6 +52,12 @@ type Authenticator interface {
 	Logout(context.Context) error
 }
 
+// oauthClientIDSetter is implemented by the real GitHub service; it is
+// optional so lightweight test authenticators keep compiling.
+type oauthClientIDSetter interface {
+	SetOAuthClientID(string)
+}
+
 type Analyst interface {
 	Readme(context.Context, string, bool) (gh.ReadmeResponse, error)
 	Analyze(context.Context, string, string, bool) (gh.TrendingAnalysis, error)
@@ -108,6 +114,9 @@ func New(opts Options) *Server {
 	s := &Server{
 		github: opts.Github, personal: opts.Personal, media: media, auth: opts.Auth,
 		analyst: analyst, ai: aiManager, digest: opts.Digest, catalog: opts.Catalog, state: state, static: opts.Static, token: opts.Token,
+	}
+	if loaded, err := state.Load(); err == nil {
+		s.applyOAuthClientID(loaded.GitHubClientID)
 	}
 
 	mux := http.NewServeMux()
@@ -257,7 +266,14 @@ func (s *Server) handlePutState(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "state_write_failed", "保存本地状态失败")
 		return
 	}
+	s.applyOAuthClientID(state.GitHubClientID)
 	writeJSON(w, http.StatusOK, state)
+}
+
+func (s *Server) applyOAuthClientID(clientID string) {
+	if setter, ok := s.auth.(oauthClientIDSetter); ok {
+		setter.SetOAuthClientID(clientID)
+	}
 }
 
 func (s *Server) handleDiscover(w http.ResponseWriter, r *http.Request) {

@@ -161,3 +161,28 @@ func TestDeviceFlowErrorMapping(t *testing.T) {
 		t.Errorf("result = %+v", result)
 	}
 }
+
+func TestSetOAuthClientIDSavedOverridesEnvAndEmptyFallsBack(t *testing.T) {
+	svc := &Service{envClientID: "env-client", clientID: "env-client"}
+	if !svc.AuthOptions().DeviceFlow {
+		t.Fatal("env client ID should enable Device Flow")
+	}
+	svc.SetOAuthClientID("saved-client")
+	if got := svc.oauthClientID(); got != "saved-client" {
+		t.Fatalf("saved client ID = %q", got)
+	}
+	svc.SetOAuthClientID("  ")
+	if got := svc.oauthClientID(); got != "env-client" {
+		t.Fatalf("cleared client ID should restore env default, got %q", got)
+	}
+
+	bare := &Service{}
+	bare.SetOAuthClientID("saved-only")
+	if !bare.AuthOptions().DeviceFlow {
+		t.Fatal("saved client ID should enable Device Flow without env")
+	}
+	bare.SetOAuthClientID("")
+	if bare.AuthOptions().DeviceFlow {
+		t.Fatal("clearing without env should disable Device Flow")
+	}
+}

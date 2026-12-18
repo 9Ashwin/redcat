@@ -45,11 +45,11 @@ import { PersonalView } from "./components/PersonalView"
 import { PosterDetailModal } from "./components/PosterDetailModal"
 import { Sidebar } from "./components/Sidebar"
 import { LocalizedPosterCard } from "./components/LocalizedPosterCard"
-import { fetchPlugins, fetchState, mediaSrc, saveState } from "./lib/api"
+import { fetchPlugins, fetchState, logoutGitHub, mediaSrc, saveState } from "./lib/api"
 import { applyAccentColor, normalizeAccent } from "./lib/accent"
 import { CHANNELS, LANGUAGES, WINDOWS, windowLabel } from "./lib/filters"
 import { cardCategoryLabel, cardReasonLabel, categoryLabel } from "./lib/display"
-import { formatServerNote } from "./lib/errors"
+import { formatError, formatServerNote } from "./lib/errors"
 import { formatClock, formatCompact, languageColor } from "./lib/format"
 import type { DiscoverCard, DiscoverMode, DiscoverWindow, PersonalTab, PluginManifest, Primary } from "./lib/types"
 import { useDiscoverFeed, type DiscoverQuery } from "./lib/useDiscover"
@@ -161,6 +161,8 @@ export default function App() {
   const [overviewNonce, setOverviewNonce] = useState(0)
   const [plugins, setPlugins] = useState<PluginManifest[]>(DEFAULT_PLUGINS)
   const [accentColor, setAccentColor] = useState("")
+  const [githubClientId, setGithubClientId] = useState("")
+  const [githubLoggingOut, setGithubLoggingOut] = useState(false)
   const [paletteDialogOpen, setPaletteDialogOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
 
@@ -191,8 +193,8 @@ export default function App() {
   const selectedBookmarked = selectedCard ? Boolean(bookmarked[selectedCard.id]) : false
 
   useEffect(() => {
-    applyAccentColor(accentColor)
-  }, [accentColor])
+    applyAccentColor(accentColor, theme)
+  }, [accentColor, theme])
 
   useEffect(() => {
     let cancelled = false
@@ -227,6 +229,7 @@ export default function App() {
         if (!getUrlLocale() && (state.locale === "zh" || state.locale === "en")) setLocale(state.locale)
         if (state.bookmarks) setBookmarked(state.bookmarks)
         if (state.accentColor) setAccentColor(normalizeAccent(state.accentColor))
+        if (state.githubClientId) setGithubClientId(state.githubClientId)
         setHydrated(true)
       })
       .catch(() => {
@@ -247,13 +250,14 @@ export default function App() {
         language,
         locale,
         accentColor,
+        githubClientId,
         bookmarks: bookmarked,
       }).catch(() => {
         // The UI keeps working even if the state file cannot be written.
       })
     }, 250)
     return () => window.clearTimeout(timer)
-  }, [hydrated, theme, channel, windowValue, language, locale, bookmarked, accentColor])
+  }, [hydrated, theme, channel, windowValue, language, locale, bookmarked, accentColor, githubClientId])
 
   useEffect(() => {
     setSelectedId(null)
@@ -296,6 +300,20 @@ export default function App() {
     setConnectOpen(false)
     profileState.reload()
   }, [profileState])
+
+  const handleLogoutGitHub = useCallback(() => {
+    if (githubLoggingOut) return
+    setGithubLoggingOut(true)
+    logoutGitHub()
+      .then(() => {
+        toast(t("settings.githubLogoutDone"), { tone: "success" })
+        profileState.reload()
+      })
+      .catch((err: unknown) => {
+        toast(formatError(err, t), { tone: "danger" })
+      })
+      .finally(() => setGithubLoggingOut(false))
+  }, [githubLoggingOut, profileState, t, toast])
 
   const refreshActive = useCallback(() => {
     if (primary === "overview") {
@@ -905,6 +923,7 @@ export default function App() {
         <ConnectGitHubDialog
           onClose={handleConnectClose}
           onAuthenticated={handleAuthenticated}
+          currentLogin={profile?.authenticated ? profile.login : undefined}
           onUseExisting={() => {
             setConnectOpen(false)
             profileState.reload()
@@ -920,6 +939,15 @@ export default function App() {
           locale={locale}
           onLocaleChange={setLocale}
           accentColor={accentColor}
+          githubLogin={profile?.authenticated ? profile.login : undefined}
+          githubClientId={githubClientId}
+          onGithubClientIdChange={setGithubClientId}
+          githubLoggingOut={githubLoggingOut}
+          onOpenGitHub={() => {
+            setSettingsOpen(false)
+            setConnectOpen(true)
+          }}
+          onLogoutGitHub={handleLogoutGitHub}
           refreshing={refreshing}
           onClose={() => setSettingsOpen(false)}
           onOpenPalette={() => {

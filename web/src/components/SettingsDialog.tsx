@@ -2,7 +2,10 @@ import { useEffect, type ReactNode } from "react"
 import {
   Bot,
   ChevronRight,
+  GitBranch,
   Languages,
+  LoaderCircle,
+  LogOut,
   Moon,
   Palette,
   RefreshCw,
@@ -21,6 +24,12 @@ interface SettingsDialogProps {
   locale: Locale
   onLocaleChange: (locale: Locale) => void
   accentColor: string
+  githubLogin?: string
+  githubClientId: string
+  onGithubClientIdChange: (value: string) => void
+  githubLoggingOut?: boolean
+  onOpenGitHub: () => void
+  onLogoutGitHub: () => void
   refreshing?: boolean
   onOpenPalette: () => void
   onOpenAI: () => void
@@ -93,6 +102,12 @@ export function SettingsDialog({
   locale,
   onLocaleChange,
   accentColor,
+  githubLogin,
+  githubClientId,
+  onGithubClientIdChange,
+  githubLoggingOut = false,
+  onOpenGitHub,
+  onLogoutGitHub,
   refreshing = false,
   onOpenPalette,
   onOpenAI,
@@ -139,6 +154,67 @@ export function SettingsDialog({
         </header>
 
         <div className="rc-scroll min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5">
+          <section>
+            <h3 className="px-2 pb-1.5 text-[10.5px] font-medium tracking-[0.12em] text-[var(--ink-muted)] uppercase">
+              {t("settings.github")}
+            </h3>
+            <div className="space-y-1">
+              <Row icon={<GitBranch aria-hidden="true" className="h-4 w-4" />} label={t("settings.githubAccount")} onClick={onOpenGitHub}>
+                <span
+                  className={cn(
+                    "inline-flex min-w-0 max-w-[190px] items-center gap-1.5 truncate rounded-full px-2.5 py-0.5 text-[11px]",
+                    githubLogin
+                      ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]"
+                      : "bg-[var(--bg-subtle)] text-[var(--ink-muted)]",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "h-1.5 w-1.5 shrink-0 rounded-full",
+                      githubLogin ? "bg-[var(--status-success)]" : "bg-[var(--border-strong)]",
+                    )}
+                  />
+                  <span className="truncate">{githubLogin ? `@${githubLogin}` : t("settings.githubNotConnected")}</span>
+                </span>
+              </Row>
+              <div className="px-2 pt-1 pb-2">
+                <label htmlFor="github-client-id" className="text-[10.5px] font-medium text-[var(--ink-muted)]">
+                  {t("settings.githubClientId")}
+                </label>
+                <input
+                  id="github-client-id"
+                  value={githubClientId}
+                  onChange={(event) =>
+                    onGithubClientIdChange(event.target.value.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 80))
+                  }
+                  placeholder={t("settings.githubClientIdPlaceholder")}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="rc-mono mt-1.5 h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 text-[12px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                />
+                <p className="mt-1.5 text-[10.5px] leading-relaxed text-[var(--ink-muted)]">
+                  {t("settings.githubClientIdHint")}
+                </p>
+              </div>
+              {githubLogin ? (
+                <button
+                  type="button"
+                  disabled={githubLoggingOut}
+                  onClick={onLogoutGitHub}
+                  className="rc-transition flex h-9 w-full items-center gap-2.5 rounded-[var(--radius-control)] px-2 text-left text-[12px] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--status-danger)] disabled:opacity-50"
+                >
+                  {githubLoggingOut ? (
+                    <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <LogOut aria-hidden="true" className="h-4 w-4" />
+                  )}
+                  <span>{t("settings.githubLogout")}</span>
+                </button>
+              ) : null}
+            </div>
+          </section>
+
           <section>
             <h3 className="px-2 pb-1.5 text-[10.5px] font-medium tracking-[0.12em] text-[var(--ink-muted)] uppercase">
               {t("settings.appearance")}

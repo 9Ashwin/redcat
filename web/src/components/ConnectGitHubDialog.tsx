@@ -16,6 +16,7 @@ interface ConnectGitHubDialogProps {
   onClose: () => void
   onAuthenticated: () => void
   onUseExisting: () => void
+  currentLogin?: string
 }
 
 /**
@@ -23,7 +24,7 @@ interface ConnectGitHubDialogProps {
  * ID on the host; the access token never reaches the browser. The local gh
  * CLI / GITHUB_TOKEN path stays available when no client ID is configured.
  */
-export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting }: ConnectGitHubDialogProps) {
+export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, currentLogin }: ConnectGitHubDialogProps) {
   const { toast } = useToast()
   const { locale, t } = useI18n()
   const [options, setOptions] = useState<AuthOptions | null>(null)
@@ -176,6 +177,12 @@ export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting }:
         </div>
 
         <div className="mt-5 space-y-4 text-[var(--text-sm)] leading-relaxed text-[var(--ink-secondary)]">
+          {currentLogin ? (
+            <p className="flex items-center gap-2 rounded-[var(--radius-control)] bg-[var(--accent-soft)] px-3 py-2 text-[var(--text-xs)] text-[var(--ink-secondary)]">
+              <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+              {t("connect.currentAccount", { login: currentLogin })}
+            </p>
+          ) : null}
           {optionsErrorMessage ? (
             <div className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5">
               <p className="text-[var(--status-danger)]">{optionsErrorMessage}</p>

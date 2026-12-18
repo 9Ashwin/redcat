@@ -226,10 +226,10 @@
     "hexAria": "输入 #rrggbb 颜色值",
     "customHint": "#rrggbb",
     "hexInvalid": "格式应为 #rrggbb",
-    "note": "只改强调色，不换暖纸底与排版；保存在本机，可随时恢复默认。",
+    "note": "整套色板一起转：画布、卡片、边框、文字、链接、海报与高亮；只保留排版和圆角。",
     "reset": "恢复默认绯红",
     "save": "保存配色",
-    "toastSaved": "配色已保存",
+    "toastSaved": "配色已保存，整套色板已切换",
     "toastDefault": "已恢复默认绯红",
     "presetEditorial": "绯红（默认）"
   },
@@ -375,9 +375,9 @@
     "useExisting": "使用本机已有认证",
     "loadingOptions": "正在检查可用的登录方式…",
     "unconfiguredTitle": "Device Flow 还需要一个 OAuth App Client ID",
-    "unconfiguredDetailBefore": "Client ID 是公开标识，不需要 client secret。维护者在 GitHub 的 Developer settings 创建 OAuth App 并勾选 Device Flow，然后把它设为",
-    "unconfiguredDetailAfter": "；发布版应随应用一起提供。",
-    "fallbackBefore": "没有配置时，仍可先用本机已有的",
+    "unconfiguredDetailBefore": "在 设置 → GitHub 填入 OAuth App 的公开 Client ID（需启用 Device Flow），或设置环境变量",
+    "unconfiguredDetailAfter": "；不需要 client secret，保存在本机 state.json。",
+    "fallbackBefore": "留空时仍可用本机已有的",
     "fallbackMiddle": "结果，或",
     "fallbackAfter": "环境变量。",
     "codePrompt": "在 GitHub 输入下面的验证码",
@@ -389,7 +389,8 @@
     "privateAfter": "权限）。",
     "privateNote": "不勾选时只请求公开数据所需的权限。",
     "getCode": "获取 GitHub 验证码",
-    "fallbackNote": "未配置 Client ID 时仍可用本机 gh CLI 或 GITHUB_TOKEN 作为兜底"
+    "fallbackNote": "Client ID 可在 设置 → GitHub 填写；不配置时仍可用 gh CLI 或 GITHUB_TOKEN",
+    "currentAccount": "当前已登录 @{login}；Device Flow 成功后会改用钥匙串令牌。"
   },
   "ai": {
     "hintApiUrl": "填写模型 API 的 Base URL（OpenAI 通常以 /v1 结尾；Gemini 以 /v1beta 结尾）",
@@ -615,6 +616,16 @@
     "providers": "模型提供商",
     "workspace": "工作区",
     "refresh": "刷新当前页面",
-    "chinese": "中文"
+    "chinese": "中文",
+    "github": "GitHub",
+    "githubAccount": "GitHub 账号",
+    "githubConnected": "已连接",
+    "githubNotConnected": "未登录",
+    "githubOpenLogin": "登录 / Device Flow…",
+    "githubClientId": "OAuth Client ID",
+    "githubClientIdPlaceholder": "公开 Client ID；留空用环境变量",
+    "githubClientIdHint": "需在 OAuth App 开启 Device Flow；存于本机。",
+    "githubLogout": "退出已保存登录",
+    "githubLogoutDone": "已清除已保存令牌；gh CLI / 环境变量仍可用"
   }
 }

@@ -50,11 +50,29 @@ type DevicePoll struct {
 }
 
 func (s *Service) AuthOptions() AuthOptions {
-	return AuthOptions{DeviceFlow: strings.TrimSpace(s.clientID) != ""}
+	return AuthOptions{DeviceFlow: s.oauthClientID() != ""}
+}
+
+// SetOAuthClientID lets the host apply the public OAuth App Client ID saved in
+// state.json without restarting. Empty restores the env-provided default.
+func (s *Service) SetOAuthClientID(clientID string) {
+	clientID = strings.TrimSpace(clientID)
+	if clientID == "" {
+		clientID = strings.TrimSpace(s.envClientID)
+	}
+	s.authMu.Lock()
+	s.clientID = clientID
+	s.authMu.Unlock()
+}
+
+func (s *Service) oauthClientID() string {
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	return strings.TrimSpace(s.clientID)
 }
 
 func (s *Service) StartDeviceFlow(ctx context.Context, includePrivate bool) (DeviceCode, error) {
-	clientID := strings.TrimSpace(s.clientID)
+	clientID := s.oauthClientID()
 	if clientID == "" {
 		return DeviceCode{}, ErrDeviceFlowUnconfigured
 	}
@@ -98,7 +116,7 @@ func (s *Service) StartDeviceFlow(ctx context.Context, includePrivate bool) (Dev
 }
 
 func (s *Service) PollDeviceFlow(ctx context.Context, deviceCode string) (DevicePoll, error) {
-	clientID := strings.TrimSpace(s.clientID)
+	clientID := s.oauthClientID()
 	if clientID == "" {
 		return DevicePoll{}, ErrDeviceFlowUnconfigured
 	}

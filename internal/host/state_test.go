@@ -22,13 +22,14 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 	}
 
 	state := State{
-		Theme:       "dark",
-		Channel:     "AI",
-		Window:      "7d",
-		Language:    "Go",
-		Locale:      "en",
-		AccentColor: "#4f6ef7",
-		Bookmarks:   map[string]json.RawMessage{"1": json.RawMessage(`{"id":"1","fullName":"a/b"}`)},
+		Theme:          "dark",
+		Channel:        "AI",
+		Window:         "7d",
+		Language:       "Go",
+		Locale:         "en",
+		AccentColor:    "#4f6ef7",
+		GitHubClientID: "Ov23liExampleClientId",
+		Bookmarks:      map[string]json.RawMessage{"1": json.RawMessage(`{"id":"1","fullName":"a/b"}`)},
 	}
 	if err := store.Save(state); err != nil {
 		t.Fatalf("Save: %v", err)
@@ -59,6 +60,9 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 	if loaded.AccentColor != "#4f6ef7" {
 		t.Errorf("accentColor = %q", loaded.AccentColor)
 	}
+	if loaded.GitHubClientID != "Ov23liExampleClientId" {
+		t.Errorf("githubClientId = %q", loaded.GitHubClientID)
+	}
 	var bookmark struct {
 		ID       string `json:"id"`
 		FullName string `json:"fullName"`
@@ -79,6 +83,8 @@ func TestStateStoreRejectsInvalidValues(t *testing.T) {
 		{Locale: "fr"},
 		{AccentColor: "red"},
 		{AccentColor: "#12345"},
+		{GitHubClientID: "bad client id"},
+		{GitHubClientID: strings.Repeat("x", 81)},
 		{Channel: string(make([]byte, 80))},
 	}
 	for i, state := range cases {
@@ -91,7 +97,7 @@ func TestStateStoreRejectsInvalidValues(t *testing.T) {
 func TestStateEndpoints(t *testing.T) {
 	h := testServer(t, Options{State: NewStateStore("")})
 
-	put := localRequest(t, "PUT", "/api/state", strings.NewReader(`{"theme":"dark","channel":"推荐","window":"3d","language":"all","bookmarks":{}}`))
+	put := localRequest(t, "PUT", "/api/state", strings.NewReader(`{"theme":"dark","channel":"推荐","window":"3d","language":"all","githubClientId":"Ov23liExampleClientId","bookmarks":{}}`))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, put)
 	if rec.Code != 200 {
@@ -110,6 +116,9 @@ func TestStateEndpoints(t *testing.T) {
 	}
 	if state.Theme != "dark" || state.Window != "3d" {
 		t.Errorf("state = %+v", state)
+	}
+	if state.GitHubClientID != "Ov23liExampleClientId" {
+		t.Errorf("githubClientId = %q", state.GitHubClientID)
 	}
 	if state.Version != StateVersion {
 		t.Errorf("version = %d, want %d", state.Version, StateVersion)

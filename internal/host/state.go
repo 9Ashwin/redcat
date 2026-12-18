@@ -16,14 +16,17 @@ const StateVersion = 1
 // launches. Bookmarks are kept as raw JSON so future data sources can add
 // their own item shape without changing the host store.
 type State struct {
-	Version     int                        `json:"version"`
-	Theme       string                     `json:"theme,omitempty"`
-	Channel     string                     `json:"channel,omitempty"`
-	Window      string                     `json:"window,omitempty"`
-	Language    string                     `json:"language,omitempty"`
-	Locale      string                     `json:"locale,omitempty"`
-	AccentColor string                     `json:"accentColor,omitempty"`
-	Bookmarks   map[string]json.RawMessage `json:"bookmarks,omitempty"`
+	Version     int    `json:"version"`
+	Theme       string `json:"theme,omitempty"`
+	Channel     string `json:"channel,omitempty"`
+	Window      string `json:"window,omitempty"`
+	Language    string `json:"language,omitempty"`
+	Locale      string `json:"locale,omitempty"`
+	AccentColor string `json:"accentColor,omitempty"`
+	// GitHubClientID is the public OAuth App Client ID used for Device Flow.
+	// It is not a secret; blank falls back to REDCAT_GITHUB_CLIENT_ID.
+	GitHubClientID string                     `json:"githubClientId,omitempty"`
+	Bookmarks      map[string]json.RawMessage `json:"bookmarks,omitempty"`
 }
 
 // DefaultStateDir resolves REDCAT_STATE_DIR, then the OS user config dir.
@@ -156,6 +159,9 @@ func validateState(state State) error {
 	if state.AccentColor != "" && !accentColorRe.MatchString(state.AccentColor) {
 		return errors.New("accentColor must be a #rrggbb hex color")
 	}
+	if state.GitHubClientID != "" && !githubClientIDRe.MatchString(state.GitHubClientID) {
+		return errors.New("githubClientId may only contain letters, digits, dots, dashes and underscores")
+	}
 	if len(state.Bookmarks) > 500 {
 		return errors.New("too many bookmarks")
 	}
@@ -163,3 +169,5 @@ func validateState(state State) error {
 }
 
 var accentColorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+var githubClientIDRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,80}$`)

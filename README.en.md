@@ -36,8 +36,13 @@
 | <a href="docs/screenshots/digest.png"><img src="docs/screenshots/digest.png" alt="AI Digest plugin with today’s title, summary, tags and highlight cards" width="100%" /></a> | <a href="docs/screenshots/overview-en.png"><img src="docs/screenshots/overview-en.png" alt="redcat workspace overview in English" width="100%" /></a> |
 | Picks candidates from new GitHub repos, falls back to a heuristic list when the preferred model is unavailable, archives by date and supports history | Instant zh / English switch covering titles, empty states, errors, dates/numbers and aria labels |
 
+| Whole-palette rotation: Indigo overview | Rotated detail dialog (Notes sheet + primary action) |
+| :---: | :---: |
+| <a href="docs/screenshots/palette-indigo-overview.png"><img src="docs/screenshots/palette-indigo-overview.png" alt="Workspace overview in the Indigo scheme: cool lavender paper, indigo buttons and cards" width="100%" /></a> | <a href="docs/screenshots/palette-indigo-detail.png"><img src="docs/screenshots/palette-indigo-detail.png" alt="Detail dialog in the Indigo scheme: the Notes sheet turns rose, primary button indigo" width="100%" /></a> |
+| Canvas, surfaces, cards, borders, ink, links and badges all derive together—not just buttons | The five poster sheets and highlighter marks rotate in hue; light and dark each get their own full palette |
+
 <p align="center">
-  <a href="docs/screenshots/settings.png">Settings dialog</a> ·
+  <a href="docs/screenshots/settings.png">Settings dialog (GitHub sign-in included)</a> ·
   <a href="docs/screenshots/palette-dialog.png">Color scheme dialog</a> ·
   <a href="docs/screenshots/home-dark.png">Dark theme</a> ·
   <a href="docs/screenshots/saved.png">Folded-corner bookmarks</a>
@@ -49,10 +54,11 @@
 - **Start from the workspace**: the top-level sidebar is a workspace plugin switcher (Overview / GitHub / AI Digest). GitHub’s Home, Following, Latest, Saved and personal navigation only appears while the GitHub plugin is active; AI Digest shows just its own page.
 - **Settings entry**: the sidebar footer keeps only Settings and the version; theme (Light/Dark), language (中文/EN), color scheme, model providers and Refresh current page live in the Settings dialog, while the `⌘K` palette still exposes direct commands.
 - **Overview panel**: GitHub connection state, unread/saved counts, model availability/preference/detected list, today’s digest card, plugin cards and quick links. `⌘1` / `Ctrl+1` or the command palette returns to Overview; refresh reloads the data sources.
-- **Editorial Red `#ed0242` default** on warm-paper light and true-dark themes; bookmark corners, unread badges, active underlines and primary actions share the exact same red. **Custom color schemes** (Settings → Color scheme): six presets plus any `#rrggbb` color, with automatic dark/light ink contrast, saved in host `state.json` and easy to reset.
+- **Editorial Red `#ed0242` default** on warm-paper light and true-dark themes; bookmark corners, unread badges, active underlines and primary actions share the exact same red. **Custom color schemes** (Settings → Color scheme): six presets plus any `#rrggbb` color, with automatic dark/light ink contrast, saved in host `state.json` and easy to reset. **Whole-palette rotation**: non-default accents derive canvas, card surfaces, borders, primary/secondary/muted ink, links, the five poster sheets (including Notes) and highlighter marks in the chosen hue, with separate light and dark values; radii and typography stay. Default Editorial Red keeps the hand-tuned warm-paper tokens, and reset removes every inline override.
 - **zh / en i18n**: typed catalogs with `{name}` interpolation and locale → English → key fallback; `?lang=zh|en` overrides and persists to host state; switch it from the Settings dialog or command palette. Numbers/dates use `Intl` or localized helpers; `web/scripts/check-i18n.mjs` enforces key/placeholder parity and flags hard-coded CJK in UI code.
 
 ### GitHub plugin
+- **GitHub sign-in settings** (Settings → GitHub): account status row (`@login` / not connected), Device Flow sign-in dialog, an OAuth Client ID field (public Client ID of a GitHub OAuth App with Device Flow enabled; stored in `state.json`, blank falls back to `REDCAT_GITHUB_CLIENT_ID` / gh CLI), and clearing the saved keychain sign-in. Even when auto-signed-in via `gh`, you can reopen Device Flow here; a successful Device Flow takes precedence via the keychain token. Clearing removes the saved token only—env tokens and `gh` CLI remain available.
 - **Discovery feed**: warm-paper canvas, 208px sidebar, centered pill search, `24h / 3d / 7d` windows and language filter, channel underline tabs, four-column masonry, README image covers or five generated poster themes, heart Star counts, `+N` pill and folded-corner bookmarks.
 - **Detail dialog**: desktop `height: min(760px, calc(100dvh - 7.5rem))`; left visual stage + 440px content column, floating close button, fixed footer kept inside the viewport at 1440×900 and 1280×700. AI hook title/summary/features/tags + README plain text + bookmark/copy-link/open footer.
 - **Personal area**: notifications (unread + mark all read), review PRs, authored PRs, assigned issues, repositories; GitHub OAuth Device Flow with the token stored only in the host system keychain, plus `GITHUB_TOKEN` / `gh auth token` fallbacks and optional `repo` scope.
