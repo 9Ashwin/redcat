@@ -3,7 +3,7 @@
   <h1>redcat · 小红猫</h1>
   <p><strong>一个本地优先、可插件化的桌面 GitHub 工作台。外层是工作台，GitHub 与 AI 日报都是可切换的插件。</strong></p>
   <p>
-    <a href="https://github.com/9Ashwin/redcat/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/latest%20release-v0.1.0-18181B?style=flat-square" alt="Latest release v0.1.0" /></a>
+    <a href="https://github.com/9Ashwin/redcat/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%20%E4%B8%8B%E8%BD%BD-v0.2.0-EA4C89?style=flat-square" alt="下载 v0.2.0" /></a>
     <img src="https://img.shields.io/badge/macOS%20%2B%20Windows-preview-EA4C89?style=flat-square" alt="macOS + Windows preview" />
     <img src="https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square" alt="Go 1.27" />
     <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square" alt="React 19" />
@@ -12,7 +12,8 @@
   <p><a href="README.en.md">English</a> · 简体中文</p>
 </div>
 
-> 状态：最新正式版仍是 [`v0.1.0`](https://github.com/9Ashwin/redcat/releases/tag/v0.1.0)；`main` 为 0.2 预览（工作台总览、插件切换、AI 日报、多协议模型 API / OpenCode / agy、models.dev 目录、中英 i18n、自定义配色、GitHub 登录向导、`cmd/redcat` 入口等）。每次 push `main` 会自动构建并发布 `v0.2.<run_number>` **pre-release**（macOS DMG + Windows amd64/arm64 安装器 + `SHA256SUMS.txt`）；正式 tag 仍按 `v*` 发布并设为 Latest。macOS 本地构建为 ad-hoc 签名；Windows 安装器由 CI 构建，尚未在 Windows 实机验证。
+> **下载正式版：[v0.2.0 · 小红猫](https://github.com/9Ashwin/redcat/releases/latest)** —— macOS DMG、Windows amd64/arm64 安装器、`SHA256SUMS.txt`。
+> 状态：`v0.2.0` 已发布并设为 Latest；`main` 后续 push 仍自动发布 `v0.2.<run_number>` pre-release（不抢 Latest）。macOS 本地包为 ad-hoc 签名，下载 DMG 首次打开可能需要在 Finder 右键打开；Windows 安装器由 CI 构建，尚未在 Windows 实机验证。
 
 ## 界面预览
 
@@ -162,9 +163,9 @@ docs/                       设计、计划、UI/UX、插件指南与截图
 - `.github/workflows/ci.yml`：push/PR 到 `main` 执行 `pnpm install --frozen-lockfile`、typecheck、ESLint + i18n 检查、golangci-lint、web build、gofmt 检查、Go 单测与 host build。
 - `.github/workflows/release.yml`：
   - **push `main` / 手动 `workflow_dispatch`**：`scripts/release-version.mjs` 用 `package.json` 的 major.minor（当前 `0.2.0`）+ workflow run number 生成 `v0.2.<run>`（纯数字 semver，兼容 DMG 文件名与 Windows NSIS 版本资源），构建 macOS universal DMG 与 Windows amd64/arm64 安装器，扁平化产物后生成 `SHA256SUMS.txt`，自动创建一个 **pre-release** Release 并上传资产（不抢正式版的 Latest）。
-  - **push `v*` tag**：要求 tag（去掉 `v`）与 `package.json`/`mygo.config.ts` 版本一致，构建相同资产并发布为正式 Latest Release。
+  - **push `v*` tag**：要求 tag（去掉 `v`）与 `package.json`/`mygo.config.ts` 版本一致，构建相同资产并发布为正式 Latest Release（`v0.2.0` 走此路径，文档/截图等纯文档 push 已通过 `paths-ignore` 跳过预览构建）。
   - 发布前（若需正式版）把 `package.json`、`web/package.json`、`packages/ui/package.json`、`mygo.config.ts` 版本对齐并打 tag；本地自测可用 `pnpm exec mygo build -platform darwin/universal -version 0.2.77`。
-- `v0.1.0` 已发布并验证资产校验和；`main` 上每次 push 的预览版以 pre-release 形式出现在 Releases。正式分发前仍应配置 Apple Developer ID 公证与 Windows 代码签名证书。
+- `v0.1.0`（2026-12-18）与 **`v0.2.0`（2026-12-18，Latest）** 已发布；`main` 上每次 push 的预览版以 pre-release 形式出现在 Releases。下载页统一为 [Releases / latest](https://github.com/9Ashwin/redcat/releases/latest)。正式分发前仍应配置 Apple Developer ID 公证与 Windows 代码签名证书。
 
 ## 已知边界
 

@@ -3,7 +3,7 @@
   <h1>redcat · 小红猫</h1>
   <p><strong>A local-first, plugin-oriented desktop GitHub workspace. The outer layer is the workspace; GitHub and AI Digest are switchable plugins.</strong></p>
   <p>
-    <a href="https://github.com/9Ashwin/redcat/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/latest%20release-v0.1.0-18181B?style=flat-square" alt="Latest release v0.1.0" /></a>
+    <a href="https://github.com/9Ashwin/redcat/releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%20Download-v0.2.0-EA4C89?style=flat-square" alt="Download v0.2.0" /></a>
     <img src="https://img.shields.io/badge/macOS%20%2B%20Windows-preview-EA4C89?style=flat-square" alt="macOS + Windows preview" />
     <img src="https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square" alt="Go 1.27" />
     <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square" alt="React 19" />
@@ -12,7 +12,8 @@
   <p><a href="README.md">简体中文</a> · English</p>
 </div>
 
-> Status: the latest stable release is [`v0.1.0`](https://github.com/9Ashwin/redcat/releases/tag/v0.1.0); `main` is the 0.2 preview (workspace overview, plugin switcher, AI Digest, multi-protocol model APIs / OpenCode / agy, models.dev catalog, zh/en i18n, custom schemes, GitHub sign-in wizard, `cmd/redcat`). Every push to `main` automatically builds and publishes a **pre-release** `v0.2.<run_number>` (macOS DMG + Windows amd64/arm64 installers + `SHA256SUMS.txt`); stable `v*` tags keep the stable Latest path. Local macOS builds are ad-hoc signed; Windows installers are CI-built and not yet exercised on Windows hardware.
+> **Download the stable release: [v0.2.0 · redcat](https://github.com/9Ashwin/redcat/releases/latest)** — macOS DMG, Windows amd64/arm64 installers, `SHA256SUMS.txt`.
+> Status: `v0.2.0` is published and set as Latest; subsequent pushes to `main` still automatically publish `v0.2.<run_number>` pre-releases (without taking over Latest). Local macOS builds are ad-hoc signed (right-click Open may be needed for downloaded DMGs); Windows installers are CI-built and not yet exercised on Windows hardware.
 
 ## Screenshots
 
@@ -161,9 +162,9 @@ docs/                       design, plan, UI/UX, plugin authoring and screenshot
 - `.github/workflows/ci.yml`: installs with `pnpm install --frozen-lockfile`, runs typecheck, ESLint + i18n check, golangci-lint, web build, gofmt check, Go tests and the host build on push/PR to `main`.
 - `.github/workflows/release.yml`:
   - **push `main` / manual `workflow_dispatch`**: `scripts/release-version.mjs` derives `v0.2.<run>` from the `package.json` major.minor (`0.2.0`) plus the workflow run number (numeric-only semver, safe for DMG names and Windows NSIS version resources), builds the macOS universal DMG and Windows amd64/arm64 installers, flattens artifacts, generates `SHA256SUMS.txt`, and creates a **pre-release** GitHub Release with those assets (without taking over Latest).
-  - **push `v*` tags**: requires the tag (minus `v`) to equal the `package.json` version, builds the same assets, and publishes the stable Latest release.
+  - **push `v*` tags**: requires the tag (minus `v`) to equal the `package.json` version, builds the same assets, and publishes the stable Latest release (`v0.2.0` uses this path; docs-only pushes are skipped via `paths-ignore`).
   - For a stable release, align `package.json`, `web/package.json`, `packages/ui/package.json` and `mygo.config.ts` versions and push the tag; locally test with `pnpm exec mygo build -platform darwin/universal -version 0.2.77`.
-- `v0.1.0` is published with verified checksums; preview builds appear as pre-releases on Releases. Configure Apple Developer ID notarization and Windows code-signing certificates before a stable public distribution.
+- `v0.1.0` (2026-12-18) and **`v0.2.0` (2026-12-18, Latest)** are published; preview builds appear as pre-releases on Releases. Download page: [Releases / latest](https://github.com/9Ashwin/redcat/releases/latest). Configure Apple Developer ID notarization and Windows code-signing certificates for signed public distribution.
 
 ## Known limits
 

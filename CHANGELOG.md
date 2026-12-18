@@ -5,9 +5,15 @@ All notable changes to redcat are documented here. The format follows
 Semantic Versioning once 1.0 is reached. Dates use the maintainer's local time
 (Asia/Shanghai) in `YYYY-MM-DD`.
 
-## [Unreleased] — 0.2 preview on `main`
+## [Unreleased]
 
-Not yet tagged/released. Preview notes only:
+Preview notes for changes after the stable 0.2.0 release; pushes to `main` publish `v0.2.<run_number>` pre-releases.
+
+## [0.2.0] — 2026-12-18
+
+First stable 0.2 release. Published assets: macOS universal DMG, Windows amd64/arm64 installers, `SHA256SUMS.txt`.
+
+### Highlights in the 0.2.0 stable release
 
 ### Added
 
