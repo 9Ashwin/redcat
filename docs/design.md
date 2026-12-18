@@ -16,7 +16,7 @@
 
 **推荐（可改）**
 
-- **桌面壳：MyGo 首发，Wails v3 留作退路。** 双平台（macOS + Windows）＋一个人的开源项目，纯 Go 跨平台编译和少一层 C 工具链的收益很实在；我们的壳只需要 WebView 窗口、菜单/托盘、单实例、深链、通知、更新这很小一片 API。前提是 **Shell Firewall**（只有 `internal/shell` 导入 MyGo）、只用 WebView 模式、锁版本；实装遇到阻塞就只换 shell 包。
+- **桌面壳：已定 MyGo（不再考虑 Wails）。** 双平台（macOS + Windows）＋一个人的开源项目，纯 Go 跨平台编译和少一层 C 工具链的收益很实在；我们的壳只需要 WebView 窗口、菜单/托盘、单实例、深链、通知、更新这很小一片 API。前提是 **Shell Firewall**（只有 `internal/shell` 导入 MyGo）、只用 WebView 模式、锁版本；实装遇到阻塞就只换 shell 包。
 - **插件分档，先内置后外置。** 0.1 先把**内置模块 + 工作台配置**（页面 / 区块 / 数据源）做完整，内置 GitHub 模块也走同一套注册接口；0.3 再开放**外部数据源插件 = manifest + 独立进程 + stdio JSON-RPC + 宿主渲染卡片**。不做任意 React 组件注入，不做 in-process 动态加载，不把子进程叫作沙箱。
 - **只借最小集**：Orca 的「贡献点 × 信任档位」「能力门 × 同意指纹」、magpie 的「apply / dispose + 设置 schema」、Cordis 的「可逆注册 + Host/Client 分工 + slot」。不抄 Orca 的 17 个贡献点和 42 个 host 方法，不抄 magpie 的共享 Bun 宿主，也不抄 Cordis 的 Node HMR。
 
@@ -33,7 +33,7 @@
 - 英文定位：**A plugin-extensible desktop workbench for browsing GitHub.**
 - GitHub 是第一个、也是 0.x 的主打数据源，但**不是应用本体**：host 只认 Page / Block / Item / Source 这些原语，GitHub 的全部逻辑在 `internal/modules/github`。
 
-## 2. 桌面壳：MyGo 优先，Wails v3 留作退路
+## 2. 桌面壳：MyGo（已定）
 
 ### 2.1 当天读数
 
@@ -56,7 +56,7 @@
 1. **「好用」主要好在编译和交付**：没有 cgo；`mygo build -platform darwin/universal,windows/amd64,windows/arm64,...` 一条命令拿到各平台产物；打包、签名、公证、manifest、增量更新都有现成说明。对「macOS + Windows 都要」的独立项目，这比省几行 API 重要。
 2. **它正好覆盖一个薄壳的需求**：窗口、菜单、托盘、单实例、深链、通知、全局快捷键、自动更新、文件关联。文档从 `architecture.md` 写到每个桌面 API，还有可运行的 app 测试替身。
 3. **我们的 UI 仍然是 Web 技术**：MyGo 的「web 页面」模式就是系统 WebView；React / Vite / Tailwind 原样用。**0.x 不碰它的 `ui` 原生 UI**，也就不承担那部分的早期风险。
-4. **Wails 不是差，而是取舍**：它的社区、既有生产应用和 v3 的稳定节奏都更强；但默认 cgo + Docker 的跨平台路线，对无专职构建工程师的个人开源项目是实打实的摩擦。
+4. **Wails 不是差，只是没选**：它的社区、既有生产应用和 v3 的稳定节奏都更强；但默认 cgo + Docker 的跨平台路线，对无专职构建工程师的个人开源项目是实打实的摩擦。这里只保留它作为对照，不再作为计划中的退路。
 
 ### 2.3 护栏（比选题本身更重要）
 
@@ -64,7 +64,7 @@
 - **只用 WebView 窗口一条路**：不依赖 `ui` / 原生 UI；只依赖窗口、菜单/托盘、单实例、深链、通知、更新六类 API。
 - **锁版本**：pin `v1.0.0-beta.14` 与 Go 1.27.3；升级作为单独改动，先读 release notes 找 breaking change。
 - **双平台冒烟**：每个版本在 macOS（arm64）与 Windows（amd64）实机拉起一个窗口、开一个 feed；Windows 要单独验证 WebView2 的运行前提和安装/卸载路径。
-- **退路是真实的**：如果 MyGo 在无阻塞点上挡住我们，就换 Wails v3；host 和前端零改动。反过来说，若日后 Wails 的生态或稳定节奏更重要，也可以换回去。
+- **壳层仍需隔离**：虽然已定 MyGo，但只有 `internal/shell` 导入它，host 与前端保持框架无关；这是可测性和清洁边界，不再把 Wails 当作计划中的备选。
 
 > 小提醒：MyGo 源码里的 `mygo.Use(mygo.Plugin{...})` 是**编译期**插件（官方 fetch / websocket 之类）的便利，不是我们的第三方插件系统，两者不要混为一谈。
 
@@ -275,6 +275,7 @@ docs/
 `packages/ui`（包名 `@redcat/ui`）是和 `web/` 同一 pnpm workspace 的 React 19 + Tailwind v4 包，负责「长什么样、排版和交互手感」；**不负责数据**。设计原则与 `@whale/ui` 同型，但这里只服务 feed 风格的工作台。
 
 - **硬边界**：不 import API client、路由或领域 store；不出现 `/api/*`；不 `fetch`、不读写 `localStorage`、不订阅 SSE。只接收 props、发回调。数据获取、排序、查询组装、模块和状态都在 `web/`。
+- **视觉与 UI/UX 基调**（详表见 [docs/ui-ux.md](ui-ux.md)）：整体视觉直接从叠层红卡片猫标生长——**暖纸白底（`#F7F6F3`）/ 深岩炭底（`#0F1012`）+ 纯净卡片面 + 克制朱红强调（`#F23E34` / `#FF5247`）+ 12px/8px 利落几何圆角 + 右下折角收藏微隐喻**。大面积界面保持中性平静，避免整屏泛红与装饰噪音；卡片以 1px 细描边与稳定 16px 网格立住层次，详情走右侧滑入抽屉不丢浏览上下文。
 - **包内四层**：
   - `tokens.css` — 语义 token 的唯一真源：surface / ink / border、accent（redcat 的红）、语义状态色、radius、motion、类型与间距。默认 light + `data-theme="dark"`；组件里不许写死色值。
   - 基础组件 — Button / IconButton、Input、SearchField、Badge / Tag、Tabs、Switch、Tooltip、Popover、Dialog / ConfirmModal、Toast、Skeleton、EmptyState、ScrollArea 等。
@@ -313,5 +314,5 @@ docs/
 - **GitHub 的主 logo 叫 Invertocat**（官方 SVG 的 viewBox 为 98×96）：一个近圆的实心盘（黑底版是黑盘），用负形切出一只白猫的尖耳、圆脸、肩线，以及左下方一根卷起的尾巴。官方 [Brand Toolkit · Logo](https://brand.github.com/foundations/logo) 说它和 wordmark 只应使用白、黑（少数情况灰/绿），不得改色、改形、加效果。
 - 更关键的是同一页的 Do-not 清单直接写了 **「Do not use any GitHub logo as the icon or logo for your … project」** 和 **「Do not modify the permitted GitHub logos」**；法务段说明 GITHUB、INVERTOCAT、OCTOCAT 是注册商标，OCTOCAT 设计受版权保护，未经书面许可不得改编或使用。**所以不能把它微调、改色成「小红猫」的图标。** 本仓库不收录任何 GitHub logo 文件，也不以它为设计底稿。
 - **Git 的 logo 是另一个东西**：[git-scm.com/community/logos](https://git-scm.com/community/logos)。作者 Jason Long，[CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/)；图形是旋转 45° 的圆角橙色菱形，里面是一条三节点分支（顶上一个节点，分成向右和向下两路），**不是猫**。该许可允许改写和商用（需署名）；我们只借「分支的节点和连线」这个抽象概念做自己的图形，不直接使用 Git 官方 logo。
-- **redcat 的 mark** 由独立设计者制作，尚未落盘；交付位置 [`assets/logo/`](../assets/logo/)。它必须是原创的：可以取「红 + 圆 + 猫」的泛化方向，但不得使用或描摹 GitHub 的 Invertocat / Octocat，也不使用 Git 官方 logo。
+- **redcat 的 mark** 已定稿落盘于 [`assets/logo/`](../assets/logo/)：三层叠放的朱红圆角卡片（前卡带猫耳与右下折角，后卡为深绯红，透明负形缝分隔），完全原创，未参考或描摹 GitHub Invertocat / Octocat 或 Git 官方 logo。全项目 UI/UX 视觉基调以此标为真源，见 [docs/ui-ux.md](ui-ux.md)。
 - 提到 GitHub 时只用普通文字链接；不用它的 logo 做应用图标、社交头像、装饰或「合作」暗示。README 注明 **Not affiliated with GitHub, Inc.**。

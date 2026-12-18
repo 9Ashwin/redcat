@@ -1,12 +1,14 @@
-# redcat logo
+# redcat mark
 
-**待交付**：最终 logo 由独立设计者制作（2026-12-18 起）。本目录暂时没有正式图片。
+- `mark.png` — 主标。1024×1024 透明 PNG：三层叠放的几何圆角卡片，最前层卡片顶部带一对利落猫耳、右下角带折角；主色朱红 `#F23E34`，后卡与折角为深绯红 `#C81822`，卡片之间以透明负形缝分隔。
+- `mark-256.png` / `mark-64.png` — README、侧栏与小图标尺寸。
+- `mark-on-dark.png` — 深色背景版本（提亮至 `#FF5247` / `#D62834`，负形缝自然透出深色底面）。
+- `mark-mono.png` — 单色中性灰黑版本（`#161618` / `#48484E`，保留折角与叠层层次，用于单色与系统托盘等场景）。
 
-交付时放这里（建议）：
+设计隐喻对应 redcat（小红猫）的核心产品体验：**猫耳（redcat）+ 叠层卡片（瀑布流信息流与多源模块）+ 折角（收藏/书签）**。整个项目的 UI/UX 视觉基调（色彩、圆角、叠层与折角微交互）均以此标为锚点，详见 [docs/ui-ux.md](../../docs/ui-ux.md)。
 
-- `mark.png` — 1024×1024，透明背景，主标
-- `mark-256.png` — README 用的小尺寸
-- `mark-64.png` — 小图标
-- 如要深色背景版本，放 `mark-on-dark.png`
+这是为 redcat **原创**的标志：不是 GitHub 的 Invertocat / Octocat，也不是 Git 官方 logo，没有包含或描摹任何第三方 logo 文件（依据见 [docs/design.md §8](../../docs/design.md#8-名字与标识github-的-invertocat-不能改来用)）。
 
-要求：原创，不能直接使用或描摹 GitHub 的 Invertocat / Octocat（[依据见 design.md §8](../../docs/design.md#8-名字与标识github-的-invertocat-不能改来用)），也不直接使用 Git 官方 logo。README 的 `<h1>` 与页脚已有 "not affiliated with GitHub, Inc." 的声明。
+**处理方式**：2026-12-18 定稿；基于平涂白底原稿做线性色彩解混提取无白边透明 alpha，依边界裁切居中并留 7.5% 边距输出 1024 / 256 / 64 及深色、单色变体。
+
+Logo 版权与项目一致：[MIT](../../LICENSE)。
