@@ -70,6 +70,16 @@ if command -v codesign >/dev/null 2>&1; then
   }
 fi
 
+# The build-directory app is only a staging copy. Remove it after a successful
+# install so Spotlight / Finder show a single, newest redcat in /Applications.
+case "$APP_SRC" in
+  build/*|*/build/*)
+    if [ -d "$APP_SRC" ]; then
+      rm -rf "$APP_SRC" 2>/dev/null || true
+    fi
+    ;;
+esac
+
 echo "Installed redcat to $DEST"
 if [ "$OPEN_AFTER" = "1" ]; then
   open "$DEST"
