@@ -410,7 +410,7 @@
     "setupAppName": "Application name",
     "setupHomepage": "Homepage URL",
     "setupRedirect": "Redirect URI",
-    "setupOptionsHint": "取消勾选 Expire user access tokens；Enable Device Flow 可选。",
+    "setupOptionsHint": "勾选 Enable Device Flow；取消勾选 Expire user access tokens。",
     "setupStepPaste": "② 粘贴 Client ID 与 Client Secret",
     "setupClientIdPlaceholder": "Client ID（Ov23li…）",
     "setupSecretPlaceholder": "Client Secret",
@@ -422,7 +422,12 @@
     "copyValueAria": "复制 {label}",
     "copied": "已复制 {label}",
     "openOnGitHub": "在 GitHub 打开",
-    "setupIncompleteClientId": "请填写 Client ID"
+    "setupIncompleteClientId": "请填写 Client ID",
+    "setupStepPasteDevice": "② 粘贴 Client ID，用验证码登录",
+    "setupDeviceContinue": "保存并获取验证码",
+    "setupBrowserOptional": "浏览器一键授权（可选）",
+    "setupBrowserOptionalHint": "填写 Client Secret 后，可点授权自动回到 redcat。",
+    "setupSaveBrowser": "保存并用浏览器授权"
   },
   "ai": {
     "hintApiUrl": "填写模型 API 的 Base URL（OpenAI 通常以 /v1 结尾；Gemini 以 /v1beta 结尾）",

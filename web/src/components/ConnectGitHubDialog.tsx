@@ -59,6 +59,7 @@ export function ConnectGitHubDialog({
   const [setupClientId, setSetupClientId] = useState(githubClientId)
   const [setupSecret, setSetupSecret] = useState("")
   const [savingSetup, setSavingSetup] = useState(false)
+  const [browserSetupOpen, setBrowserSetupOpen] = useState(false)
 
   const localeRef = useRef(locale)
   useEffect(() => {
@@ -72,8 +73,11 @@ export function ConnectGitHubDialog({
         if (cancelled) return
         setOptions(value)
         setMode((current) => {
+          // Device Flow is the default sign-in; browser authorization is an
+          // explicit choice (or the only option when Device Flow is absent).
+          if (value.deviceFlow) return current === "browser" ? "browser" : "device"
           if (value.browserFlow) return current === "device" ? "device" : "browser"
-          return current === "device" && value.deviceFlow ? "device" : "setup"
+          return "setup"
         })
       })
       .catch((err: unknown) => {
@@ -318,7 +322,7 @@ export function ConnectGitHubDialog({
   const optionsErrorMessage = optionsError == null ? null : formatError(optionsError, t)
   const errorMessage = error == null ? null : formatError(error, t, "connect.authFailed")
   const showBrowser = Boolean(options?.browserFlow) && mode === "browser"
-  const showSetup = Boolean(options && !options.browserFlow && mode !== "device")
+  const showSetup = Boolean(options && mode === "setup")
   const setupValues = [
     { label: t("connect.setupAppName"), value: SETUP_APP_NAME },
     { label: t("connect.setupHomepage"), value: SETUP_HOMEPAGE },
@@ -417,21 +421,12 @@ export function ConnectGitHubDialog({
                 <p className="text-[10.5px] leading-relaxed text-[var(--ink-muted)]">{t("connect.setupOptionsHint")}</p>
               </div>
               <div className="space-y-2.5">
-                <p className="text-[11.5px] font-medium text-[var(--ink-primary)]">{t("connect.setupStepPaste")}</p>
+                <p className="text-[11.5px] font-medium text-[var(--ink-primary)]">{t("connect.setupStepPasteDevice")}</p>
                 <input
                   value={setupClientId}
                   onChange={(event) => setSetupClientId(event.target.value.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 80))}
                   placeholder={t("connect.setupClientIdPlaceholder")}
                   autoComplete="off"
-                  spellCheck={false}
-                  className="rc-mono h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 text-[12px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-                />
-                <input
-                  type="password"
-                  value={setupSecret}
-                  onChange={(event) => setSetupSecret(event.target.value)}
-                  placeholder={options?.hasClientSecret ? t("settings.githubSecretSavedPlaceholder") : t("connect.setupSecretPlaceholder")}
-                  autoComplete="new-password"
                   spellCheck={false}
                   className="rc-mono h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 text-[12px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 />
@@ -441,19 +436,45 @@ export function ConnectGitHubDialog({
                     variant="primary"
                     loading={savingSetup}
                     disabled={!setupClientId.trim() || savingSetup}
-                    onClick={() => void saveSetup()}
+                    onClick={() => void switchToDeviceFlow()}
                   >
-                    {t("connect.setupSave")}
+                    {t("connect.setupDeviceContinue")}
                   </Button>
                   <Button
                     size="sm"
                     variant="ghost"
                     disabled={savingSetup}
-                    onClick={() => void switchToDeviceFlow()}
+                    onClick={() => {
+                      setError(null)
+                      setBrowserSetupOpen((value) => !value)
+                    }}
                   >
-                    {t("connect.setupUseDeviceFlow")}
+                    {t("connect.setupBrowserOptional")}
                   </Button>
                 </div>
+                {browserSetupOpen ? (
+                  <div className="space-y-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                    <p className="text-[10.5px] leading-relaxed text-[var(--ink-muted)]">{t("connect.setupBrowserOptionalHint")}</p>
+                    <input
+                      type="password"
+                      value={setupSecret}
+                      onChange={(event) => setSetupSecret(event.target.value)}
+                      placeholder={options?.hasClientSecret ? t("settings.githubSecretSavedPlaceholder") : t("connect.setupSecretPlaceholder")}
+                      autoComplete="new-password"
+                      spellCheck={false}
+                      className="rc-mono h-9 w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 text-[12px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                    />
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      loading={savingSetup}
+                      disabled={!setupClientId.trim() || savingSetup}
+                      onClick={() => void saveSetup()}
+                    >
+                      {t("connect.setupSaveBrowser")}
+                    </Button>
+                  </div>
+                ) : null}
                 <button
                   type="button"
                   onClick={onUseExisting}
@@ -633,6 +654,7 @@ export function ConnectGitHubDialog({
               type="button"
               onClick={() => {
                 setError(null)
+                setBrowserSetupOpen(true)
                 setMode("setup")
               }}
               className="text-[var(--text-xs)] text-[var(--accent)] underline-offset-2 hover:underline"

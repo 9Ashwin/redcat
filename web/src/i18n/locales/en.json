@@ -410,7 +410,7 @@
     "setupAppName": "Application name",
     "setupHomepage": "Homepage URL",
     "setupRedirect": "Redirect URI",
-    "setupOptionsHint": "Uncheck Expire user access tokens; Enable Device Flow is optional.",
+    "setupOptionsHint": "Check Enable Device Flow; uncheck Expire user access tokens.",
     "setupStepPaste": "② Paste Client ID and Client Secret",
     "setupClientIdPlaceholder": "Client ID (Ov23li…)",
     "setupSecretPlaceholder": "Client Secret",
@@ -422,7 +422,12 @@
     "copyValueAria": "Copy {label}",
     "copied": "Copied {label}",
     "openOnGitHub": "Open on GitHub",
-    "setupIncompleteClientId": "Enter a Client ID"
+    "setupIncompleteClientId": "Enter a Client ID",
+    "setupStepPasteDevice": "② Paste Client ID and sign in with a code",
+    "setupDeviceContinue": "Save & get code",
+    "setupBrowserOptional": "One-click browser sign-in (optional)",
+    "setupBrowserOptionalHint": "Add Client Secret to authorize automatically in your browser.",
+    "setupSaveBrowser": "Save & authorize in browser"
   },
   "ai": {
     "hintApiUrl": "Enter the model API Base URL (OpenAI usually ends in /v1; Gemini ends in /v1beta)",
