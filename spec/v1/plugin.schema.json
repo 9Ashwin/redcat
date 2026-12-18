@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/9Ashwin/redcat/blob/main/spec/v1/plugin.schema.json",
+  "title": "redcat plugin manifest v1",
+  "description": "Draft 0.1, 2026-12-18. Normative prose: docs/plugin-spec.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "version",
+    "host",
+    "apiVersion",
+    "entry",
+    "contributes"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+    },
+    "description": { "type": "string", "maxLength": 280 },
+    "license": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "repository": { "type": "string", "pattern": "^https://" },
+    "host": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "apiVersion": { "const": 1 },
+    "entry": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._/-]+$"
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/capability" }
+    },
+    "contributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sources": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/source" }
+        },
+        "actions": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/action" }
+        }
+      },
+      "anyOf": [
+        {
+          "required": ["sources"],
+          "properties": { "sources": { "minItems": 1 } }
+        },
+        {
+          "required": ["actions"],
+          "properties": { "actions": { "minItems": 1 } }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "shortId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "capability": {
+      "enum": ["http:fetch", "storage:own", "notifications:show"]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "configSchema"],
+      "properties": {
+        "id": { "$ref": "#/$defs/shortId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 280 },
+        "configSchema": { "type": "string", "minLength": 1 }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "$ref": "#/$defs/shortId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 280 }
+      }
+    }
+  }
+}

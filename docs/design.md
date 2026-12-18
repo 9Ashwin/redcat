@@ -1,4 +1,4 @@
-# RedCat（小红猫）设计：可插件化的桌面 GitHub 工作台
+# redcat（小红猫）设计：可插件化的桌面 GitHub 工作台
 
 > 2026-12-18 · 设计草案 v0.1
 >
@@ -28,8 +28,8 @@
 
 ## 1. 名字与定位
 
-- 中文名：**小红猫**；英文与仓库名：**RedCat**（`redcat`）。仓库：[9Ashwin/redcat](https://github.com/9Ashwin/redcat)。
-- 英文名 **RedCat** 是「小红猫」的直译（红 + 猫），中文昵称继续叫小红猫。这个名字并非唯一：npm 有 `redcat@10`，GitHub 上有 `aels/redcat`（328★ 的 AI red-team 项目）、RedCat PHP 框架、`vhukze/RedCat`（小红书 LSPosed 模块）等同名项目，搜索辨识度差是已知代价；`9Ashwin/redcat` 仓库本身可用，靠副标题与清晰的 README 区分。与小红书、GitHub 官方均无关联。
+- 中文名：**小红猫**；英文与仓库名：**redcat**（`redcat`）。仓库：[9Ashwin/redcat](https://github.com/9Ashwin/redcat)。
+- 英文名 **redcat** 是「小红猫」的直译（红 + 猫），中文昵称继续叫小红猫。这个名字并非唯一：npm 有 `redcat@10`，GitHub 上有 `aels/redcat`（328★ 的 AI red-team 项目）、redcat PHP 框架、`vhukze/redcat`（小红书 LSPosed 模块）等同名项目，搜索辨识度差是已知代价；`9Ashwin/redcat` 仓库本身可用，靠副标题与清晰的 README 区分。与小红书、GitHub 官方均无关联。
 - 英文定位：**A plugin-extensible desktop workbench for browsing GitHub.**
 - GitHub 是第一个、也是 0.x 的主打数据源，但**不是应用本体**：host 只认 Page / Block / Item / Source 这些原语，GitHub 的全部逻辑在 `internal/modules/github`。
 
@@ -222,6 +222,8 @@ docs/
 
 ### 5.4 外部数据源插件的最小契约（C 档，草案）
 
+**规范性文本**：[plugin-spec.md](plugin-spec.md)（Draft 0.1）；机器可读的 Schema：[spec/v1/plugin.schema.json](../spec/v1/plugin.schema.json)、[item.schema.json](../spec/v1/item.schema.json)。下面只是摘要。
+
 `plugin.json`：
 
 ```jsonc
@@ -273,7 +275,7 @@ docs/
 |---|---|---|
 | **0.1 能刷** | MyGo 壳（WebView）+ host loopback + React SPA；GitHub 模块：瀑布流、详情、时间/语言/频道筛选、搜索、收藏、关注/最新；匿名可读；直连 GitHub API（不经 `gh` CLI）；本地缓存 + 图片代理；macOS、Windows 打包 | 两个平台各装一次，未登录也能刷；刷新和翻页不卡；断网有可读的错误态 |
 | **0.2 能改** | `workbench.yaml` + 页面/区块编辑器（增删、排序、选 source、schema 表单）；内置 RSS / 另一个小 Source 验证不是 GitHub 特例；页面导入导出；命令面板 | 不改代码就能拼出一个「AI 雷达」页；内置模块全部走同一个 Module 接口 |
-| **0.3 能插** | 外部数据源插件 API v1：manifest 校验、子进程 supervisor、JSON-RPC、配置 schema、能力同意、失败隔离；示例 RSS 插件 + Go SDK + 测试工具；手动从文件夹安装 | 装一个示例插件、关掉它，应用其余部分不受影响；清单里的每个错误路径有测试 |
+| **0.3 能插** | 外部数据源插件 API v1（[plugin-spec.md](plugin-spec.md)）：manifest 校验、子进程 supervisor、JSON-RPC、配置 schema、能力同意、失败隔离；示例 RSS 插件 + Go SDK + `redcat plugin check/test`；手动从文件夹安装 | 外部作者只看规范就能写一个 source 插件并通过一致性测试；装一个示例插件、关掉它，应用其余部分不受影响 |
 | **1.0 能发** | 签名 + 公证的 macOS 包、Windows 安装包、应用内更新；键盘导航与无障碍；崩溃/日志；发布页和贡献指南 | 第二个人能照文档从零写一个 source 插件；升级不丢配置与收藏 |
 
 **0.1 先要补的工程债**（相对一个只能看自己文件的本地原型）：GitHub 登录与 token 存放、直接 API 的限流与缓存、数据目录、日志与错误上报的最小边界、macOS/Windows 两端的 WebView 差异、媒体代理的 SSRF 白名单。AI 摘要可以作为可选 provider，默认降级到启发式；不要让 AI 成为能看 feed 的前提。

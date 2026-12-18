@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/9Ashwin/redcat/blob/main/spec/v1/item.schema.json",
+  "title": "redcat item v1",
+  "description": "Draft 0.1, 2026-12-18. Normative prose: docs/plugin-spec.md.",
+  "type": "object",
+  "required": ["id", "url", "title"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "url": { "type": "string", "pattern": "^https?://" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "summary": { "type": "string", "maxLength": 1000 },
+    "images": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["url"],
+        "additionalProperties": false,
+        "properties": {
+          "url": { "type": "string", "pattern": "^https?://" },
+          "alt": { "type": "string", "maxLength": 200 },
+          "width": { "type": "integer", "minimum": 1 },
+          "height": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "handle": { "type": "string", "maxLength": 80 },
+        "avatarUrl": { "type": "string", "pattern": "^https?://" }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+    },
+    "stats": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": ["label", "value"],
+        "additionalProperties": false,
+        "properties": {
+          "key": { "type": "string", "maxLength": 32 },
+          "label": { "type": "string", "minLength": 1, "maxLength": 32 },
+          "value": { "type": "number" },
+          "unit": { "type": "string", "maxLength": 8 }
+        }
+      }
+    },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "actions": {
+      "type": "array",
+      "maxItems": 8,
+      "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+    },
+    "extra": { "type": "object" }
+  },
+  "additionalProperties": true
+}

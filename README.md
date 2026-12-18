@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo/mark-256.png" alt="RedCat 小红猫" width="120" />
+  <img src="assets/logo/mark-256.png" alt="redcat 小红猫" width="120" />
 </p>
 
-<h1 align="center">RedCat · 小红猫</h1>
+<h1 align="center">redcat · 小红猫</h1>
 
 <p align="center"><strong>一个可插件化的桌面 GitHub 工作台。先把「刷 GitHub」做到最好，再让每个人把它改成自己的工作台。</strong></p>
 
@@ -21,6 +21,7 @@
 - Go + React；桌面壳用 MyGo（WebView 模式），Wails v3 留作退路。
 - 纯 Go host 拥有数据与状态，React 只是视图；本地 loopback API + SSE。
 - 插件分档：内置模块 → 数据包 → 独立进程数据源插件（manifest + JSON-RPC/stdio）→ 沙箱面板（以后）。
+- 插件契约见 [docs/plugin-spec.md](docs/plugin-spec.md)（v1 Draft）与 [spec/v1](spec/v1/)：manifest、JSON-RPC/stdio、Item 信封、能力与一致性用例。
 - macOS 与 Windows 都是一等平台。
 
 ## 参与
@@ -33,4 +34,4 @@
 
 ---
 
-RedCat is not affiliated with GitHub, Inc. GitHub, Invertocat and Octocat are trademarks of GitHub, Inc. The RedCat mark is original artwork — see [assets/logo](assets/logo/).
+redcat is not affiliated with GitHub, Inc. GitHub, Invertocat and Octocat are trademarks of GitHub, Inc. The redcat mark is original artwork — see [assets/logo](assets/logo/).
