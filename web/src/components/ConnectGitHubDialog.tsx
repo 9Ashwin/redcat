@@ -214,6 +214,12 @@ export function ConnectGitHubDialog({
     try {
       const next = await startDeviceFlow(includePrivate)
       setFlow(next)
+      if (next.userCode) {
+        void navigator.clipboard.writeText(next.userCode).then(
+          () => toast(t("connect.toastCodeCopied"), { tone: "success" }),
+          () => {},
+        )
+      }
     } catch (err) {
       setError(err)
       if (err instanceof ApiRequestError && err.code === "device_flow_unconfigured") {
@@ -562,7 +568,12 @@ export function ConnectGitHubDialog({
                       size="sm"
                       variant="primary"
                       trailingIcon={<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />}
-                      onClick={() => openInBrowser(flow.verificationUriComplete || flow.verificationUri)}
+                      onClick={() => {
+                        if (flow.userCode) {
+                          void navigator.clipboard.writeText(flow.userCode).catch(() => {})
+                        }
+                        openInBrowser(flow.verificationUriComplete || flow.verificationUri)
+                      }}
                     >
                       {t("common.openOnGitHub")}
                     </Button>
@@ -657,7 +668,7 @@ export function ConnectGitHubDialog({
                 setBrowserSetupOpen(true)
                 setMode("setup")
               }}
-              className="text-[var(--text-xs)] text-[var(--accent)] underline-offset-2 hover:underline"
+              className="text-[var(--text-xs)] text-[var(--ink-muted)] underline-offset-2 hover:text-[var(--ink-primary)] hover:underline"
             >
               {t("connect.setupBackToSetup")}
             </button>

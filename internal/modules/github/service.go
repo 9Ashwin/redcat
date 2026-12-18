@@ -28,6 +28,10 @@ const (
 	defaultAPIBase  = "https://api.github.com"
 	defaultCacheTTL = 15 * time.Minute
 	maxResponseBody = 8 << 20
+	// defaultOAuthClientID is the public GitHub OAuth App Client ID for redcat's
+	// Device Flow sign-in (no client secret required; users can still override it
+	// via REDCAT_GITHUB_CLIENT_ID or Settings -> GitHub).
+	defaultOAuthClientID = "Ov23liguxDeygeQUH00l"
 )
 
 var secretPattern = regexp.MustCompile(`(gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{12,}|Bearer\s+\S+)`)
@@ -101,6 +105,9 @@ func New() *Service {
 		token = strings.TrimSpace(os.Getenv("GITHUB_TOKEN"))
 	}
 	clientID := strings.TrimSpace(os.Getenv("REDCAT_GITHUB_CLIENT_ID"))
+	if clientID == "" {
+		clientID = defaultOAuthClientID
+	}
 	oauthBase := strings.TrimRight(strings.TrimSpace(os.Getenv("REDCAT_GITHUB_OAUTH_BASE")), "/")
 	if oauthBase == "" {
 		oauthBase = "https://github.com"

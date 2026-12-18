@@ -61,7 +61,7 @@
 
 ### GitHub 插件
 - **GitHub 登录设置**（设置 → GitHub）：账号行显示 `@login · 来源`（钥匙串 / gh CLI / 环境变量）、OAuth Client ID（公共标识，可存 `state.json`；留空回退 `REDCAT_GITHUB_CLIENT_ID`）、OAuth Client Secret（**只写，只存系统钥匙串，不写 `state.json`、不回显**）与「退出登录」。本地 `gh` 登录自动检测并使用（含 `/opt/homebrew/bin`、`~/.local/bin` 等 GUI PATH 外兜底，无需手动勾选开关）；退出登录会清除钥匙串令牌并关闭 `gh` 兜底（持久化到 `state.json`），「使用本机已有认证」可重新启用；环境变量令牌则标注应用内不可退出。
-- **登录方式**：默认用 **验证码登录（Device Flow）**——首次连接弹窗内给出「3 步向导」：一键打开 GitHub 创建 OAuth App 页，列出可复制的 `Application name / Homepage URL / Redirect URI` 和「勾 Enable Device Flow；取消 Expire user access tokens」；粘贴 **Client ID** → 「保存并获取验证码」→ GitHub 输入验证码即登录。**不需要 Client Secret**。
+- **登录方式**：开箱即用 **验证码登录（Device Flow）**——已内置 redcat 公开 OAuth App Client ID（无需 Client Secret，也不需要用户自建 OAuth App 或安装 `gh`）。点「连接 GitHub」→ 自动生成并复制 8 位验证码 → 点「在 GitHub 打开」粘贴确认即完成登录；高级用户仍可在设置中覆盖自定义 Client ID / Client Secret。
 - **浏览器一键授权（可选，自用本地模式）**：在向导里展开「浏览器一键授权（可选）」，填入自己 OAuth App 的 **Client Secret**（只写，只存系统钥匙串，不写 `state.json`、不回显）并保存后，登录弹窗可切换到「在浏览器中授权 GitHub」——点按钮 → 系统浏览器 GitHub 授权页 → 点 **Authorize** → 自动回到 redcat。OAuth App 的 Redirect URI 设为 `http://127.0.0.1/`（host 用随机 loopback 端口，GitHub 允许 loopback 端口不同）；Authorization Code + PKCE(S256) + `state` 防重放。公开分发仍建议默认 Device Flow 或自有 OAuth relay，不建议把公共应用的唯一 Secret 打包分发。
 - **发现流**：暖纸画布、208px 侧栏、居中胶囊搜索、`24h / 3d / 7d` 时间窗与语言筛选、首页频道下划线、四列瀑布流、图片封面或五套文字海报（薰衣草 / 奶油 / 薄荷 / 天空 / Notes）、可点击的爱心 Star 按钮（真实 Star / 取消 Star，点亮变红）、`+N` 胶囊、折角收藏。支持 **SSE 流式加载与渐进渲染**（`/api/github/discover/stream` 分段推送缓存与最新卡片，减少首屏等待），发现流 / README / AI 速读 / profile 均有本机持久缓存（`DefaultStateDir()/cache/github/`，15 分钟新鲜期 + 过期先显示再后台刷新 + 失败回退），个人资料 `/user` 与未读通知并行拉取，重启后首屏直接读缓存不再每次拉取。
 - **GitHub AI 开关**（设置 → AI）：可关闭 GitHub 插件的大模型功能；关闭后详情页只显示本地规则速读，不调用模型，AI 日报不受影响。模型调用失败时详情页会显示实际失败原因并允许重试，失败回退仅缓存 2 分钟。

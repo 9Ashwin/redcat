@@ -219,3 +219,20 @@ func TestSetOAuthClientIDSavedOverridesEnvAndEmptyFallsBack(t *testing.T) {
 		t.Fatal("clearing without env should disable Device Flow")
 	}
 }
+
+func TestNewUsesBuiltInDefaultOAuthClientID(t *testing.T) {
+	t.Setenv("REDCAT_GITHUB_CLIENT_ID", "")
+	svc := New()
+	if got := svc.oauthClientID(); got != defaultOAuthClientID {
+		t.Fatalf("default client ID = %q, want %q", got, defaultOAuthClientID)
+	}
+	if !svc.AuthOptions().DeviceFlow {
+		t.Fatal("New() should enable Device Flow out of the box")
+	}
+
+	t.Setenv("REDCAT_GITHUB_CLIENT_ID", "custom-env-client")
+	custom := New()
+	if got := custom.oauthClientID(); got != "custom-env-client" {
+		t.Fatalf("env override client ID = %q, want custom-env-client", got)
+	}
+}
