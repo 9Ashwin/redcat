@@ -169,3 +169,29 @@ func (f *fakeAuthenticatorNoBrowser) PollDeviceFlow(context.Context, string) (gh
 	return gh.DevicePoll{}, nil
 }
 func (f *fakeAuthenticatorNoBrowser) Logout(context.Context) error { return nil }
+
+type ghToggleAuth struct {
+	fakeAuthenticatorNoBrowser
+	ghEnabled bool
+}
+
+func (a *ghToggleAuth) SetUseGhCLI(enabled bool) { a.ghEnabled = enabled }
+func (a *ghToggleAuth) SetOAuthClientID(string)  {}
+
+func TestStatePutAppliesGhCLIToggleAndClientID(t *testing.T) {
+	auth := &ghToggleAuth{ghEnabled: true}
+	h := testServer(t, Options{Auth: auth, State: NewStateStore(t.TempDir())})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, localRequest(t, "PUT", "/api/state", strings.NewReader(`{"githubDisableGhCli":true}`)))
+	if rec.Code != 200 {
+		t.Fatalf("PUT state = %d %s", rec.Code, rec.Body.String())
+	}
+	if auth.ghEnabled {
+		t.Fatal("PUT githubDisableGhCli:true did not disable gh CLI fallback at runtime")
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, localRequest(t, "PUT", "/api/state", strings.NewReader(`{"githubDisableGhCli":false}`)))
+	if rec.Code != 200 || !auth.ghEnabled {
+		t.Fatalf("re-enable gh CLI = code %d enabled %v", rec.Code, auth.ghEnabled)
+	}
+}

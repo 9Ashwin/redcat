@@ -45,7 +45,7 @@ import { PersonalView } from "./components/PersonalView"
 import { PosterDetailModal } from "./components/PosterDetailModal"
 import { Sidebar } from "./components/Sidebar"
 import { LocalizedPosterCard } from "./components/LocalizedPosterCard"
-import { fetchPlugins, fetchState, logoutGitHub, mediaSrc, openExternal, saveState } from "./lib/api"
+import { fetchPlugins, fetchProfile, fetchState, logoutGitHub, mediaSrc, openExternal, saveState } from "./lib/api"
 import { applyAccentColor, normalizeAccent } from "./lib/accent"
 import { CHANNELS, LANGUAGES, WINDOWS, windowLabel } from "./lib/filters"
 import { cardCategoryLabel, cardReasonLabel, categoryLabel } from "./lib/display"
@@ -356,6 +356,25 @@ export default function App() {
     },
     [persistState, profileState, t, toast],
   )
+
+  const handleUseExistingAuth = useCallback(async () => {
+    try {
+      // "Use existing local auth" must explicitly re-enable the gh CLI
+      // fallback that a previous sign-out persisted as disabled.
+      setGithubDisableGhCli(false)
+      await persistState({ githubDisableGhCli: false })
+      const next = await fetchProfile(true)
+      profileState.reload()
+      if (next.authenticated) {
+        setConnectOpen(false)
+        toast(t("connect.useExistingSuccess"), { tone: "success" })
+      } else {
+        toast(t("connect.useExistingFailed"), { tone: "danger" })
+      }
+    } catch (err) {
+      toast(formatError(err, t), { tone: "danger" })
+    }
+  }, [persistState, profileState, t, toast])
 
   const refreshActive = useCallback(() => {
     if (primary === "overview") {
@@ -968,10 +987,7 @@ export default function App() {
           githubClientId={githubClientId}
           onSaveGithubClientId={handleSaveGithubClientId}
           currentLogin={profile?.authenticated ? profile.login : undefined}
-          onUseExisting={() => {
-            setConnectOpen(false)
-            profileState.reload()
-          }}
+          onUseExisting={() => void handleUseExistingAuth()}
         />
       ) : null}
 

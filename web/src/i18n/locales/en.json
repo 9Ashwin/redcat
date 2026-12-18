@@ -427,7 +427,9 @@
     "setupDeviceContinue": "Save & get code",
     "setupBrowserOptional": "One-click browser sign-in (optional)",
     "setupBrowserOptionalHint": "Add Client Secret to authorize automatically in your browser.",
-    "setupSaveBrowser": "Save & authorize in browser"
+    "setupSaveBrowser": "Save & authorize in browser",
+    "useExistingSuccess": "Signed in with local gh CLI / token",
+    "useExistingFailed": "No local gh CLI login or GITHUB_TOKEN found"
   },
   "ai": {
     "hintApiUrl": "Enter the model API Base URL (OpenAI usually ends in /v1; Gemini ends in /v1beta)",

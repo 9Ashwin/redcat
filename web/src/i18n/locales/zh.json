@@ -427,7 +427,9 @@
     "setupDeviceContinue": "保存并获取验证码",
     "setupBrowserOptional": "浏览器一键授权（可选）",
     "setupBrowserOptionalHint": "填写 Client Secret 后，可点授权自动回到 redcat。",
-    "setupSaveBrowser": "保存并用浏览器授权"
+    "setupSaveBrowser": "保存并用浏览器授权",
+    "useExistingSuccess": "已使用本机 gh CLI / 令牌登录",
+    "useExistingFailed": "未检测到可用的 gh CLI 登录或 GITHUB_TOKEN"
   },
   "ai": {
     "hintApiUrl": "填写模型 API 的 Base URL（OpenAI 通常以 /v1 结尾；Gemini 以 /v1beta 结尾）",

@@ -312,6 +312,7 @@ func (s *Server) handlePutState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.applyOAuthClientID(state.GitHubClientID)
+	s.applyGhCLI(!state.GitHubDisableGhCli)
 	writeJSON(w, http.StatusOK, state)
 }
 
