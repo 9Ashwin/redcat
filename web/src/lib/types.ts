@@ -1,4 +1,8 @@
 export type DiscoverWindow = "24h" | "3d" | "7d"
+export type DiscoverMode = "home" | "latest" | "following"
+
+export type Primary = "home" | "following" | "latest" | "saved" | "notifications" | "review" | "authored" | "issues" | "repos"
+export type PersonalTab = "notifications" | "review" | "authored" | "issues" | "repos"
 
 export interface DiscoverCard {
   id: string
@@ -17,9 +21,18 @@ export interface DiscoverCard {
   updatedAt: string
   ownerAvatar: string
   isArchived?: boolean
+  hookTitle?: string
+  summary?: string
+  category?: string
+  coverKind?: string
+  coverUrl?: string
+  group?: string
+  reason?: string
+  starsPerDay?: number
 }
 
 export interface DiscoverResponse {
+  mode?: DiscoverMode
   window: DiscoverWindow
   channel: string
   language: string
@@ -32,6 +45,131 @@ export interface DiscoverResponse {
   cards: DiscoverCard[]
   note?: string
   cached?: boolean
+  authRequired?: boolean
 }
 
-export type DiscoverView = "discover" | "saved"
+export interface GitHubProfile {
+  authenticated: boolean
+  login?: string
+  name?: string
+  avatarUrl?: string
+  unreadCount: number
+  actionableUnread: number
+  error?: string
+}
+
+export interface GitHubNotification {
+  id: string
+  unread: boolean
+  reason: string
+  title: string
+  repo: string
+  type: string
+  url: string
+  updatedAt: string
+}
+
+export interface NotificationsResponse {
+  items: GitHubNotification[]
+  authenticated: boolean
+  error?: string
+}
+
+export interface Pull {
+  number: number
+  title: string
+  repo: string
+  url: string
+  draft: boolean
+  updatedAt: string
+  author: string
+}
+
+export interface PullsResponse {
+  items: Pull[]
+  authenticated: boolean
+  error?: string
+}
+
+export interface Issue {
+  number: number
+  title: string
+  repo: string
+  url: string
+  updatedAt: string
+  author: string
+}
+
+export interface IssuesResponse {
+  items: Issue[]
+  authenticated: boolean
+  error?: string
+}
+
+export interface Repo {
+  nameWithOwner: string
+  description: string
+  updatedAt: string
+  pushedAt?: string
+  isPrivate: boolean
+  url: string
+}
+
+export interface ReposResponse {
+  items: Repo[]
+  authenticated: boolean
+  error?: string
+}
+
+export interface GitHubReadme {
+  repo: string
+  text: string
+  characters: number
+  truncated?: boolean
+  cached?: boolean
+}
+
+export interface GitHubAnalysis {
+  repo: string
+  hookTitle?: string
+  summary: string
+  intro?: string
+  features?: string[]
+  category: string
+  tags?: string[]
+  stack?: string[]
+  audience?: string
+  caution?: string
+  engine: "claude" | "codex" | "heuristic" | string
+  model?: string
+  degraded?: boolean
+  cached?: boolean
+  generatedAt: string
+  version: number
+}
+
+export interface AIProvider {
+  id: "claude" | "codex" | string
+  label: string
+  description: string
+  detected: boolean
+  available: boolean
+  enabled: boolean
+  binary?: string
+  binaryOverride?: string
+  version?: string
+  model?: string
+  source: "auto" | "custom" | string
+}
+
+export interface AIProvidersResponse {
+  preferred: string
+  providers: AIProvider[]
+}
+
+export interface AIProviderUpdate {
+  id: string
+  enabled: boolean
+  binary?: string
+  model?: string
+}

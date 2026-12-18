@@ -1,118 +1,253 @@
-import { Bookmark, Compass, Moon, Sun } from "lucide-react"
-import { Badge, IconButton, cn, type Theme } from "@redcat/ui"
-import type { DiscoverView } from "../lib/types"
-import { brandMark, brandMarkOnDark } from "../brand"
+import type { ReactNode } from "react"
+import {
+  Bell,
+  Bot,
+  Bookmark,
+  CircleDot,
+  Compass,
+  GitCommit,
+  GitPullRequest,
+  KeyRound,
+  Moon,
+  RefreshCw,
+  Sparkles,
+  Sun,
+  Users,
+} from "lucide-react"
+import { cn, type Theme } from "@redcat/ui"
+import { mediaSrc } from "../lib/api"
+import type { GitHubProfile, Primary } from "../lib/types"
+import { brandMarkLarge, brandMarkOnDark } from "../brand"
 
 export interface SidebarProps {
-  view: DiscoverView
-  onViewChange: (view: DiscoverView) => void
-  savedCount: number
+  primary: Primary
+  onPrimaryChange: (primary: Primary) => void
+  unread: number
+  profile: GitHubProfile | null
+  profileLoading?: boolean
+  onProfileClick: () => void
   theme: Theme
   onToggleTheme: () => void
+  onRefresh: () => void
+  refreshing?: boolean
+  onOpenAI: () => void
 }
 
-function NavItem({
-  active,
-  icon,
-  label,
-  count,
-  onClick,
-}: {
+interface NavRowProps {
   active: boolean
-  icon: React.ReactNode
+  icon: ReactNode
   label: string
   count?: number
   onClick: () => void
-}) {
+}
+
+function NavRow({ active, icon, label, count, onClick }: NavRowProps) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "rc-transition flex w-full items-center gap-2 rounded-[var(--radius-control)] px-2.5 py-2 text-left text-[var(--text-sm)]",
+        "rc-transition flex h-10 w-full items-center gap-3 rounded-full px-4 text-left text-[var(--text-base)]",
         active
           ? "bg-[var(--bg-subtle)] font-semibold text-[var(--ink-primary)]"
           : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]",
       )}
     >
-      <span className={cn("shrink-0", active ? "text-[var(--accent)]" : "text-[var(--ink-muted)]")}>{icon}</span>
+      <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center">
+        {icon}
+      </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {typeof count === "number" && count > 0 ? (
-        <span className="rc-tabular shrink-0 rounded-[var(--radius-badge)] bg-[var(--bg-subtle)] px-1.5 text-[11px] font-normal text-[var(--ink-muted)]">
-          {count}
+        <span className="rc-tabular flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--accent)] px-1.5 text-[10.5px] leading-none font-semibold text-[var(--ink-on-accent)]">
+          {count > 99 ? "99+" : count}
         </span>
       ) : null}
     </button>
   )
 }
 
-export function Sidebar({ view, onViewChange, savedCount, theme, onToggleTheme }: SidebarProps) {
+const iconProps = { className: "h-[18px] w-[18px]", strokeWidth: 1.75 } as const
+
+function ProfileRow({
+  profile,
+  loading,
+  active,
+  onClick,
+}: {
+  profile: GitHubProfile | null
+  loading: boolean
+  active: boolean
+  onClick: () => void
+}) {
+  const authenticated = Boolean(profile?.authenticated)
+  const login = profile?.login?.trim() ?? ""
+  const avatar = mediaSrc(profile?.avatarUrl)
+  const label = authenticated ? login || "已连接 GitHub" : loading ? "读取 GitHub…" : "连接 GitHub"
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-2.5 px-4 pt-5 pb-5">
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      title={authenticated ? `@${login} · 最近更新的仓库` : "连接 GitHub"}
+      className={cn(
+        "rc-transition flex h-11 w-full items-center gap-2.5 rounded-full px-3 text-left text-[var(--text-sm)]",
+        active
+          ? "bg-[var(--bg-subtle)] font-semibold text-[var(--ink-primary)]"
+          : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]",
+      )}
+    >
+      {authenticated ? (
+        avatar ? (
+          <img
+            src={avatar}
+            alt=""
+            className="h-7 w-7 shrink-0 rounded-full bg-[var(--bg-subtle)] object-cover"
+          />
+        ) : (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[11px] font-semibold text-[var(--accent)]">
+            {(login || "G").slice(0, 1).toUpperCase()}
+          </span>
+        )
+      ) : (
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+          <KeyRound aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+        </span>
+      )}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+    </button>
+  )
+}
+
+export function Sidebar({
+  primary,
+  onPrimaryChange,
+  unread,
+  profile,
+  profileLoading = false,
+  onProfileClick,
+  theme,
+  onToggleTheme,
+  onRefresh,
+  refreshing = false,
+  onOpenAI,
+}: SidebarProps) {
+  const discoverActive = primary === "home" || primary === "following" || primary === "latest" || primary === "saved"
+
+  return (
+    <div className="flex h-full min-h-0 flex-col px-3 pt-5 pb-4">
+      <div className="mb-4 flex items-center gap-2.5 px-2">
         <img
-          src={theme === "dark" ? brandMarkOnDark : brandMark}
+          src={theme === "dark" ? brandMarkOnDark : brandMarkLarge}
           alt=""
-          width={30}
-          height={30}
-          className="h-[30px] w-[30px] shrink-0 select-none object-contain"
+          width={34}
+          height={34}
+          className="h-[34px] w-[34px] shrink-0 object-contain select-none"
           draggable={false}
         />
         <div className="min-w-0">
-          <div className="text-[17px] leading-none font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
-            redcat
-          </div>
+          <div className="text-[19px] leading-none font-bold tracking-[-0.03em] text-[var(--ink-primary)]">redcat</div>
           <div className="mt-1 text-[11px] leading-none text-[var(--ink-muted)]">小红猫 · 刷 GitHub</div>
         </div>
       </div>
 
-      <nav aria-label="主导航" className="rc-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-        <p className="px-2.5 pb-1.5 text-[11px] font-medium tracking-[0.14em] text-[var(--ink-muted)]">浏览</p>
-        <div className="space-y-0.5">
-          <NavItem
-            active={view === "discover"}
-            icon={<Compass aria-hidden className="h-[17px] w-[17px]" strokeWidth={1.75} />}
-            label="发现"
-            onClick={() => onViewChange("discover")}
+      <nav aria-label="主导航" className="rc-scroll min-h-0 flex-1 overflow-y-auto">
+        <div className="space-y-1">
+          <NavRow
+            active={primary === "home"}
+            icon={<Compass {...iconProps} />}
+            label="首页"
+            onClick={() => onPrimaryChange("home")}
           />
-          <NavItem
-            active={view === "saved"}
-            icon={<Bookmark aria-hidden className="h-[17px] w-[17px]" strokeWidth={1.75} />}
+          <NavRow
+            active={primary === "following"}
+            icon={<Users {...iconProps} />}
+            label="关注"
+            onClick={() => onPrimaryChange("following")}
+          />
+          <NavRow
+            active={primary === "latest"}
+            icon={<Sparkles {...iconProps} />}
+            label="最新"
+            onClick={() => onPrimaryChange("latest")}
+          />
+          <NavRow
+            active={primary === "saved"}
+            icon={<Bookmark {...iconProps} />}
             label="收藏"
-            count={savedCount}
-            onClick={() => onViewChange("saved")}
+            onClick={() => onPrimaryChange("saved")}
           />
         </div>
 
-        <p className="mt-6 px-2.5 pb-1.5 text-[11px] font-medium tracking-[0.14em] text-[var(--ink-muted)]">数据源</p>
-        <div className="space-y-1 px-2.5 text-[var(--text-xs)]">
-          <div className="flex items-center gap-2 py-1 text-[var(--ink-secondary)]">
-            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--status-success)]" />
-            <span className="min-w-0 flex-1 truncate">GitHub 搜索</span>
-            <span className="text-[var(--ink-muted)]">在线</span>
-          </div>
-          <div className="flex items-center gap-2 py-1 text-[var(--ink-muted)]">
-            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--border-strong)]" />
-            <span className="min-w-0 flex-1 truncate">RSS 等插件</span>
-            <Badge>0.3</Badge>
-          </div>
+        <p className="px-4 pt-5 pb-1.5 text-[11px] font-medium tracking-[0.12em] text-[var(--ink-muted)]">我的 GitHub</p>
+        <div className="space-y-1">
+          <NavRow
+            active={primary === "notifications"}
+            icon={<Bell {...iconProps} />}
+            label="通知"
+            count={unread}
+            onClick={() => onPrimaryChange("notifications")}
+          />
+          <NavRow
+            active={primary === "review"}
+            icon={<GitPullRequest {...iconProps} />}
+            label="待审 PR"
+            onClick={() => onPrimaryChange("review")}
+          />
+          <NavRow
+            active={primary === "authored"}
+            icon={<GitCommit {...iconProps} />}
+            label="我的 PR"
+            onClick={() => onPrimaryChange("authored")}
+          />
+          <NavRow
+            active={primary === "issues"}
+            icon={<CircleDot {...iconProps} />}
+            label="Issue"
+            onClick={() => onPrimaryChange("issues")}
+          />
+          <ProfileRow
+            profile={profile}
+            loading={profileLoading}
+            active={primary === "repos"}
+            onClick={onProfileClick}
+          />
         </div>
       </nav>
 
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-3">
-        <div className="pl-1.5 text-[11px] leading-tight text-[var(--ink-muted)]">
-          <div className="rc-mono">v0.1.0</div>
-          <div className="mt-0.5">本地优先</div>
-        </div>
-        <IconButton
-          label={theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
-          onClick={onToggleTheme}
-          variant="secondary"
-          className="h-8 w-8"
+      <div className="mt-3 shrink-0 space-y-1 border-t border-[var(--border-subtle)] pt-3">
+        <button
+          type="button"
+          onClick={onOpenAI}
+          className="rc-transition flex h-9 w-full items-center gap-3 rounded-full px-4 text-left text-[var(--text-sm)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
         >
-          {theme === "dark" ? <Sun aria-hidden className="h-4 w-4" /> : <Moon aria-hidden className="h-4 w-4" />}
-        </IconButton>
+          <Bot aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.75} />
+          <span>AI 分析工具</span>
+        </button>
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={refreshing}
+          className="rc-transition flex h-9 w-full items-center gap-3 rounded-full px-4 text-left text-[var(--text-sm)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-60"
+        >
+          <RefreshCw aria-hidden="true" className={cn("h-[15px] w-[15px]", refreshing && "animate-spin")} strokeWidth={1.75} />
+          <span>{discoverActive ? "刷新推荐" : "刷新 GitHub"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
+          className="rc-transition flex h-9 w-full items-center gap-3 rounded-full px-4 text-left text-[var(--text-sm)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+        >
+          {theme === "dark" ? (
+            <Sun aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.75} />
+          ) : (
+            <Moon aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.75} />
+          )}
+          <span>{theme === "dark" ? "浅色外观" : "深色外观"}</span>
+        </button>
+        <div className="px-4 pt-1 font-mono text-[10.5px] text-[var(--ink-muted)]">v0.1.0 · 本地优先</div>
       </div>
     </div>
   )

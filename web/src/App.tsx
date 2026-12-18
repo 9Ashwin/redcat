@@ -1,63 +1,54 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
+  Bell,
+  Bot,
   Bookmark,
-  BookmarkCheck,
+  CircleDot,
   Compass,
-  ExternalLink,
-  GitFork,
+  FolderGit2,
+  GitPullRequest,
+  KeyRound,
+  Moon,
   RefreshCw,
   Search,
   SearchX,
-  Star,
+  Sparkles,
   Sun,
-  Moon,
+  Users,
   WifiOff,
 } from "lucide-react"
 import {
   AppShellLayout,
   Badge,
   Button,
-  DetailDrawer,
   EmptyState,
-  FeedCard,
   FeedMasonry,
   FeedMasonryItem,
-  Kbd,
-  Skeleton,
+  PosterCard,
+  cn,
   useTheme,
   useToast,
-  type Theme,
 } from "@redcat/ui"
 import { CommandPalette, type PaletteCommand } from "./components/CommandPalette"
+import { AISettingsDialog } from "./components/AISettingsDialog"
+import { ConnectGitHubDialog } from "./components/ConnectGitHubDialog"
+import { DiscoverHeader, type DiscoverTab } from "./components/DiscoverHeader"
+import { PersonalView } from "./components/PersonalView"
+import { PosterDetailModal } from "./components/PosterDetailModal"
 import { Sidebar } from "./components/Sidebar"
-import { TopBar } from "./components/TopBar"
-import { WINDOWS, windowLabel } from "./lib/filters"
-import { formatClock, formatCompact, formatDateTime, formatRelativeTime, languageColor } from "./lib/format"
-import type { DiscoverCard, DiscoverView, DiscoverWindow } from "./lib/types"
-import { useDiscoverFeed } from "./lib/useDiscover"
+import { fetchState, mediaSrc, saveState } from "./lib/api"
+import { CHANNELS, LANGUAGES, WINDOWS, windowLabel } from "./lib/filters"
+import { formatClock, formatCompact, languageColor } from "./lib/format"
+import type { DiscoverCard, DiscoverMode, DiscoverWindow, PersonalTab, Primary } from "./lib/types"
+import { useDiscoverFeed, type DiscoverQuery } from "./lib/useDiscover"
+import { useGitHubProfile } from "./lib/useGitHub"
 
-const BOOKMARK_KEY = "redcat.bookmarks"
-const THEME_KEY = "redcat.theme"
-
-function loadBookmarks(): Record<string, DiscoverCard> {
-  try {
-    const raw = sessionStorage.getItem(BOOKMARK_KEY)
-    if (!raw) return {}
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}
-    return parsed as Record<string, DiscoverCard>
-  } catch {
-    return {}
-  }
+function isKnownChannel(value: string): boolean {
+  return (CHANNELS as readonly string[]).includes(value)
 }
 
-function loadTheme(): Theme | undefined {
-  try {
-    const value = sessionStorage.getItem(THEME_KEY)
-    return value === "light" || value === "dark" ? value : undefined
-  } catch {
-    return undefined
-  }
+function isKnownLanguage(value: string): boolean {
+  return LANGUAGES.some((option) => option.value === value)
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -66,75 +57,87 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable
 }
 
-function FeedCardSkeleton() {
+function cardMatchesSearch(card: DiscoverCard, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  const haystack = [card.fullName, card.description, card.language, card.category, ...(card.topics ?? [])]
+    .join(" ")
+    .toLowerCase()
+  return haystack.includes(q)
+}
+
+function PosterSkeleton({ index }: { index: number }) {
   return (
-    <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-      <div className="flex items-center gap-2">
-        <Skeleton className="h-5 w-5 rounded-full" />
-        <Skeleton className="h-3 w-24" />
-        <Skeleton className="ml-auto h-3 w-12" />
-      </div>
-      <Skeleton className="mt-3 h-4 w-4/5" />
-      <Skeleton className="mt-2 h-3 w-full" />
-      <Skeleton className="mt-1.5 h-3 w-2/3" />
-      <div className="mt-4 flex gap-2">
-        <Skeleton className="h-4 w-14" />
-        <Skeleton className="h-4 w-12" />
+    <div>
+      <div
+        className={cn(
+          "animate-pulse rounded-[var(--radius-cover)] bg-[var(--bg-subtle)]",
+          index % 3 === 0 ? "aspect-[4/3]" : "aspect-[4/5]",
+        )}
+      />
+      <div className="mt-2.5 h-3.5 w-4/5 animate-pulse rounded bg-[var(--bg-subtle)]" />
+      <div className="mt-1.5 h-3 w-3/5 animate-pulse rounded bg-[var(--bg-subtle)]" />
+      <div className="mt-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="h-5 w-5 animate-pulse rounded-full bg-[var(--bg-subtle)]" />
+          <div className="h-3 w-20 animate-pulse rounded bg-[var(--bg-subtle)]" />
+        </div>
+        <div className="h-3 w-8 animate-pulse rounded bg-[var(--bg-subtle)]" />
       </div>
     </div>
   )
 }
 
-function StatTile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2.5">
-      <div className="text-[11px] text-[var(--ink-muted)]">{label}</div>
-      <div className="rc-mono mt-0.5 text-[18px] leading-tight font-semibold text-[var(--ink-primary)]">{value}</div>
-    </div>
-  )
-}
+const FEED_PRIMARIES: Primary[] = ["home", "following", "latest"]
+const PERSONAL_PRIMARIES: Primary[] = ["notifications", "review", "authored", "issues", "repos"]
 
-function FeedSkeleton() {
-  return (
-    <FeedMasonry aria-label="正在加载">
-      {Array.from({ length: 6 }, (_, index) => (
-        <FeedMasonryItem key={index}>
-          <FeedCardSkeleton />
-        </FeedMasonryItem>
-      ))}
-    </FeedMasonry>
-  )
+function isPersonalPrimary(primary: Primary): primary is PersonalTab {
+  return PERSONAL_PRIMARIES.includes(primary)
 }
 
 export default function App() {
   const { toast } = useToast()
-  const { theme, toggleTheme } = useTheme(loadTheme())
+  const { theme, setTheme, toggleTheme } = useTheme()
 
+  const [primary, setPrimary] = useState<Primary>("home")
   const [channel, setChannel] = useState("推荐")
   const [windowValue, setWindowValue] = useState<DiscoverWindow>("24h")
   const [language, setLanguage] = useState("all")
   const [searchInput, setSearchInput] = useState("")
   const [search, setSearch] = useState("")
-  const [view, setView] = useState<DiscoverView>("discover")
-  const [bookmarked, setBookmarked] = useState<Record<string, DiscoverCard>>(loadBookmarks)
+  const [bookmarked, setBookmarked] = useState<Record<string, DiscoverCard>>({})
+  const [hydrated, setHydrated] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusedIndex, setFocusedIndex] = useState(-1)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [connectOpen, setConnectOpen] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
+  const [personalNonce, setPersonalNonce] = useState(0)
 
   const searchInputRef = useRef<HTMLInputElement>(null)
   const loadMoreRef = useRef<HTMLDivElement | null>(null)
+  const profileState = useGitHubProfile()
+  const profile = profileState.data
 
-  const query = useMemo(
-    () => ({ window: windowValue, channel, language, search }),
-    [windowValue, channel, language, search],
+  const feedMode: DiscoverMode = primary === "following" ? "following" : primary === "latest" ? "latest" : "home"
+  const feedEnabled = FEED_PRIMARIES.includes(primary)
+  const query = useMemo<DiscoverQuery>(
+    () => ({ mode: feedMode, window: windowValue, channel, language, search }),
+    [feedMode, windowValue, channel, language, search],
   )
-  const feed = useDiscoverFeed(query)
+  const feed = useDiscoverFeed(query, feedEnabled)
+  const loadMoreFeed = feed.loadMore
 
   const savedCards = useMemo(() => Object.values(bookmarked), [bookmarked])
-  const visibleCards = view === "saved" ? savedCards : feed.cards
-  const selectedCard = selectedId
-    ? (visibleCards.find((card) => card.id === selectedId) ?? null)
-    : null
+  const savedFiltered = useMemo(
+    () => savedCards.filter((card) => cardMatchesSearch(card, search)),
+    [savedCards, search],
+  )
+  const visibleCards = useMemo(
+    () => (primary === "saved" ? savedFiltered : feedEnabled ? feed.cards : []),
+    [primary, savedFiltered, feedEnabled, feed.cards],
+  )
+  const selectedCard = selectedId ? (visibleCards.find((card) => card.id === selectedId) ?? null) : null
   const selectedBookmarked = selectedCard ? Boolean(bookmarked[selectedCard.id]) : false
 
   useEffect(() => {
@@ -143,25 +146,47 @@ export default function App() {
   }, [searchInput])
 
   useEffect(() => {
-    try {
-      sessionStorage.setItem(THEME_KEY, theme)
-    } catch {
-      // sessionStorage is a convenience, not a requirement.
+    let cancelled = false
+    fetchState()
+      .then((state) => {
+        if (cancelled) return
+        if (state.theme === "light" || state.theme === "dark") setTheme(state.theme)
+        if (state.channel && isKnownChannel(state.channel)) setChannel(state.channel)
+        if (state.window === "24h" || state.window === "3d" || state.window === "7d") {
+          setWindowValue(state.window)
+        }
+        if (state.language && isKnownLanguage(state.language)) setLanguage(state.language)
+        if (state.bookmarks) setBookmarked(state.bookmarks)
+        setHydrated(true)
+      })
+      .catch(() => {
+        if (!cancelled) setHydrated(true)
+      })
+    return () => {
+      cancelled = true
     }
-  }, [theme])
+  }, [setTheme])
 
   useEffect(() => {
-    try {
-      sessionStorage.setItem(BOOKMARK_KEY, JSON.stringify(bookmarked))
-    } catch {
-      // Ignore storage quota / privacy modes.
-    }
-  }, [bookmarked])
+    if (!hydrated) return
+    const timer = window.setTimeout(() => {
+      void saveState({
+        theme,
+        channel,
+        window: windowValue,
+        language,
+        bookmarks: bookmarked,
+      }).catch(() => {
+        // The UI keeps working even if the state file cannot be written.
+      })
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [hydrated, theme, channel, windowValue, language, bookmarked])
 
   useEffect(() => {
     setSelectedId(null)
     setFocusedIndex(-1)
-  }, [search, windowValue, channel, language, view])
+  }, [primary, channel, windowValue, language, search])
 
   useEffect(() => {
     if (selectedId !== null && !selectedCard) setSelectedId(null)
@@ -169,13 +194,15 @@ export default function App() {
 
   useEffect(() => {
     if (focusedIndex < 0) return
-    const element = document.querySelector<HTMLElement>(
-      `[data-feed-card][data-feed-index="${focusedIndex}"]`,
-    )
+    const element = document.querySelector<HTMLElement>(`[data-feed-card][data-feed-index="${focusedIndex}"]`)
     if (!element) return
     element.focus({ preventScroll: true })
     element.scrollIntoView({ block: "nearest" })
   }, [focusedIndex])
+
+  const openUrl = useCallback((url: string) => {
+    window.open(url, "_blank", "noopener,noreferrer")
+  }, [])
 
   const toggleBookmark = useCallback(
     (card: DiscoverCard) => {
@@ -191,12 +218,30 @@ export default function App() {
     [bookmarked, toast],
   )
 
-  const openExternal = useCallback((card: DiscoverCard) => {
-    window.open(card.url, "_blank", "noopener,noreferrer")
-  }, [])
+  const handleConnectClose = useCallback(() => setConnectOpen(false), [])
+  const handleAISettingsClose = useCallback(() => setAiOpen(false), [])
+  const handleAuthenticated = useCallback(() => {
+    setConnectOpen(false)
+    profileState.reload()
+  }, [profileState])
+
+  const refreshActive = useCallback(() => {
+    if (feedEnabled) {
+      feed.reload()
+      return
+    }
+    if (primary === "saved") {
+      setPrimary("home")
+      feed.reload()
+      return
+    }
+    setPersonalNonce((value) => value + 1)
+    profileState.reload()
+  }, [feed, feedEnabled, primary, profileState])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (aiOpen || connectOpen) return
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault()
         setPaletteOpen((open) => !open)
@@ -209,454 +254,503 @@ export default function App() {
       if (isEditableTarget(event.target)) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
 
+      if (selectedCard) {
+        if (event.key === "s" || event.key === "b") {
+          event.preventDefault()
+          toggleBookmark(selectedCard)
+        } else if (event.key === "o") {
+          event.preventDefault()
+          openUrl(selectedCard.url)
+        }
+        return
+      }
+
       if (event.key === "/") {
         event.preventDefault()
         searchInputRef.current?.focus()
         return
       }
-
+      if (!["home", "following", "latest", "saved"].includes(primary)) return
       if (event.key === "j" || event.key === "ArrowDown") {
         event.preventDefault()
         if (visibleCards.length === 0) return
-        const next = focusedIndex < 0 ? 0 : Math.min(focusedIndex + 1, visibleCards.length - 1)
-        setFocusedIndex(next)
-        if (selectedCard) setSelectedId(visibleCards[next]?.id ?? null)
+        setFocusedIndex((previous) => (previous < 0 ? 0 : Math.min(previous + 1, visibleCards.length - 1)))
         return
       }
       if (event.key === "k" || event.key === "ArrowUp") {
         event.preventDefault()
         if (visibleCards.length === 0) return
-        const next = focusedIndex < 0 ? 0 : Math.max(focusedIndex - 1, 0)
-        setFocusedIndex(next)
-        if (selectedCard) setSelectedId(visibleCards[next]?.id ?? null)
+        setFocusedIndex((previous) => (previous < 0 ? 0 : Math.max(previous - 1, 0)))
         return
       }
-
-      const actionTarget = selectedCard ?? (focusedIndex >= 0 ? visibleCards[focusedIndex] : null)
-      if (actionTarget && event.key === "s") {
+      const focusedCard = focusedIndex >= 0 ? visibleCards[focusedIndex] : undefined
+      if (!focusedCard) return
+      if (event.key === "s" || event.key === "b") {
         event.preventDefault()
-        toggleBookmark(actionTarget)
-        return
-      }
-      if (actionTarget && event.key === "o") {
+        toggleBookmark(focusedCard)
+      } else if (event.key === "o") {
         event.preventDefault()
-        openExternal(actionTarget)
+        openUrl(focusedCard.url)
       }
     }
 
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [paletteOpen, visibleCards, focusedIndex, selectedCard, selectedId, toggleBookmark, openExternal])
+  }, [paletteOpen, aiOpen, connectOpen, primary, visibleCards, focusedIndex, selectedCard, toggleBookmark, openUrl])
 
   useEffect(() => {
     const target = loadMoreRef.current
-    if (!target || view !== "discover" || feed.status !== "ready" || !feed.hasMore) return
+    if (!target || !feedEnabled || feed.status !== "ready" || !feed.hasMore || feed.loadingMore) return
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void feed.loadMore()
+        if (entries.some((entry) => entry.isIntersecting)) void loadMoreFeed()
       },
-      { rootMargin: "600px 0px" },
+      { rootMargin: "720px 0px" },
     )
     observer.observe(target)
     return () => observer.disconnect()
-  }, [view, feed.status, feed.hasMore, feed.loadMore])
+  }, [feedEnabled, feed.status, feed.hasMore, feed.loadingMore, loadMoreFeed])
 
-  const commands = useMemo<PaletteCommand[]>(
-    () => [
+  const commands = useMemo<PaletteCommand[]>(() => {
+    const items: PaletteCommand[] = [
       {
         id: "refresh",
-        label: "刷新发现",
+        label: "刷新当前页面",
         hint: "R",
-        icon: <RefreshCw aria-hidden className="h-4 w-4" />,
-        keywords: "refresh reload",
-        run: () => {
-          setView("discover")
-          feed.reload()
-        },
+        icon: <RefreshCw aria-hidden="true" className="h-4 w-4" />,
+        keywords: "refresh reload 刷新",
+        run: refreshActive,
       },
       {
         id: "theme",
         label: theme === "dark" ? "切换到浅色模式" : "切换到深色模式",
-        icon:
-          theme === "dark" ? (
-            <Sun aria-hidden className="h-4 w-4" />
-          ) : (
-            <Moon aria-hidden className="h-4 w-4" />
-          ),
+        icon: theme === "dark" ? <Sun aria-hidden="true" className="h-4 w-4" /> : <Moon aria-hidden="true" className="h-4 w-4" />,
         keywords: "theme light dark 主题 深浅",
         run: toggleTheme,
+      },
+      {
+        id: "ai-tools",
+        label: "AI 分析工具…",
+        icon: <Bot aria-hidden="true" className="h-4 w-4" />,
+        keywords: "ai claude codex cli readme 分析 配置 工具",
+        run: () => setAiOpen(true),
+      },
+      {
+        id: "home",
+        label: "首页 · 推荐发现",
+        icon: <Compass aria-hidden="true" className="h-4 w-4" />,
+        keywords: "home discover feed 首页 发现",
+        run: () => setPrimary("home"),
+      },
+      {
+        id: "following",
+        label: "关注动态",
+        icon: <Users aria-hidden="true" className="h-4 w-4" />,
+        keywords: "following feed 关注",
+        run: () => setPrimary("following"),
+      },
+      {
+        id: "latest",
+        label: "最新开源项目",
+        icon: <Sparkles aria-hidden="true" className="h-4 w-4" />,
+        keywords: "latest new 最新",
+        run: () => setPrimary("latest"),
       },
       {
         id: "saved",
         label: "打开收藏",
         hint: `${savedCards.length}`,
-        icon: <Bookmark aria-hidden className="h-4 w-4" />,
-        keywords: "saved bookmark saved",
-        run: () => setView("saved"),
+        icon: <Bookmark aria-hidden="true" className="h-4 w-4" />,
+        keywords: "saved bookmark 收藏",
+        run: () => setPrimary("saved"),
       },
       {
-        id: "discover",
-        label: "回到发现",
-        icon: <Compass aria-hidden className="h-4 w-4" />,
-        keywords: "discover feed home",
-        run: () => setView("discover"),
+        id: "notifications",
+        label: "通知",
+        hint: profile?.unreadCount ? `${profile.unreadCount}` : undefined,
+        icon: <Bell aria-hidden="true" className="h-4 w-4" />,
+        keywords: "notifications inbox 通知",
+        run: () => setPrimary("notifications"),
+      },
+      {
+        id: "review",
+        label: "待审 PR",
+        icon: <GitPullRequest aria-hidden="true" className="h-4 w-4" />,
+        keywords: "pull request review PR 审查",
+        run: () => setPrimary("review"),
+      },
+      {
+        id: "authored",
+        label: "我的 PR",
+        icon: <GitPullRequest aria-hidden="true" className="h-4 w-4" />,
+        keywords: "pull request authored PR 我的",
+        run: () => setPrimary("authored"),
+      },
+      {
+        id: "issues",
+        label: "Issue",
+        icon: <CircleDot aria-hidden="true" className="h-4 w-4" />,
+        keywords: "issue 议题",
+        run: () => setPrimary("issues"),
+      },
+      {
+        id: "repos",
+        label: "仓库",
+        icon: <FolderGit2 aria-hidden="true" className="h-4 w-4" />,
+        keywords: "repos repositories 仓库",
+        run: () => setPrimary("repos"),
       },
       {
         id: "focus-search",
         label: "聚焦搜索框",
         hint: "/",
-        icon: <Search aria-hidden className="h-4 w-4" />,
-        keywords: "search find",
+        icon: <Search aria-hidden="true" className="h-4 w-4" />,
+        keywords: "search find 搜索",
         run: () => window.setTimeout(() => searchInputRef.current?.focus(), 0),
       },
-    ],
-    [feed.reload, savedCards.length, theme, toggleTheme],
-  )
+    ]
+    if (!profile?.authenticated) {
+      items.push({
+        id: "connect",
+        label: "连接 GitHub…",
+        icon: <KeyRound aria-hidden="true" className="h-4 w-4" />,
+        keywords: "login connect auth 登录 连接",
+        run: () => setConnectOpen(true),
+      })
+    }
+    return items
+  }, [profile, refreshActive, savedCards.length, theme, toggleTheme])
 
-  const feedHint =
-    WINDOWS.find((option) => option.value === windowValue)?.hint ?? `过去 ${windowValue} 新建`
-
-  function onSearchFromPalette(value: string) {
-    setView("discover")
+  const onSearchFromPalette = useCallback((value: string) => {
+    setPrimary("home")
     setSearchInput(value)
     setSearch(value)
+  }, [])
+
+  const feedTab: DiscoverTab = primary === "saved" ? "saved" : primary === "following" ? "following" : primary === "latest" ? "latest" : "home"
+  const windowOption = WINDOWS.find((option) => option.value === windowValue) ?? WINDOWS[0]
+
+  function contextCopy(): string {
+    if (primary === "home") {
+      return search ? `搜索「${search}」 · ${windowLabel(windowValue)}` : `${windowOption.hint} · 按 Star 排序`
+    }
+    if (primary === "latest") {
+      return search ? `搜索「${search}」 · 按更新时间排序` : "最近有更新的开源项目 · 按更新时间排序"
+    }
+    if (primary === "following") {
+      return `来自你关注的人 · 最近 ${windowOption.short}`
+    }
+    return "用折角收下的仓库，留到有空再看"
   }
 
-  function handleRefresh() {
-    feed.reload()
+  function countCopy(): string {
+    if (primary === "saved") return `${visibleCards.length} 张`
+    if (feed.status === "loading" && feed.cards.length === 0) return "正在翻…"
+    if (feed.status === "error") return "读取失败"
+    if (primary === "following") return `${visibleCards.length} 条动态`
+    return `共 ${formatCompact(feed.total)} 个结果`
   }
 
-  function renderCard(card: DiscoverCard, index: number) {
-    return (
-      <FeedMasonryItem key={card.id} index={index}>
-        <FeedCard
-          index={index}
-          author={{ name: card.owner, avatarUrl: card.ownerAvatar }}
-          meta={formatRelativeTime(card.createdAt) ? `${formatRelativeTime(card.createdAt)}创建` : ""}
-          title={card.fullName}
-          description={card.description || "这个仓库还没有写介绍。"}
-          language={
-            card.language
-              ? { name: card.language, color: languageColor(card.language) }
-              : undefined
-          }
-          tags={card.topics.slice(0, 2)}
-          stats={[
-            {
-              icon: <Star aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />,
-              label: formatCompact(card.stars),
-              title: "Stars",
-            },
-            {
-              icon: <GitFork aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />,
-              label: formatCompact(card.forks),
-              title: "Forks",
-            },
-          ]}
-          bookmarked={Boolean(bookmarked[card.id])}
-          onBookmark={() => toggleBookmark(card)}
-          onOpen={() => setSelectedId(card.id)}
-          onOpenExternal={() => openExternal(card)}
-          focused={view === "discover" && index === focusedIndex}
-        />
-      </FeedMasonryItem>
-    )
+  function emptyCopy(): { title: string; description: string; action: React.ReactNode } {
+    if (primary === "saved") {
+      if (savedCards.length === 0) {
+        return {
+          title: "还没有折角的卡片",
+          description: "在信息流里点卡片右上的折角，或按 S，把想以后再看的东西留在这里。",
+          action: (
+            <Button variant="primary" onClick={() => setPrimary("home")}>
+              去发现
+            </Button>
+          ),
+        }
+      }
+      return {
+        title: "收藏里没有匹配的项目",
+        description: `没有名字、简介或标签命中「${search}」的收藏。`,
+        action: (
+          <Button variant="secondary" onClick={() => setSearchInput("")}>
+            清空搜索
+          </Button>
+        ),
+      }
+    }
+    if (primary === "following" && feed.authRequired) {
+      return {
+        title: "连接 GitHub，看看你关注的人在刷什么",
+        description: feed.note ?? "关注动态需要 GitHub 登录。",
+        action: (
+          <Button variant="primary" onClick={() => setConnectOpen(true)}>
+            连接 GitHub
+          </Button>
+        ),
+      }
+    }
+    if (search) {
+      return {
+        title: `没有找到匹配「${search}」的项目`,
+        description: "换个关键词，或试试别的频道与时间窗。",
+        action: (
+          <Button variant="secondary" onClick={() => setSearchInput("")}>
+            清空搜索
+          </Button>
+        ),
+      }
+    }
+    if (primary === "following") {
+      return {
+        title: "关注动态还是空的",
+        description: feed.note ?? "你关注的人最近还没有新的 Star、Release 或新建仓库。",
+        action: (
+          <Button variant="secondary" onClick={() => setPrimary("home")}>
+            回首页看看
+          </Button>
+        ),
+      }
+    }
+    if (primary === "latest") {
+      return {
+        title: "这段时间还没有活跃的新仓库",
+        description: feed.note ?? "换一个时间窗或语言，或者点刷新再试。",
+        action: (
+          <Button variant="secondary" onClick={() => feed.reload()}>
+            刷新
+          </Button>
+        ),
+      }
+    }
+    return {
+      title: feed.authRequired ? "搜索限流了，连接 GitHub 提高额度" : "这个频道暂时没有新仓库",
+      description: feed.authRequired ? feed.note ?? "匿名 GitHub 搜索限流是 10 次/分钟。" : feed.note ?? "换个频道、时间窗或语言，或者点刷新再试。",
+      action: (
+        <Button variant={feed.authRequired ? "primary" : "secondary"} onClick={() => (feed.authRequired ? setConnectOpen(true) : feed.reload())}>
+          {feed.authRequired ? "连接 GitHub" : "刷新"}
+        </Button>
+      ),
+    }
   }
 
   function renderDiscover() {
-    const hasQuery = search !== ""
-    const countCopy =
-      feed.status === "loading"
-        ? "正在翻…"
-        : feed.status === "error"
-          ? "读取失败"
-          : `共 ${formatCompact(feed.total)} 个结果`
+    const empty = emptyCopy()
+    const showFeedState =
+      feedEnabled && feed.status === "loading" && feed.cards.length === 0
+        ? "loading"
+        : feedEnabled && feed.status === "error"
+          ? "error"
+          : feedEnabled && feed.status === "ready" && feed.cards.length === 0
+            ? "empty"
+            : primary === "saved" && visibleCards.length === 0
+              ? "empty"
+              : "cards"
+    const masonryLabel =
+      primary === "saved" ? "收藏的仓库" : primary === "following" ? "关注动态" : "开源项目信息流"
+
     return (
-      <section
-        aria-busy={feed.status === "loading" || feed.loadingMore}
-        className="mx-auto w-full max-w-[1560px] px-4 pt-5 pb-10 xl:px-6"
-      >
-        <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[22px] leading-none font-semibold tracking-[-0.03em] text-[var(--ink-primary)]">
-                {hasQuery ? "搜索结果" : "发现"}
-              </h1>
-              <Badge tone="accent">{windowLabel(windowValue)}</Badge>
-              {hasQuery ? <Badge>“{search}”</Badge> : <Badge>{channel}</Badge>}
-              {feed.cached ? <Badge>本次走缓存</Badge> : null}
+      <div className="flex h-full min-h-0 flex-col">
+        <DiscoverHeader
+          tab={feedTab}
+          channel={channel}
+          onChannelChange={setChannel}
+          windowValue={windowValue}
+          onWindowChange={setWindowValue}
+          language={language}
+          onLanguageChange={setLanguage}
+          search={searchInput}
+          onSearchChange={setSearchInput}
+          searchInputRef={searchInputRef}
+        />
+
+        <div className="rc-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-1 md:px-6">
+          <div className="mx-auto w-full max-w-[1500px]">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[var(--text-xs)] text-[var(--ink-muted)]">
+              <span className="min-w-0 truncate">{contextCopy()}</span>
+              <span className="flex shrink-0 items-center gap-2">
+                {feedEnabled && feed.cached ? <Badge>缓存</Badge> : null}
+                <span aria-live="polite" className="rc-tabular">
+                  {countCopy()}
+                </span>
+                {feedEnabled && feed.updatedAt && feed.status !== "loading" ? (
+                  <span className="rc-tabular">更新于 {formatClock(feed.updatedAt)}</span>
+                ) : null}
+              </span>
             </div>
-            <p className="mt-2 text-[var(--text-sm)] text-[var(--ink-secondary)]">
-              {hasQuery ? "搜索会同时作用于当前时间窗与语言。" : `${feedHint} · 按 Star 排序`}
-            </p>
-          </div>
-          <div className="flex items-center gap-3 text-[var(--text-xs)] text-[var(--ink-muted)]">
-            <span aria-live="polite">{countCopy}</span>
-            {feed.updatedAt ? <span className="rc-tabular">更新于 {formatClock(feed.updatedAt)}</span> : null}
-          </div>
-        </header>
 
-        {feed.status === "loading" ? <FeedSkeleton /> : null}
-
-        {feed.status === "error" ? (
-          <EmptyState
-            icon={<WifiOff aria-hidden className="h-5 w-5" />}
-            title="没能读到 GitHub"
-            description={feed.error ?? "请稍后再试。"}
-            action={
-              <Button variant="primary" onClick={handleRefresh}>
-                重试
-              </Button>
-            }
-          />
-        ) : null}
-
-        {feed.status === "ready" && feed.cards.length === 0 ? (
-          <EmptyState
-            icon={<SearchX aria-hidden className="h-5 w-5" />}
-            title="没有找到仓库"
-            description="换个时间窗、语言或关键词试试；也可以回到推荐频道。"
-            action={
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setSearchInput("")
-                  setSearch("")
-                  setChannel("推荐")
-                  setLanguage("all")
-                }}
-              >
-                清空筛选
-              </Button>
-            }
-          />
-        ) : null}
-
-        {feed.status === "ready" && feed.cards.length > 0 ? (
-          <>
-            <FeedMasonry aria-label="GitHub 仓库信息流">
-              {feed.cards.map((card, index) => renderCard(card, index))}
-            </FeedMasonry>
-
-            {feed.loadMoreError ? (
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-3 py-2 text-[var(--text-sm)] text-[var(--status-danger)]">
-                <span>{feed.loadMoreError}</span>
-                <Button size="sm" variant="secondary" onClick={() => void feed.loadMore()}>
-                  再试一次
-                </Button>
-              </div>
+            {showFeedState === "loading" ? (
+              <FeedMasonry aria-label="正在加载">
+                {Array.from({ length: 12 }, (_, index) => (
+                  <FeedMasonryItem key={index}>
+                    <PosterSkeleton index={index} />
+                  </FeedMasonryItem>
+                ))}
+              </FeedMasonry>
             ) : null}
 
-            {feed.hasMore ? (
-              <div ref={loadMoreRef} className="mt-2 flex flex-col items-center gap-2 py-3">
-                <Button
-                  variant="secondary"
-                  loading={feed.loadingMore}
-                  onClick={() => void feed.loadMore()}
-                >
-                  {feed.loadingMore ? "正在加载" : "加载更多"}
-                </Button>
-                <p className="text-[var(--text-xs)] text-[var(--ink-muted)]">继续往下，会自己接上</p>
-              </div>
-            ) : (
-              <p className="mt-2 py-3 text-center text-[var(--text-xs)] text-[var(--ink-muted)]">
-                刷到底了 · 共 {feed.cards.length} 张
-              </p>
-            )}
-          </>
-        ) : null}
-
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-[var(--border-subtle)] pt-4 text-[11px] text-[var(--ink-muted)]">
-          <span>
-            <Kbd>J</Kbd> <Kbd>K</Kbd> 移动
-          </span>
-          <span>
-            <Kbd>Enter</Kbd> 详情
-          </span>
-          <span>
-            <Kbd>S</Kbd> 收藏
-          </span>
-          <span>
-            <Kbd>O</Kbd> 打开
-          </span>
-          <span>
-            <Kbd>⌘K</Kbd> 命令与搜索
-          </span>
-        </div>
-      </section>
-    )
-  }
-
-  function renderSaved() {
-    return (
-      <section className="mx-auto w-full max-w-[1560px] px-4 pt-5 pb-10 xl:px-6">
-        <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-[22px] leading-none font-semibold tracking-[-0.03em] text-[var(--ink-primary)]">
-              收藏
-            </h1>
-            <p className="mt-2 text-[var(--text-sm)] text-[var(--ink-secondary)]">
-              右上角那片折角，就是你按过 S 的仓库。
-            </p>
-          </div>
-          <span className="text-[var(--text-xs)] text-[var(--ink-muted)]">{savedCards.length} 张卡片</span>
-        </header>
-
-        {savedCards.length === 0 ? (
-          <EmptyState
-            icon={<Bookmark aria-hidden className="h-5 w-5" />}
-            title="还没有折角的卡片"
-            description="在信息流里点卡片右上的折角，或按 S，把想以后再看的东西留在这里。"
-            action={
-              <Button variant="primary" onClick={() => setView("discover")}>
-                去发现
-              </Button>
-            }
-          />
-        ) : (
-          <FeedMasonry aria-label="收藏的仓库">
-            {savedCards.map((card, index) => renderCard(card, index))}
-          </FeedMasonry>
-        )}
-      </section>
-    )
-  }
-
-  const detail = selectedCard ? (
-    <DetailDrawer
-      eyebrow={`GitHub 仓库 · ${windowLabel(windowValue)}`}
-      title={<span className="rc-mono block break-all text-[18px]">{selectedCard.fullName}</span>}
-      subtitle={selectedCard.description || "这个仓库还没有写介绍。"}
-      onClose={() => setSelectedId(null)}
-      actions={
-        <Button
-          size="sm"
-          variant={selectedBookmarked ? "primary" : "secondary"}
-          leadingIcon={
-            selectedBookmarked ? (
-              <BookmarkCheck aria-hidden className="h-4 w-4" />
-            ) : (
-              <Bookmark aria-hidden className="h-4 w-4" />
-            )
-          }
-          onClick={() => toggleBookmark(selectedCard)}
-        >
-          {selectedBookmarked ? "已收藏" : "收藏"}
-        </Button>
-      }
-      footer={
-        <div className="flex w-full flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
-          <span>
-            <Kbd>S</Kbd> 收藏 · <Kbd>O</Kbd> 在浏览器打开
-          </span>
-          <Button
-            size="sm"
-            variant="primary"
-            trailingIcon={<ExternalLink aria-hidden className="h-3.5 w-3.5" />}
-            onClick={() => openExternal(selectedCard)}
-          >
-            在 GitHub 打开
-          </Button>
-        </div>
-      }
-    >
-      <div className="grid grid-cols-3 gap-2">
-        <StatTile label="Stars" value={formatCompact(selectedCard.stars)} />
-        <StatTile label="Forks" value={formatCompact(selectedCard.forks)} />
-        <StatTile label="Open Issues" value={formatCompact(selectedCard.openIssues)} />
-      </div>
-
-      <dl className="mt-6 grid grid-cols-[88px_1fr] gap-x-3 gap-y-2.5 text-[var(--text-sm)]">
-        <dt className="text-[var(--ink-muted)]">语言</dt>
-        <dd className="flex items-center gap-2 text-[var(--ink-primary)]">
-          {selectedCard.language ? (
-            <>
-              <span
-                aria-hidden
-                className="h-2 w-2 rounded-full"
-                style={{ background: languageColor(selectedCard.language) ?? "var(--ink-muted)" }}
+            {showFeedState === "error" ? (
+              <EmptyState
+                icon={<WifiOff aria-hidden="true" className="h-5 w-5" />}
+                title="没能翻到 GitHub"
+                description={feed.error ?? "请稍后再试。"}
+                action={
+                  <Button variant="primary" onClick={() => feed.reload()}>
+                    重试
+                  </Button>
+                }
               />
-              {selectedCard.language}
-            </>
-          ) : (
-            "未标注"
-          )}
-        </dd>
-        <dt className="text-[var(--ink-muted)]">创建</dt>
-        <dd className="rc-tabular text-[var(--ink-primary)]">{formatDateTime(selectedCard.createdAt)}</dd>
-        <dt className="text-[var(--ink-muted)]">最近推送</dt>
-        <dd className="rc-tabular text-[var(--ink-primary)]">{formatDateTime(selectedCard.pushedAt)}</dd>
-        <dt className="text-[var(--ink-muted)]">链接</dt>
-        <dd className="min-w-0">
-          <a
-            href={selectedCard.url}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="block truncate text-[var(--accent)] underline-offset-2 hover:underline"
-          >
-            {selectedCard.url.replace(/^https?:\/\//, "")}
-          </a>
-        </dd>
-      </dl>
+            ) : null}
 
-      {selectedCard.topics.length > 0 ? (
-        <div className="mt-6">
-          <h3 className="text-[var(--text-xs)] font-medium tracking-[0.08em] text-[var(--ink-muted)]">
-            TOPICS
-          </h3>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {selectedCard.topics.map((topic) => (
-              <Badge key={topic}>#{topic}</Badge>
-            ))}
+            {showFeedState === "empty" ? (
+              <EmptyState
+                icon={
+                  primary === "saved" ? (
+                    <Bookmark aria-hidden="true" className="h-5 w-5" />
+                  ) : primary === "following" ? (
+                    feed.authRequired ? (
+                      <KeyRound aria-hidden="true" className="h-5 w-5" />
+                    ) : (
+                      <Users aria-hidden="true" className="h-5 w-5" />
+                    )
+                  ) : (
+                    <SearchX aria-hidden="true" className="h-5 w-5" />
+                  )
+                }
+                title={empty.title}
+                description={empty.description}
+                action={empty.action}
+              />
+            ) : null}
+
+            {visibleCards.length > 0 ? (
+              <>
+                <FeedMasonry aria-label={masonryLabel}>
+                  {visibleCards.map((card, index) => (
+                    <FeedMasonryItem key={card.id} index={index}>
+                      <PosterCard
+                        index={index}
+                        fullName={card.fullName}
+                        owner={card.owner}
+                        repoName={card.repoName}
+                        title={card.hookTitle || card.description || card.repoName}
+                        category={card.category}
+                        language={card.language}
+                        languageColor={languageColor(card.language)}
+                        stars={card.stars}
+                        coverUrl={mediaSrc(card.coverUrl)}
+                        coverKind={card.coverKind}
+                        ownerAvatarUrl={mediaSrc(card.ownerAvatar)}
+                        reason={card.reason}
+                        bookmarked={Boolean(bookmarked[card.id])}
+                        focused={index === focusedIndex}
+                        onOpen={() => setSelectedId(card.id)}
+                        onBookmark={() => toggleBookmark(card)}
+                        formatCount={formatCompact}
+                      />
+                    </FeedMasonryItem>
+                  ))}
+                </FeedMasonry>
+
+                {feed.loadMoreError ? (
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-3 py-3 text-[var(--text-sm)] text-[var(--status-danger)]">
+                    <span>{feed.loadMoreError}</span>
+                    <Button size="sm" variant="secondary" onClick={() => void feed.loadMore()}>
+                      再试一次
+                    </Button>
+                  </div>
+                ) : null}
+
+                {feedEnabled && feed.hasMore ? (
+                  <div ref={loadMoreRef} className="mt-2 flex flex-col items-center gap-1.5 py-6">
+                    {feed.loadingMore ? (
+                      <span className="flex items-center gap-2 text-[var(--text-xs)] text-[var(--ink-muted)]">
+                        <RefreshCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                        正在加载更多…
+                      </span>
+                    ) : (
+                      <Button variant="ghost" size="sm" onClick={() => void feed.loadMore()}>
+                        加载更多
+                      </Button>
+                    )}
+                    <p className="text-[11px] text-[var(--ink-muted)]">继续往下，自动接上</p>
+                  </div>
+                ) : (
+                  <p className="rc-tabular mt-2 py-6 text-center text-[var(--text-xs)] text-[var(--ink-muted)]">
+                    共 {visibleCards.length} 个开源项目
+                  </p>
+                )}
+
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-[var(--border-subtle)] pt-4 text-[11px] text-[var(--ink-muted)]">
+                  <span>
+                    <kbd className="rc-mono">J</kbd> <kbd className="rc-mono">K</kbd> 移动
+                  </span>
+                  <span>
+                    <kbd className="rc-mono">Enter</kbd> 详情
+                  </span>
+                  <span>
+                    <kbd className="rc-mono">S</kbd> 收藏
+                  </span>
+                  <span>
+                    <kbd className="rc-mono">O</kbd> 打开
+                  </span>
+                  <span>
+                    <kbd className="rc-mono">⌘K</kbd> 命令与搜索
+                  </span>
+                </div>
+              </>
+            ) : null}
           </div>
         </div>
-      ) : null}
-
-      <div className="mt-6 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2.5 text-[var(--text-xs)] leading-relaxed text-[var(--ink-secondary)]">
-        这条是在「{windowLabel(windowValue)}」时间窗里新建的 GitHub 仓库，按 Star 排序。
-        收藏只留在本机这次会话里。
       </div>
-    </DetailDrawer>
-  ) : undefined
+    )
+  }
+
+  const personalTab = isPersonalPrimary(primary) ? primary : null
+  const sidebarRefresh = () => refreshActive()
+  const refreshing = (feedEnabled && feed.status === "loading") || (personalTab !== null && profileState.loading)
 
   return (
     <>
       <AppShellLayout
         sidebar={
           <Sidebar
-            view={view}
-            onViewChange={setView}
-            savedCount={savedCards.length}
+            primary={primary}
+            onPrimaryChange={setPrimary}
+            unread={profile?.unreadCount ?? 0}
+            profile={profile}
+            profileLoading={profileState.loading}
+            onProfileClick={() => (profile?.authenticated ? setPrimary("repos") : setConnectOpen(true))}
             theme={theme}
             onToggleTheme={toggleTheme}
+            onRefresh={sidebarRefresh}
+            refreshing={refreshing}
+            onOpenAI={() => setAiOpen(true)}
           />
         }
-        topbar={
-          <TopBar
-            view={view}
-            onViewChange={setView}
-            channel={channel}
-            onChannelChange={setChannel}
-            windowValue={windowValue}
-            onWindowChange={setWindowValue}
-            language={language}
-            onLanguageChange={setLanguage}
-            search={searchInput}
-            onSearchChange={setSearchInput}
-            searchInputRef={searchInputRef}
-            loading={view === "discover" && feed.status === "loading"}
-            onRefresh={handleRefresh}
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            savedCount={savedCards.length}
-          />
-        }
-        detail={detail}
-        detailOpen={Boolean(selectedCard)}
-        onDismissDetail={() => setSelectedId(null)}
       >
-        {view === "saved" ? renderSaved() : renderDiscover()}
+        {personalTab ? (
+          <PersonalView
+            key={`${personalTab}-${personalNonce}`}
+            tab={personalTab}
+            profile={profile}
+            profileLoading={profileState.loading}
+            profileError={profileState.error}
+            onProfileReload={profileState.reload}
+            onOpenExternal={openUrl}
+            onConnect={() => setConnectOpen(true)}
+          />
+        ) : (
+          renderDiscover()
+        )}
       </AppShellLayout>
+
+      <PosterDetailModal
+        card={selectedCard}
+        bookmarked={selectedBookmarked}
+        onClose={() => setSelectedId(null)}
+        onToggleBookmark={toggleBookmark}
+        onOpenExternal={(card) => openUrl(card.url)}
+        onOpenAISettings={() => {
+          setSelectedId(null)
+          setAiOpen(true)
+        }}
+      />
 
       <CommandPalette
         open={paletteOpen}
@@ -664,6 +758,19 @@ export default function App() {
         commands={commands}
         onSearch={onSearchFromPalette}
       />
+
+      {connectOpen ? (
+        <ConnectGitHubDialog
+          onClose={handleConnectClose}
+          onAuthenticated={handleAuthenticated}
+          onUseExisting={() => {
+            setConnectOpen(false)
+            profileState.reload()
+          }}
+        />
+      ) : null}
+
+      {aiOpen ? <AISettingsDialog onClose={handleAISettingsClose} /> : null}
     </>
   )
 }

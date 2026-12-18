@@ -26,8 +26,9 @@ func (f *fakeDiscoverer) Discover(_ context.Context, req gh.DiscoverRequest) (gh
 	return f.response, f.err
 }
 
-func localRequest(method, target string, body io.Reader) *http.Request {
-	req := httptest.NewRequest(method, target, body)
+func localRequest(t *testing.T, method, target string, body io.Reader) *http.Request {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, target, body)
 	req.Host = "127.0.0.1:7788"
 	return req
 }
@@ -56,7 +57,7 @@ func decodeError(t *testing.T, body string) (code, message string) {
 
 func TestRejectsNonLoopbackHost(t *testing.T) {
 	h := testServer(t, Options{})
-	req := httptest.NewRequest("GET", "/api/health", nil) // Host: example.com
+	req := httptest.NewRequestWithContext(t.Context(), "GET", "/api/health", nil) // Host: example.com
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
@@ -71,7 +72,7 @@ func TestRejectsNonLoopbackHost(t *testing.T) {
 func TestHealth(t *testing.T) {
 	h := testServer(t, Options{})
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, localRequest("GET", "/api/health", nil))
+	h.ServeHTTP(rec, localRequest(t, "GET", "/api/health", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
@@ -105,7 +106,7 @@ func TestDiscoverPassesNormalizedParams(t *testing.T) {
 	q.Set("limit", "10")
 	q.Set("refresh", "1")
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, localRequest("GET", "/api/github/discover?"+q.Encode(), nil))
+	h.ServeHTTP(rec, localRequest(t, "GET", "/api/github/discover?"+q.Encode(), nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
@@ -134,7 +135,7 @@ func TestDiscoverDefaultsAndRejectsBadFilters(t *testing.T) {
 	h := testServer(t, Options{Github: fake})
 
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, localRequest("GET", "/api/github/discover", nil))
+	h.ServeHTTP(rec, localRequest(t, "GET", "/api/github/discover", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("default status = %d", rec.Code)
 	}
@@ -149,7 +150,7 @@ func TestDiscoverDefaultsAndRejectsBadFilters(t *testing.T) {
 		"/api/github/discover?limit=999",
 	} {
 		rec = httptest.NewRecorder()
-		h.ServeHTTP(rec, localRequest("GET", path, nil))
+		h.ServeHTTP(rec, localRequest(t, "GET", path, nil))
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s status = %d body=%s", path, rec.Code, rec.Body.String())
 		}
@@ -177,7 +178,7 @@ func TestDiscoverMapsUpstreamErrors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := testServer(t, Options{Github: &fakeDiscoverer{err: tc.err}})
 			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, localRequest("GET", "/api/github/discover", nil))
+			h.ServeHTTP(rec, localRequest(t, "GET", "/api/github/discover", nil))
 			if rec.Code != tc.wantCode {
 				t.Errorf("status = %d, want %d", rec.Code, tc.wantCode)
 			}
@@ -193,7 +194,7 @@ func TestTokenGate(t *testing.T) {
 	h := testServer(t, Options{Token: "s3cret"})
 
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, localRequest("GET", "/api/health", nil))
+	h.ServeHTTP(rec, localRequest(t, "GET", "/api/health", nil))
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("no token status = %d", rec.Code)
 	}
@@ -202,7 +203,7 @@ func TestTokenGate(t *testing.T) {
 		t.Errorf("code = %q", code)
 	}
 
-	req := localRequest("GET", "/api/health", nil)
+	req := localRequest(t, "GET", "/api/health", nil)
 	req.Header.Set("Authorization", "Bearer s3cret")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -230,13 +231,13 @@ func TestStaticSPAFallback(t *testing.T) {
 	}
 	for _, tc := range cases {
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, localRequest("GET", tc.path, nil))
+		h.ServeHTTP(rec, localRequest(t, "GET", tc.path, nil))
 		if rec.Code != tc.wantStatus || !strings.Contains(rec.Body.String(), tc.wantBody) {
 			t.Errorf("%s -> %d %q", tc.path, rec.Code, rec.Body.String())
 		}
 	}
 	if ct := httptest.NewRecorder(); true {
-		h.ServeHTTP(ct, localRequest("GET", "/assets/app.js", nil))
+		h.ServeHTTP(ct, localRequest(t, "GET", "/assets/app.js", nil))
 		if !strings.Contains(ct.Header().Get("Content-Type"), "javascript") {
 			t.Errorf("content-type = %q", ct.Header().Get("Content-Type"))
 		}
@@ -256,15 +257,18 @@ func TestStartServesOnLoopbackWithToken(t *testing.T) {
 		t.Errorf("url = %q", running.URL)
 	}
 
-	req, _ := http.NewRequest("GET", strings.Split(running.URL, "?")[0]+"api/health", nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, strings.Split(running.URL, "?")[0]+"api/health", nil)
+	if err != nil {
+		t.Fatalf("new health request: %v", err)
+	}
 	req.Header.Set("Authorization", "Bearer tok")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("GET health: %v", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	body, _ := io.ReadAll(res.Body)
-	if res.StatusCode != 200 || !strings.Contains(string(body), `"ok":true`) {
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), `"ok":true`) {
 		t.Errorf("health = %d %s", res.StatusCode, body)
 	}
 	if err := running.Close(); err != nil {

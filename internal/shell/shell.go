@@ -38,7 +38,7 @@ func runDev() error {
 	if err != nil {
 		return fmt.Errorf("start dev host: %w", err)
 	}
-	defer running.Close()
+	defer func() { _ = running.Close() }()
 
 	mygo.App.WhenReady(func() { openWindow("/") })
 	return mygo.App.Run()
@@ -53,7 +53,7 @@ func runProd() error {
 	if err != nil {
 		return err
 	}
-	defer running.Close()
+	defer func() { _ = running.Close() }()
 
 	mygo.App.WhenReady(func() { openWindow(running.URL) })
 	return mygo.App.Run()

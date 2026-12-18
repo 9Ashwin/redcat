@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: install dev dev-web build-web typecheck test-go fmt fmt-check go-build check serve
+.PHONY: install dev dev-web build-web typecheck lint lint-js lint-go test-go fmt fmt-check go-build check serve
 
 install:
 	pnpm install
@@ -17,6 +17,14 @@ build-web:
 typecheck:
 	pnpm typecheck
 
+lint: lint-js lint-go
+
+lint-js:
+	pnpm lint
+
+lint-go:
+	golangci-lint run ./...
+
 test-go:
 	go test ./...
 
@@ -30,7 +38,7 @@ fmt-check:
 go-build: build-web
 	go build -o .local/redcat .
 
-check: typecheck build-web fmt-check test-go go-build
+check: typecheck lint build-web fmt-check test-go go-build
 	@echo "redcat check: ok"
 
 serve: build-web

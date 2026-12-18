@@ -49,7 +49,7 @@ func serveOnly(addr string, withToken bool) error {
 	if err != nil {
 		return err
 	}
-	defer running.Close()
+	defer func() { _ = running.Close() }()
 
 	fmt.Printf("redcat host listening on %s\n", running.URL)
 

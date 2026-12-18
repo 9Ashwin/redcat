@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/9Ashwin/redcat/internal/modules/aicli"
 	gh "github.com/9Ashwin/redcat/internal/modules/github"
 )
 
@@ -26,25 +27,102 @@ type Discoverer interface {
 	Discover(context.Context, gh.DiscoverRequest) (gh.DiscoverResponse, error)
 }
 
+type Personal interface {
+	Profile(context.Context, bool) gh.Profile
+	Notifications(context.Context, int, bool) gh.NotificationsResponse
+	MarkRead(context.Context, string) error
+	MarkAllRead(context.Context) error
+	Pulls(context.Context, string, bool) gh.PullsResponse
+	Issues(context.Context, string, bool) gh.IssuesResponse
+	Repos(context.Context, bool) gh.ReposResponse
+}
+
+type MediaFetcher interface {
+	FetchMedia(context.Context, string) (gh.MediaResult, error)
+}
+
+type Authenticator interface {
+	AuthOptions() gh.AuthOptions
+	StartDeviceFlow(context.Context, bool) (gh.DeviceCode, error)
+	PollDeviceFlow(context.Context, string) (gh.DevicePoll, error)
+	Logout(context.Context) error
+}
+
+type Analyst interface {
+	Readme(context.Context, string, bool) (gh.ReadmeResponse, error)
+	Analyze(context.Context, string, string, bool) (gh.TrendingAnalysis, error)
+}
+
 type Options struct {
-	Github Discoverer
-	Static fs.FS
-	Token  string
+	Github   Discoverer
+	Personal Personal
+	Media    MediaFetcher
+	Auth     Authenticator
+	Analyst  Analyst
+	AI       *aicli.Manager
+	State    *StateStore
+	Static   fs.FS
+	Token    string
 }
 
 type Server struct {
-	github Discoverer
-	static fs.FS
-	token  string
-	h      http.Handler
+	github   Discoverer
+	personal Personal
+	media    MediaFetcher
+	auth     Authenticator
+	analyst  Analyst
+	ai       *aicli.Manager
+	state    *StateStore
+	static   fs.FS
+	token    string
+	h        http.Handler
 }
 
 func New(opts Options) *Server {
-	s := &Server{github: opts.Github, static: opts.Static, token: opts.Token}
+	media := opts.Media
+	if media == nil {
+		media = gh.NewMediaProxy()
+	}
+	state := opts.State
+	if state == nil {
+		state = NewStateStore("")
+	}
+	ai := opts.AI
+	if ai == nil {
+		ai = aicli.NewManager("")
+	}
+	analyst := opts.Analyst
+	if analyst == nil {
+		if candidate, ok := opts.Github.(Analyst); ok {
+			analyst = candidate
+		}
+	}
+	s := &Server{
+		github: opts.Github, personal: opts.Personal, media: media, auth: opts.Auth,
+		analyst: analyst, ai: ai, state: state, static: opts.Static, token: opts.Token,
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.handleHealth)
+	mux.HandleFunc("GET /api/state", s.handleGetState)
+	mux.HandleFunc("PUT /api/state", s.handlePutState)
 	mux.HandleFunc("GET /api/github/discover", s.handleDiscover)
+	mux.HandleFunc("GET /api/github/media", s.handleMedia)
+	mux.HandleFunc("GET /api/github/profile", s.handleProfile)
+	mux.HandleFunc("GET /api/github/notifications", s.handleNotifications)
+	mux.HandleFunc("POST /api/github/notifications/read", s.handleNotificationRead)
+	mux.HandleFunc("POST /api/github/notifications/read-all", s.handleNotificationsReadAll)
+	mux.HandleFunc("GET /api/github/pulls", s.handlePulls)
+	mux.HandleFunc("GET /api/github/issues", s.handleIssues)
+	mux.HandleFunc("GET /api/github/repos", s.handleRepos)
+	mux.HandleFunc("GET /api/github/auth/options", s.handleAuthOptions)
+	mux.HandleFunc("POST /api/github/auth/device", s.handleAuthDevice)
+	mux.HandleFunc("POST /api/github/auth/device/poll", s.handleAuthDevicePoll)
+	mux.HandleFunc("POST /api/github/auth/logout", s.handleAuthLogout)
+	mux.HandleFunc("GET /api/github/readme", s.handleReadme)
+	mux.HandleFunc("GET /api/github/analysis", s.handleAnalysis)
+	mux.HandleFunc("GET /api/ai/providers", s.handleAIProviders)
+	mux.HandleFunc("PUT /api/ai/providers", s.handleAIProvidersUpdate)
 	mux.HandleFunc("/", s.handleStatic)
 
 	s.h = s.withCommon(mux)
@@ -67,7 +145,14 @@ func (s *Server) withCommon(next http.Handler) http.Handler {
 		if s.token != "" && strings.HasPrefix(r.URL.Path, "/api/") {
 			got := r.Header.Get("Authorization")
 			want := "Bearer " + s.token
-			if subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
+			authorized := subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+			// <img> requests cannot send headers; GET API calls may carry the
+			// same per-launch token as a query parameter instead.
+			if !authorized && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+				queryToken := r.URL.Query().Get("token")
+				authorized = subtle.ConstantTimeCompare([]byte(queryToken), []byte(s.token)) == 1
+			}
+			if !authorized {
 				writeError(w, http.StatusUnauthorized, "unauthorized", "缺少或无效的 API token")
 				return
 			}
@@ -94,6 +179,36 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
+const maxStateBody = 512 << 10
+
+func (s *Server) handleGetState(w http.ResponseWriter, _ *http.Request) {
+	state, err := s.state.Load()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "state_read_failed", "读取本地状态失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
+}
+
+func (s *Server) handlePutState(w http.ResponseWriter, r *http.Request) {
+	var state State
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxStateBody))
+	if err := decoder.Decode(&state); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_state", "状态不是有效的 JSON")
+		return
+	}
+	if err := validateState(state); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_state", err.Error())
+		return
+	}
+	state.Version = StateVersion
+	if err := s.state.Save(state); err != nil {
+		writeError(w, http.StatusInternalServerError, "state_write_failed", "保存本地状态失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
+}
+
 func (s *Server) handleDiscover(w http.ResponseWriter, r *http.Request) {
 	if s.github == nil {
 		writeError(w, http.StatusServiceUnavailable, "github_unavailable", "GitHub 数据源未初始化")
@@ -101,6 +216,14 @@ func (s *Server) handleDiscover(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := r.URL.Query()
+	mode := q.Get("mode")
+	if mode == "" {
+		mode = gh.ModeHome
+	}
+	if !gh.ValidMode(mode) {
+		writeError(w, http.StatusBadRequest, "invalid_mode", "mode 只能是 home、latest 或 following")
+		return
+	}
 	window := q.Get("window")
 	if window == "" {
 		window = "24h"
@@ -110,12 +233,14 @@ func (s *Server) handleDiscover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	channel := q.Get("channel")
-	if channel == "" {
-		channel = "推荐"
-	}
-	if !gh.ValidChannel(channel) {
-		writeError(w, http.StatusBadRequest, "invalid_channel", "未知的 channel")
-		return
+	if mode == gh.ModeHome {
+		if channel == "" {
+			channel = "推荐"
+		}
+		if !gh.ValidChannel(channel) {
+			writeError(w, http.StatusBadRequest, "invalid_channel", "未知的 channel")
+			return
+		}
 	}
 	page, ok := positiveInt(q.Get("page"), 1, 1, 100)
 	if !ok {
@@ -136,6 +261,7 @@ func (s *Server) handleDiscover(w http.ResponseWriter, r *http.Request) {
 		Channel:  channel,
 		Language: q.Get("language"),
 		Search:   q.Get("q"),
+		Mode:     mode,
 		Page:     page,
 		Limit:    limit,
 		Refresh:  q.Get("refresh") == "1",
@@ -147,21 +273,318 @@ func (s *Server) handleDiscover(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-func writeGitHubError(w http.ResponseWriter, err error) {
-	var apiErr *gh.APIError
-	switch {
-	case errors.As(err, &apiErr) && apiErr.RateLimited:
-		writeError(w, http.StatusTooManyRequests, "rate_limited",
-			"GitHub 搜索接口已限流，请稍后再试；设置 GITHUB_TOKEN 可提高额度。")
-	case errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnprocessableEntity:
-		writeError(w, http.StatusBadRequest, "github_bad_query", "GitHub 无法理解这个搜索："+apiErr.Message)
-	case errors.As(err, &apiErr):
-		writeError(w, http.StatusBadGateway, "github_upstream", "GitHub 返回错误："+apiErr.Message)
-	case errors.Is(err, context.DeadlineExceeded):
-		writeError(w, http.StatusGatewayTimeout, "timeout", "GitHub 响应太慢，请稍后重试")
-	default:
-		writeError(w, http.StatusBadGateway, "github_unavailable", "GitHub 暂时不可用，请稍后重试")
+func (s *Server) handleMedia(w http.ResponseWriter, r *http.Request) {
+	rawURL := strings.TrimSpace(r.URL.Query().Get("url"))
+	if rawURL == "" {
+		writeError(w, http.StatusBadRequest, "missing_url", "缺少 url 参数")
+		return
 	}
+	if !gh.AllowedMediaURL(rawURL) {
+		writeError(w, http.StatusForbidden, "media_host_not_allowed", "只允许 GitHub 的图片或附件地址")
+		return
+	}
+	if s.media == nil {
+		writeError(w, http.StatusServiceUnavailable, "media_unavailable", "媒体代理未初始化")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	result, err := s.media.FetchMedia(ctx, rawURL)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "media_upstream", "图片读取失败或来源不受支持")
+		return
+	}
+	w.Header().Set("Content-Type", result.ContentType)
+	w.Header().Set("Cache-Control", "public, max-age=86400, immutable")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(result.Data)
+}
+
+func (s *Server) personalReady(w http.ResponseWriter) bool {
+	if s.personal == nil {
+		writeError(w, http.StatusServiceUnavailable, "github_unavailable", "GitHub 账户服务未初始化")
+		return false
+	}
+	return true
+}
+
+func refreshRequested(r *http.Request) bool {
+	return r.URL.Query().Get("refresh") == "1"
+}
+
+func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
+	if !s.personalReady(w) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	writeJSON(w, http.StatusOK, s.personal.Profile(ctx, refreshRequested(r)))
+}
+
+func (s *Server) handleNotifications(w http.ResponseWriter, r *http.Request) {
+	if !s.personalReady(w) {
+		return
+	}
+	limit, ok := positiveInt(r.URL.Query().Get("limit"), gh.NotificationLimitDefault, 1, gh.NotificationLimitMax)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid_limit", "limit 必须在 1 到 100 之间")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	writeJSON(w, http.StatusOK, s.personal.Notifications(ctx, limit, refreshRequested(r)))
+}
+
+func (s *Server) handleNotificationRead(w http.ResponseWriter, r *http.Request) {
+	if !s.personalReady(w) {
+		return
+	}
+	var body struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil || strings.TrimSpace(body.ID) == "" {
+		writeError(w, http.StatusBadRequest, "invalid_id", "缺少通知 id")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	if err := s.personal.MarkRead(ctx, body.ID); err != nil {
+		writeGitHubError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleNotificationsReadAll(w http.ResponseWriter, r *http.Request) {
+	if !s.personalReady(w) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	if err := s.personal.MarkAllRead(ctx); err != nil {
+		writeGitHubError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handlePulls(w http.ResponseWriter, r *http.Request) {
+	if !s.personalReady(w) {
+		return
+	}
+	filter := r.URL.Query().Get("filter")
+	if filter == "" {
+		filter = "review"
+	}
+	switch filter {
+	case "review", "authored", "assigned":
+	default:
+		writeError(w, http.StatusBadRequest, "invalid_filter", "filter 只能是 review、authored 或 assigned")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	writeJSON(w, http.StatusOK, s.personal.Pulls(ctx, filter, refreshRequested(r)))
+}
+
+func (s *Server) handleIssues(w http.ResponseWriter, r *http.Request) {
+	if !s.personalReady(w) {
+		return
+	}
+	filter := r.URL.Query().Get("filter")
+	if filter == "" {
+		filter = "assigned"
+	}
+	if filter != "assigned" {
+		writeError(w, http.StatusBadRequest, "invalid_filter", "filter 只能是 assigned")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	writeJSON(w, http.StatusOK, s.personal.Issues(ctx, filter, refreshRequested(r)))
+}
+
+func (s *Server) handleRepos(w http.ResponseWriter, r *http.Request) {
+	if !s.personalReady(w) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	writeJSON(w, http.StatusOK, s.personal.Repos(ctx, refreshRequested(r)))
+}
+
+func (s *Server) authReady(w http.ResponseWriter) bool {
+	if s.auth == nil {
+		writeError(w, http.StatusServiceUnavailable, "github_auth_unavailable", "GitHub 登录服务未初始化")
+		return false
+	}
+	return true
+}
+
+func (s *Server) handleAuthOptions(w http.ResponseWriter, r *http.Request) {
+	if !s.authReady(w) {
+		return
+	}
+	writeJSON(w, http.StatusOK, s.auth.AuthOptions())
+}
+
+func (s *Server) handleAuthDevice(w http.ResponseWriter, r *http.Request) {
+	if !s.authReady(w) {
+		return
+	}
+	var body struct {
+		IncludePrivate bool `json:"includePrivate"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_body", "请求体不是有效的 JSON")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	code, err := s.auth.StartDeviceFlow(ctx, body.IncludePrivate)
+	if err != nil {
+		if errors.Is(err, gh.ErrDeviceFlowUnconfigured) {
+			writeError(w, http.StatusServiceUnavailable, "device_flow_unconfigured",
+				"未配置 GitHub OAuth App Client ID（REDCAT_GITHUB_CLIENT_ID），暂时无法使用 Device Flow。")
+			return
+		}
+		writeGitHubError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, code)
+}
+
+func (s *Server) handleAuthDevicePoll(w http.ResponseWriter, r *http.Request) {
+	if !s.authReady(w) {
+		return
+	}
+	var body struct {
+		DeviceCode string `json:"deviceCode"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil || strings.TrimSpace(body.DeviceCode) == "" {
+		writeError(w, http.StatusBadRequest, "invalid_device_code", "缺少 deviceCode")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	result, err := s.auth.PollDeviceFlow(ctx, body.DeviceCode)
+	if err != nil {
+		if errors.Is(err, gh.ErrDeviceFlowUnconfigured) {
+			writeError(w, http.StatusServiceUnavailable, "device_flow_unconfigured", "未配置 GitHub OAuth App Client ID。")
+			return
+		}
+		writeGitHubError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
+	if !s.authReady(w) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	if err := s.auth.Logout(ctx); err != nil {
+		writeGitHubError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleReadme(w http.ResponseWriter, r *http.Request) {
+	if s.analyst == nil {
+		writeError(w, http.StatusServiceUnavailable, "github_analysis_unavailable", "README 读取服务未初始化")
+		return
+	}
+	repo := strings.TrimSpace(r.URL.Query().Get("repo"))
+	if repo == "" {
+		writeError(w, http.StatusBadRequest, "missing_repo", "缺少 repo 参数")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	response, err := s.analyst.Readme(ctx, repo, refreshRequested(r))
+	if err != nil {
+		writeGitHubError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
+	if s.analyst == nil {
+		writeError(w, http.StatusServiceUnavailable, "github_analysis_unavailable", "README 分析服务未初始化")
+		return
+	}
+	repo := strings.TrimSpace(r.URL.Query().Get("repo"))
+	if repo == "" {
+		writeError(w, http.StatusBadRequest, "missing_repo", "缺少 repo 参数")
+		return
+	}
+	description := r.URL.Query().Get("description")
+	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
+	defer cancel()
+	response, err := s.analyst.Analyze(ctx, repo, description, refreshRequested(r))
+	if err != nil {
+		writeGitHubError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+func (s *Server) handleAIProviders(w http.ResponseWriter, r *http.Request) {
+	if s.ai == nil {
+		writeError(w, http.StatusServiceUnavailable, "ai_unavailable", "AI 工具服务未初始化")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	writeJSON(w, http.StatusOK, s.ai.Discover(ctx))
+}
+
+func (s *Server) handleAIProvidersUpdate(w http.ResponseWriter, r *http.Request) {
+	if s.ai == nil {
+		writeError(w, http.StatusServiceUnavailable, "ai_unavailable", "AI 工具服务未初始化")
+		return
+	}
+	var body aicli.UpdateRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_ai_config", "AI 工具配置不是有效的 JSON")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	response, err := s.ai.Update(ctx, body)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_ai_config", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+func writeGitHubError(w http.ResponseWriter, err error) {
+	if apiErr, ok := errors.AsType[*gh.APIError](err); ok {
+		switch {
+		case apiErr.StatusCode == http.StatusUnauthorized:
+			writeError(w, http.StatusUnauthorized, "github_auth_required", "尚未登录 GitHub：设置 GITHUB_TOKEN，或先运行 gh auth login。")
+		case apiErr.StatusCode == http.StatusBadRequest:
+			writeError(w, http.StatusBadRequest, "invalid_request", apiErr.Message)
+		case apiErr.RateLimited:
+			writeError(w, http.StatusTooManyRequests, "rate_limited",
+				"GitHub 搜索接口已限流，请稍后再试；设置 GITHUB_TOKEN 可提高额度。")
+		case apiErr.StatusCode == http.StatusUnprocessableEntity:
+			writeError(w, http.StatusBadRequest, "github_bad_query", "GitHub 无法理解这个搜索："+apiErr.Message)
+		default:
+			writeError(w, http.StatusBadGateway, "github_upstream", "GitHub 返回错误："+apiErr.Message)
+		}
+		return
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		writeError(w, http.StatusGatewayTimeout, "timeout", "GitHub 响应太慢，请稍后重试")
+		return
+	}
+	writeError(w, http.StatusBadGateway, "github_unavailable", "GitHub 暂时不可用，请稍后重试")
 }
 
 func positiveInt(raw string, fallback, min, max int) (int, bool) {

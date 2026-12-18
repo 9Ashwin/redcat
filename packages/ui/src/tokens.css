@@ -5,23 +5,26 @@
   color-scheme: light;
 
   /* Surfaces */
-  --bg-canvas: #f7f6f3;
+  --bg-canvas: #f7f5f1;
   --bg-surface: #ffffff;
   --bg-subtle: #f1efea;
+  --bg-inset: #f5f5f5;
   --bg-elevated: #ffffff;
-  --border-subtle: #e8e5de;
-  --border-strong: #d5d1c7;
+  --border-subtle: #e7e5e1;
+  --border-strong: #d6d3cd;
 
   /* Ink */
-  --ink-primary: #161618;
-  --ink-secondary: #5c5a55;
-  --ink-muted: #8e8b84;
+  --ink-primary: #1c1b19;
+  --ink-secondary: #5a5752;
+  --ink-muted: #8a8680;
 
   /* Brand actions */
-  --accent: #f23e34;
-  --accent-strong: #c81822;
-  --accent-soft: rgba(242, 62, 52, 0.1);
+  /* Reference feed coral: oklch(0.60 0.24 19), resolved to sRGB. */
+  --accent: #ed0242;
+  --accent-strong: #c80039;
+  --accent-soft: rgba(237, 2, 66, 0.1);
   --ink-on-accent: #ffffff;
+  --link: #5566c9;
 
   /* Semantic */
   --status-success: #1f8a4c;
@@ -29,10 +32,10 @@
   --status-danger: #c81822;
 
   /* Derived surfaces */
-  --overlay: rgba(17, 17, 20, 0.32);
+  --overlay: rgba(0, 0, 0, 0.36);
   --focus-ring: color-mix(in oklab, var(--accent) 56%, transparent);
   --shadow-card: 0 1px 2px rgba(22, 22, 24, 0.04);
-  --shadow-panel: 0 24px 64px rgba(22, 22, 24, 0.16), 0 2px 8px rgba(22, 22, 24, 0.06);
+  --shadow-panel: 0 2px 8px rgba(0, 0, 0, 0.08), 0 32px 80px -24px rgba(0, 0, 0, 0.2);
   --scrollbar-thumb: color-mix(in oklab, var(--ink-muted) 42%, transparent);
 
   /* Type */
@@ -48,12 +51,35 @@
   --radius-control: 8px;
   --radius-badge: 6px;
   --radius-panel: 16px;
+  --radius-cover: 16px;
+  --radius-sheet: 20px;
   --radius-full: 999px;
 
-  --sidebar-width: 216px;
+  --sidebar-width: 208px;
   --topbar-height: 52px;
   --detail-width: 560px;
-  --feed-gap: 16px;
+  --feed-gap: 20px;
+
+  /* Editorial poster tints (used with color-mix against theme surfaces). */
+  --poster-tint-lavender: oklch(0.8 0.13 292);
+  --poster-tint-cream: oklch(0.9 0.08 82);
+  --poster-tint-mint: oklch(0.85 0.1 175);
+  --poster-tint-sky: oklch(0.82 0.1 250);
+  --poster-tint-notes: oklch(0.95 0.03 88);
+  --poster-ink-lavender: oklch(0.68 0.11 292);
+  --poster-ink-cream: oklch(0.76 0.08 82);
+  --poster-ink-mint: oklch(0.65 0.1 175);
+  --poster-ink-sky: oklch(0.64 0.11 245);
+  --poster-ink-notes: oklch(0.72 0.15 78);
+  --poster-highlight-amber: oklch(0.86 0.16 82);
+  --poster-highlight-mint: oklch(0.88 0.16 142);
+  --poster-highlight-sky: oklch(0.84 0.13 210);
+  --poster-highlight-yellow: oklch(0.9 0.16 95);
+  --poster-highlight-notes: oklch(0.9 0.16 92);
+
+  /* Pills laid over editorial media (still tokens, never raw colors in components). */
+  --media-pill-bg: rgba(17, 17, 20, 0.55);
+  --media-pill-ink: #ffffff;
 
   /* Motion */
   --motion-fast: 140ms;
@@ -65,9 +91,10 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-canvas: #0f1012;
+  --bg-canvas: #101114;
   --bg-surface: #17181c;
   --bg-subtle: #1f2127;
+  --bg-inset: #131417;
   --bg-elevated: #24262e;
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
@@ -76,10 +103,13 @@
   --ink-secondary: #a3a09a;
   --ink-muted: #6e6c67;
 
-  --accent: #ff5247;
-  --accent-strong: #d62834;
-  --accent-soft: rgba(255, 82, 71, 0.14);
+  --accent: #ed0242;
+  --accent-strong: #ff3d68;
+  --accent-soft: rgba(237, 2, 66, 0.18);
   --ink-on-accent: #ffffff;
+  --link: #9aadff;
+  --media-pill-bg: rgba(0, 0, 0, 0.64);
+  --media-pill-ink: #ffffff;
 
   --status-success: #34c77b;
   --status-warning: #f5a524;
@@ -94,18 +124,22 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg-canvas: #0f1012;
+    --bg-canvas: #101114;
     --bg-surface: #17181c;
     --bg-subtle: #1f2127;
+    --bg-inset: #131417;
     --bg-elevated: #24262e;
     --border-subtle: rgba(255, 255, 255, 0.08);
     --border-strong: rgba(255, 255, 255, 0.16);
     --ink-primary: #f2f1ee;
     --ink-secondary: #a3a09a;
     --ink-muted: #6e6c67;
-    --accent: #ff5247;
-    --accent-strong: #d62834;
-    --accent-soft: rgba(255, 82, 71, 0.14);
+    --accent: #ed0242;
+    --accent-strong: #ff3d68;
+    --accent-soft: rgba(237, 2, 66, 0.18);
+    --link: #9aadff;
+    --media-pill-bg: rgba(0, 0, 0, 0.64);
+    --media-pill-ink: #ffffff;
     --status-success: #34c77b;
     --status-warning: #f5a524;
     --status-danger: #ff5c5c;

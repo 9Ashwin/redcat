@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ApiRequestError, fetchDiscover } from "./api"
-import type { DiscoverCard, DiscoverWindow } from "./types"
+import type { DiscoverCard, DiscoverMode, DiscoverWindow } from "./types"
 
 export interface DiscoverQuery {
+  mode: DiscoverMode
   window: DiscoverWindow
   channel: string
   language: string
@@ -20,6 +21,8 @@ export interface DiscoverState {
   loadMoreError: string | null
   updatedAt: string | null
   cached: boolean
+  note: string | null
+  authRequired: boolean
 }
 
 function initialState(): DiscoverState {
@@ -34,6 +37,8 @@ function initialState(): DiscoverState {
     loadMoreError: null,
     updatedAt: null,
     cached: false,
+    note: null,
+    authRequired: false,
   }
 }
 
@@ -43,20 +48,26 @@ function messageOf(error: unknown): string {
   return "出错了，请稍后重试。"
 }
 
-export function useDiscoverFeed(query: DiscoverQuery) {
+export function useDiscoverFeed(query: DiscoverQuery, enabled = true) {
+  const { mode, window: windowKey, channel, language, search } = query
   const [state, setState] = useState<DiscoverState>(initialState)
   const [tick, setTick] = useState(0)
   const seq = useRef(0)
   const loadingMoreRef = useRef(false)
-  const queryKey = [query.window, query.channel, query.language, query.search].join("|")
 
   useEffect(() => {
     const controller = new AbortController()
     const id = ++seq.current
     loadingMoreRef.current = false
+    if (!enabled) {
+      return () => controller.abort()
+    }
     setState(initialState())
 
-    fetchDiscover({ ...query, page: 1 }, controller.signal)
+    fetchDiscover(
+      { mode, window: windowKey, channel, language, search, page: 1, refresh: tick > 0 },
+      controller.signal,
+    )
       .then((response) => {
         if (id !== seq.current) return
         setState({
@@ -70,6 +81,8 @@ export function useDiscoverFeed(query: DiscoverQuery) {
           loadMoreError: null,
           updatedAt: response.updatedAt,
           cached: Boolean(response.cached),
+          note: response.note ?? null,
+          authRequired: Boolean(response.authRequired),
         })
       })
       .catch((error: unknown) => {
@@ -83,19 +96,17 @@ export function useDiscoverFeed(query: DiscoverQuery) {
       })
 
     return () => controller.abort()
-    // queryKey captures all four query fields; tick is the manual refresh trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryKey, tick])
+  }, [enabled, mode, windowKey, channel, language, search, tick])
 
   const loadMore = useCallback(async () => {
-    if (loadingMoreRef.current || state.status !== "ready" || !state.hasMore) return
+    if (!enabled || loadingMoreRef.current || state.status !== "ready" || !state.hasMore) return
     loadingMoreRef.current = true
     const id = seq.current
     const nextPage = state.page + 1
     setState((previous) => ({ ...previous, loadingMore: true, loadMoreError: null }))
 
     try {
-      const response = await fetchDiscover({ ...query, page: nextPage })
+      const response = await fetchDiscover({ mode, window: windowKey, channel, language, search, page: nextPage })
       if (id !== seq.current) return
       setState((previous) => {
         const seen = new Set(previous.cards.map((card) => card.id))
@@ -110,6 +121,8 @@ export function useDiscoverFeed(query: DiscoverQuery) {
           loadMoreError: null,
           updatedAt: response.updatedAt,
           cached: Boolean(response.cached),
+          note: response.note ?? null,
+          authRequired: Boolean(response.authRequired),
         }
       })
     } catch (error: unknown) {
@@ -122,9 +135,7 @@ export function useDiscoverFeed(query: DiscoverQuery) {
     } finally {
       loadingMoreRef.current = false
     }
-    // queryKey stands in for the four query fields captured by this callback.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryKey, state.status, state.hasMore, state.page])
+  }, [enabled, mode, windowKey, channel, language, search, state.status, state.hasMore, state.page])
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
 

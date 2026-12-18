@@ -60,6 +60,7 @@ func newTestService(t *testing.T, handler http.HandlerFunc) (*Service, *atomic.I
 	svc.apiBase = srv.URL
 	svc.client = srv.Client()
 	svc.token = "test-token"
+	svc.covers = nil
 	svc.now = func() time.Time { return time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC) }
 	return svc, &calls
 }

@@ -1,37 +1,49 @@
 # redcat 0.1 · 计划与现状
 
 > 2026-12-18。真源：[设计](design.md) · [UI/UX](ui-ux.md) · [插件契约](plugin-spec.md)。
-> 这里把「已经跑过的纵切」和「完整 0.1 还差什么」分开写；代码和检查命令不以计划代替验收。
+> 这里把已完成、仍待做与验证方式分开写；不以计划代替验收。
 
-## 已落地的 0.1 纵切
+## 已落地（0.1.0 预览）
 
-- **壳**：根 `main.go` + `internal/shell`（唯一 import MyGo 的包）。`pnpm dev` 实际生成并启动了 `redcat Dev` 窗口；生产路径为随机 loopback 端口 + 每次启动 token，`--serve` 可只跑 host 做浏览器调试。
-- **host**：纯标准库 `internal/host`。`/api/health`、`/api/github/discover`、SPA fallback、`/api/*` token gate、Host 头 loopback 校验、静态资源缓存头、优雅关闭。
-- **GitHub**：`internal/modules/github` 用 GitHub Search API 取「最近 24h / 3d / 7d 新建的仓库」，按 Star 排序；8 频道、9 语言、关键词搜索；匿名 + `GITHUB_TOKEN`；2 分钟内存缓存；限流 / 422 / 超时有可读错误码与中文错误态。
-- **UI**：`@redcat/ui` 的 tokens（Warm Paper & Vermilion Deck，light/dark，reduced-motion 生效）、Button / Badge / Kbd / SearchField / Tabs / EmptyState / Skeleton / Toast、`AppShellLayout`、`DetailDrawer`、`FeedCard` / `FeedMasonry`、`useTheme`。
-- **Web**：216px 侧栏、52px 顶栏、响应式瀑布流；频道 / 时间窗 / 语言筛选；搜索防抖；骨架 / 空态 / 错误态 / 无限加载；详情抽屉；右上折角收藏（会话级，带收藏页）；`⌘K` 命令面板；`J/K/Enter/S/O/Esc`；主题切换。
-- **检查**：`make check` = `pnpm typecheck`、`pnpm build:web`、`gofmt`、`go test ./...`、`go build -o .local/redcat .`。本次还做了 1440×900 的 light/dark/detail/saved 浏览器截图检查、`pnpm dev` 实启，以及 `go build` 产物的生产窗口路径（随机 loopback 端口 + token gate + 内嵌 SPA）检查。
+- **壳与入口**：根 `main.go` + `internal/shell`（唯一导入 MyGo 的包）。`mygo dev` 实际启动 `redcat Dev`；生产构建是内嵌 SPA + 随机 loopback 端口 + 一次性 token。`mygo build -platform darwin/universal` 已在 macOS 实机生成 `.app` 与 `.dmg`。
+- **Host**：纯 Go 标准库 `internal/host`。包含 `/api/health`、发现流、个人区、媒体代理、Device Flow、`/api/state`、`/api/ai/providers`、README 与分析路由、SPA fallback、token gate、Host loopback 校验、静态缓存头与优雅关闭。
+- **GitHub 模块**：
+  - 发现流：home / latest / following 三种模式，24h / 3d / 7d 时间窗，8 个频道，9 种语言，关键词搜索；2 分钟响应缓存。
+  - README 封面解析与 `PosterCover` 文字海报；默认 OG 白卡已从信息流移除。
+  - 个人区：profile、通知列表、未读 / 可行动计数、单条已读、全部已读、待审 PR、我创建的 PR、指派 Issue、最近更新的仓库。
+  - 媒体代理：GitHub 域名 / 路径 allowlist、HTTPS、重定向检查、图片类型检查、8 MiB 上限、24h 内存缓存。
+  - 登录：OAuth Device Flow + `go-keyring` 系统钥匙串持久化；`GITHUB_TOKEN` / `REDCAT_GITHUB_TOKEN` / 本机 `gh auth token` 兜底。
+  - AI 速读：自动发现本机 Claude Code 与 Codex CLI；偏好、启用、路径与模型可配置并持久化；README 读取（15 分钟缓存）与分析结果（6 小时缓存）；失败退回规则速读。
+- **UI / UX**：暖纸画布 + 白色内容面 + 深红强调；小红书式侧栏、居中胶囊搜索、时间窗分段、语言下拉、频道下划线 tab、四列瀑布流、图片 + 海报卡、爱心计数、`+Stars` 胶囊、折角收藏；双栏详情弹窗（左舞台 flex-1 / 右 440）、左上悬浮关闭、上下安全留白（底栏不贴边）；AI 速读、话题标签、README 与底栏；登录弹窗与 AI 工具设置弹窗。
+- **状态与快捷键**：主题、频道、时间窗、语言、收藏、AI 配置跨重启保存；`J/K`、方向键、`Enter`、`S`、`O`、`/`、`⌘K`、`Esc`；骨架 / 空态 / 错误态 / 减少动效。
+- **工程化**：
+  - ESLint 10 + typescript-eslint + React hooks 规则：`pnpm lint`。
+  - golangci-lint v2.16.0 + `.golangci.yml`（modernize、bodyclose、errorlint、misspell、noctx、unconvert、usestdlibvars）：`make lint`。
+  - 新增 Go 单测：state store（原子写 / 权限 / 校验）、Device Flow（pending → authenticated、错误状态、未配置）、README / 分析解析与缓存、AI CLI 探测 / 配置 / 调用回退。
+  - `.github/workflows/ci.yml`：类型检查、ESLint、golangci-lint、SPA 构建、`gofmt`、`go test ./...`、host 构建。
+  - `.github/workflows/release.yml`：`v*` tag 或 `workflow_dispatch` 构建 macOS universal DMG 与 Windows amd64/arm64 安装器，汇总生成 `SHA256SUMS.txt` 并发布 GitHub Release。
+  - 中文 [README](../README.md) 与英文 [README.en.md](../README.en.md) 互链。
 
-## 完整 0.1 还差（尚未完成）
+## 验证记录
 
-- [ ] GitHub Device Flow 登录、token 进系统钥匙串，及 star / clone / 关注等写操作（当前匿名只读）。
-- [ ] 侧栏的「关注」「最新」与关注源；目前只有推荐频道 + 时间窗 + 语言 / 搜索。
-- [ ] 跨重启持久化：设置、收藏、数据缓存与数据目录（当前 theme / 收藏用 `sessionStorage`，卡片只缓存内存 2 分钟）。
-- [ ] 图片 / 媒体代理与 SSRF 白名单（当前头像直连 GitHub 的 avatar URL）。
-- [ ] CORS 与 CSP 收紧、SSE 失效信号尚未做（Host 头 loopback 校验与 API token gate 已做）。
-- [ ] 瀑布流虚拟化 / 已知图片宽高的高度预估（当前是纯 CSS columns）。
-- [ ] macOS 正式签名 / 公证 + Windows 安装包；两个平台各装一次的验收（当前只验证了 `go build` 与 macOS `pnpm dev` 窗口启动）。
-- [ ] 0.3 才做：外部数据源插件 runtime（manifest、supervisor、JSON-RPC、能力同意）。规范草案已经在 `spec/v1/`。
+- `pnpm typecheck`、`pnpm lint`、`pnpm build:web`、`golangci-lint run ./...`（0 issues）、`go test ./...` 通过。
+- 本地真实数据检查（host loopback + token）：`/api/github/profile`、通知、PR、Issue、仓库、发现流 home / following / latest 均返回有效数据；`/api/ai/providers` 探测到本机 Claude Code 2.1.352 与 Codex CLI 0.179.0 且均为已登录状态。
+- 真实 AI 调用：Claude Code 与 Codex CLI 分别通过 host 的 README 分析接口返回结构化速读；无可用 CLI 时返回规则速读。
+- 浏览器（1440×900）验证浅色 / 深色、发现流、详情弹窗、收藏与状态持久化。
+- 原生 `.app` 通过 DSH CUA 在 macOS 实机启动：AX 树确认 1440×900 窗口、左侧导航、居中搜索与发现流；`invoke`「关注」后加载出真实关注动态；打开「AI 分析工具」后确认 Claude Code 与 Codex CLI 均显示“已自动发现并导入”，随后关闭弹窗与窗口。CUA 窗口截图接口在该次 webview 上超时（`NATIVE_TIMEOUT`），视觉截图取自同一构建的浏览器版本。Windows 安装器仅由 CI 构建，未在 Windows 实机运行。
 
-## 轻量 harness
+## 0.1 发布前仍需注意
 
-- `AGENTS.md`：真源入口、边界、workspace 命令与 UI/边界约定。
-- `Makefile`：`make check`、`make build-web`、`make go-build`、`make serve`、`make fmt`。
-- 本文件：计划与「没做完」的显式清单，避免把纵切当成整个 0.1。
+- [ ] **Device Flow Client ID**：仓库不包含真实 OAuth App Client ID；需由维护者创建启用 Device Flow 的 OAuth App 并通过 `REDCAT_GITHUB_CLIENT_ID` 提供。发布版若希望双击即用 Device Flow，需要把该公开 Client ID 注入构建 / 随包配置（当前仅运行时环境变量）。
+- [ ] **签名与公证**：Release 工作流当前生成 ad-hoc 签名的 macOS 包与未签名 Windows 安装器；正式分发前需配置 Apple Developer ID / 公证与 Windows 代码签名证书 secrets。
+- [ ] **Windows 实机冒烟**：CI 构建 Windows amd64/arm64 安装器；尚未在 Windows 实机启动 WebView2 窗口、走登录与发现流。
+- [ ] **README 呈现**：目前清理 Markdown 后以纯文本呈现，未做完整 Markdown / 图片渲染。
+- [ ] **写操作**：Star / Clone / 评论 / 关注等 GitHub 写操作未开放；当前登录用于提高限额与个人区读能力。
 
-## 下一批可独立开工的小项
+## 后续（0.2+）
 
-1. 把 theme / 收藏 / 最近搜索放进 host 的数据目录（`internal/host` 的 state store + API）。
-2. `/api/github/avatar` 媒体代理（只允许 GitHub avatar URL，做尺寸 / 类型 / 大小上限）。
-3. 关注 / 最新频道：GitHub `stars:>…`、`pushed:>…` 的查询变体 + 频道配置化。
-4. Windows：`GOOS=windows GOARCH=amd64 go build .` 的编译验证 → 安装包。
+- 外部数据源插件 runtime（manifest、supervisor、JSON-RPC、能力同意）；规范草案已在 `spec/v1/`。
+- 把更多数据源（RSS、博客、书签）接到统一 Item 模型；可配置工作台页面。
+- SSE 失效信号、流式 AI 速读、README 完整 Markdown 渲染与图片代理。
+- 精细化图片尺寸提取与瀑布流高度预估 / 虚拟化。
+- 星标 / 克隆等写操作与更完整的关注动态。

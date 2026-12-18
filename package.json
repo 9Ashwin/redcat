@@ -9,10 +9,18 @@
     "dev:web": "pnpm --filter @redcat/web dev",
     "build:web": "pnpm --filter @redcat/web build",
     "typecheck": "pnpm -r --if-present typecheck",
-    "test": "pnpm typecheck && go test ./..."
+    "lint": "eslint .",
+    "lint:go": "golangci-lint run ./...",
+    "test": "pnpm typecheck && pnpm lint && go test ./..."
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
     "mygo-cli": "1.0.0-beta.14",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0"
   }
 }

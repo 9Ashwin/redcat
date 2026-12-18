@@ -1,8 +1,8 @@
 # redcat（小红猫）设计：可插件化的桌面 GitHub 工作台
 
-> 2026-12-18 · 设计草案 v0.1
+> 2026-12-18 · 设计 v0.1 + 实现落点
 >
-> 状态：调研完成，尚未开始实现。
+> 状态：首个 0.1 纵切已落地（MyGo 壳、本地 Go host、React 19 小红书式发现流、GitHub 个人区、Device Flow + 钥匙串、媒体代理、host 状态持久化、本地 Claude Code / Codex CLI README 速读、CI 与双平台 Release 工作流）。尚未完成项见 [plan.md](plan.md)。
 
 **一句话**：一个以「刷」为主体验的桌面工作台。先把 GitHub 信息流做好，再把「看什么、怎么排、放在哪一页」交给用户和插件。
 
@@ -20,11 +20,22 @@
 - **插件分档，先内置后外置。** 0.1 先把**内置模块 + 工作台配置**（页面 / 区块 / 数据源）做完整，内置 GitHub 模块也走同一套注册接口；0.3 再开放**外部数据源插件 = manifest + 独立进程 + stdio JSON-RPC + 宿主渲染卡片**。不做任意 React 组件注入，不做 in-process 动态加载，不把子进程叫作沙箱。
 - **只借最小集**：Orca 的「贡献点 × 信任档位」「能力门 × 同意指纹」、magpie 的「apply / dispose + 设置 schema」、Cordis 的「可逆注册 + Host/Client 分工 + slot」。不抄 Orca 的 17 个贡献点和 42 个 host 方法，不抄 magpie 的共享 Bun 宿主，也不抄 Cordis 的 Node HMR。
 
-**≤3 条待拍板**
+**已拍板的 0.1 默认**
 
 1. 外部插件首版是否只开放「数据源 + 动作」，UI 全由宿主渲染？（建议是；沙箱 iframe 面板有真实需求再加。）
 2. 许可证用 MIT？（建议是，追随同作者其他个人项目的惯例；发布前定。）
-3. 0.1 允许匿名浏览、登录只用于 star / clone / 关注等写操作？（建议是；登录用 GitHub Device Flow。）
+3. 匿名可浏览发现流；登录用 GitHub Device Flow（OAuth App 公开 Client ID 通过 `REDCAT_GITHUB_CLIENT_ID` 注入），token 存在系统钥匙串。写操作（star / clone 等）留待下一小批。
+
+## 0. v0.1 实现落点（2026-12-18）
+
+- **发现流**：`internal/modules/github` 支持 `home / latest / following` 三种模式；home 走四组 GitHub Search 查询合并 + 频道过滤 + 缓存；latest 按 `created` 时间窗 + 最低 Star + `updated` 排序；following 读取 token 对应账户的 received events，筛选 Watch / Release / Create 事件并补齐仓库详情。
+- **编辑层**：`editorial.go` 派生 hookTitle / summary / category / StarsPerDay；`cover.go` 抓 README 首个可用图片并拒绝 badge / svg / gif 噪声；没有图片时使用 `PosterCover` 生成海报，不再铺设默认 GitHub OG 卡片。
+- **个人区**：`personal.go` 实现 `/user`、通知列表与未读统计、单条/全部已读、待审/我创建的 PR、指派 Issue、最近更新的仓库；全部需要 GitHub token，缺失时返回空结果与中文提示。
+- **媒体代理**：`media.go` 只允许 GitHub 旗下 HTTPS 域名与限定路径，检查重定向、Content-Type、8 MiB 上限、24h/128 条内存缓存；前端 `mediaSrc` 统一转发。
+- **登录**：`device.go` 实现 OAuth Device Flow（`/login/device/code`、`/login/oauth/access_token`），token 通过 `go-keyring` 落到系统钥匙串，服务端 `authToken()` 优先级为 env → keyring → `gh auth token`；可请求 `read:user notifications` 或附加 `repo`。
+- **状态**：`internal/host/state.go` 原子写入 `state.json`（0600），保存 theme / channel / window / language / bookmarks；API 受每个会话一次性 token 与 loopback Host 校验保护。
+- **AI README 速读**：`internal/modules/aicli` 自动发现 Claude Code 与 Codex CLI，提供 provider 配置（启用、首选、路径、模型）和带超时的调用；`readme.go` 读取并缓存 README；`analysis.go` 组合 README 与模型输出并缓存 6 小时，缺省或失败时退回规则速读。
+- **桌面交付**：`mygo build` 生成 macOS universal `.app` / `.dmg` 与 Windows NSIS 安装器；GitHub Actions 的 `ci.yml` 做 lint + 测试 + 构建，`release.yml` 在 `v*` tag 上汇总资产、生成校验和并发布 Release。
 
 ## 1. 名字与定位
 
@@ -272,7 +283,7 @@ docs/
 
 ### 5.7 `@redcat/ui`：一个纯展示的 UI 包
 
-`packages/ui`（包名 `@redcat/ui`）是和 `web/` 同一 pnpm workspace 的 React 19 + Tailwind v4 包，负责「长什么样、排版和交互手感」；**不负责数据**。设计原则与 `@whale/ui` 同型，但这里只服务 feed 风格的工作台。
+`packages/ui`（包名 `@redcat/ui`）是和 `web/` 同一 pnpm workspace 的 React 19 + Tailwind v4 包，负责「长什么样、排版和交互手感」；**不负责数据**。设计原则是语义 token + 纯展示组件，这里只服务信息流风格的工作台。
 
 - **硬边界**：不 import API client、路由或领域 store；不出现 `/api/*`；不 `fetch`、不读写 `localStorage`、不订阅 SSE。只接收 props、发回调。数据获取、排序、查询组装、模块和状态都在 `web/`。
 - **视觉与 UI/UX 基调**（详表见 [docs/ui-ux.md](ui-ux.md)）：整体视觉直接从叠层红卡片猫标生长——**暖纸白底（`#F7F6F3`）/ 深岩炭底（`#0F1012`）+ 纯净卡片面 + 克制朱红强调（`#F23E34` / `#FF5247`）+ 12px/8px 利落几何圆角 + 右下折角收藏微隐喻**。大面积界面保持中性平静，避免整屏泛红与装饰噪音；卡片以 1px 细描边与稳定 16px 网格立住层次，详情走右侧滑入抽屉不丢浏览上下文。

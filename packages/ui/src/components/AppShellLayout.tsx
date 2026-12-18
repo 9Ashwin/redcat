@@ -2,9 +2,12 @@ import { useEffect, type ReactNode } from "react"
 import { cn } from "../cn"
 
 export interface AppShellLayoutProps {
+  /** Brand, primary navigation and account/actions; rendered in the 208px rail. */
   sidebar: ReactNode
-  topbar: ReactNode
+  /** Optional fixed area above the content. New Xiaohongshu screens usually omit it. */
+  topbar?: ReactNode
   children: ReactNode
+  /** Optional legacy right-hand drawer; the editorial detail uses a modal instead. */
   detail?: ReactNode
   detailOpen?: boolean
   onDismissDetail?: () => void
@@ -12,9 +15,9 @@ export interface AppShellLayoutProps {
 }
 
 /**
- * Three-zone shell: 216px sidebar, 52px topbar, scrolling canvas; an optional
- * detail drawer overlays the canvas from the right and leaves scroll state
- * (and the tree of the canvas) untouched.
+ * Full-height shell for the editorial desktop UI: a white navigation rail on
+ * the left and a warm canvas on the right. Children own their internal scroll
+ * so headers can stay fixed while the feed scrolls independently.
  */
 export function AppShellLayout({
   sidebar,
@@ -36,19 +39,19 @@ export function AppShellLayout({
 
   return (
     <div
-      className={cn("flex h-full min-h-0 w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--ink-primary)]", className)}
+      className={cn(
+        "flex h-full min-h-0 w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--ink-primary)]",
+        className,
+      )}
     >
-      <aside className="flex w-[var(--sidebar-width)] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+      <aside className="flex w-[var(--sidebar-width)] shrink-0 flex-col overflow-hidden border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
         {sidebar}
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[var(--topbar-height)] shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4">
-          {topbar}
-        </header>
-
-        <main className="relative min-h-0 flex-1 overflow-hidden">
-          <div className="rc-scroll h-full overflow-y-auto">{children}</div>
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {topbar ? <div className="shrink-0">{topbar}</div> : null}
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          {children}
 
           {detailOpen && detail ? (
             <div className="absolute inset-0 z-30 flex justify-end">
@@ -64,7 +67,7 @@ export function AppShellLayout({
               </div>
             </div>
           ) : null}
-        </main>
+        </div>
       </div>
     </div>
   )

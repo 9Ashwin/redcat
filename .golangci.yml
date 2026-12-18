@@ -1,0 +1,21 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  # errcheck, govet, ineffassign, staticcheck and unused (the v2 defaults).
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - misspell
+    - modernize
+    - noctx
+    - unconvert
+    - usestdlibvars
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

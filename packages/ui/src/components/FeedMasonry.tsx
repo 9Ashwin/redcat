@@ -7,14 +7,14 @@ export interface FeedMasonryProps {
   "aria-label"?: string
 }
 
-/** CSS-columns masonry: one column on phones, 2/3/4 from lg/xl/2xl. */
+/** CSS-columns masonry: 1/2/3/4 columns from phones to desktop. */
 export function FeedMasonry({ children, className, "aria-label": ariaLabel }: FeedMasonryProps) {
   return (
     <div
       role="feed"
       aria-label={ariaLabel ?? "信息流"}
       className={cn(
-        "columns-1 gap-[var(--feed-gap)] lg:columns-2 xl:columns-3 2xl:columns-4",
+        "columns-1 gap-[var(--feed-gap)] sm:columns-2 lg:columns-3 xl:columns-4",
         className,
       )}
     >

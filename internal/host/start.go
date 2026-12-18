@@ -11,17 +11,25 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"sync"
 	"time"
 
+	"github.com/9Ashwin/redcat/internal/modules/aicli"
 	gh "github.com/9Ashwin/redcat/internal/modules/github"
 )
 
 type StartOptions struct {
-	Addr   string
-	Token  string
-	Static fs.FS
-	Github Discoverer
+	Addr     string
+	Token    string
+	Static   fs.FS
+	Github   Discoverer
+	Personal Personal
+	Media    MediaFetcher
+	Auth     Authenticator
+	Analyst  Analyst
+	AI       *aicli.Manager
+	State    *StateStore
 }
 
 type Running struct {
@@ -43,20 +51,41 @@ func NewToken() string {
 // Start binds a loopback listener, serves the API (and the static SPA when
 // provided), and returns the URL to open. The caller owns Close.
 func Start(opts StartOptions) (*Running, error) {
-	if opts.Github == nil {
-		opts.Github = gh.New()
+	if opts.AI == nil {
+		opts.AI = aicli.NewManager(filepath.Join(DefaultStateDir(), "ai-providers.json"))
+	}
+	if opts.Github == nil && opts.Personal == nil {
+		service := gh.New()
+		service.SetAI(opts.AI)
+		opts.Github = service
+		opts.Personal = service
+		opts.Auth = service
+		opts.Analyst = service
+	}
+	if opts.State == nil {
+		opts.State = NewStateStore(DefaultStateDir())
 	}
 	addr := opts.Addr
 	if addr == "" {
 		addr = "127.0.0.1:0"
 	}
 
-	ln, err := net.Listen("tcp", addr)
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", addr)
 	if err != nil {
 		return nil, fmt.Errorf("host: listen %s: %w", addr, err)
 	}
 
-	server := New(Options{Github: opts.Github, Static: opts.Static, Token: opts.Token})
+	server := New(Options{
+		Github:   opts.Github,
+		Personal: opts.Personal,
+		Media:    opts.Media,
+		Auth:     opts.Auth,
+		Analyst:  opts.Analyst,
+		AI:       opts.AI,
+		State:    opts.State,
+		Static:   opts.Static,
+		Token:    opts.Token,
+	})
 	httpServer := &http.Server{
 		Handler:           server.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,

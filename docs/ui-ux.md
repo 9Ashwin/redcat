@@ -1,91 +1,95 @@
 # redcat 视觉与 UI/UX 基调（v0.1）
 
-> 2026-12-18 · 视觉与交互基调真源；`@redcat/ui` 的 `src/tokens.css` 与所有展示组件以此为准。
+> 2026-12-18 · 真源：`packages/ui/src/tokens.css`。组件不写死颜色/圆角，必须消费语义 token。
 
-## 1. 一句话气质
+## 1. 气质
 
-**暖纸底上的克制朱红卡片工作台（Warm Paper & Vermilion Deck）**。
+**暖纸底上的小红书式编辑流（Warm Paper & Editorial Feed）**：白色内容面、暖米色画布与侧栏、深红强调色、圆角媒体、柔和的手写感荧光笔标题。redcat 自己的 logo 仍是品牌锚点，不出现 GitHub logo 或第三方产品名。
 
-所有视觉语言直接从 [主标](../assets/logo/README.md) 生长出来——**三层叠放的几何圆角卡片 + 顶部猫耳 + 右下折角**：
+- 信息流是主角：封面 / 文字海报占视觉面积，标题最多两行，作者与爱心计数退到 12px 辅助层。
+- 深红 `--accent` 只用于主按钮、当前激活下划线、关键红点和收藏态，不铺满导航或卡片底色。
+- 暖纸色不等于低对比：正文、辅助、占位三层 ink 仍保持清晰的 AA 层级。
 
-- **克制、利落、现代开发者工具感**（靠近 Linear / Raycast 的清晰效率，保留小红书式卡片流的轻量阅读愉悦）。
-- **既不阴沉也不低幼**：零卡通贴纸、零多余装饰图标、零大面积高饱和色块轰炸。
-- **信息流是主角，壳与品牌色让位**：90% 界面是平静的中性纸面与深炭岩面，只在主动作、当前激活态、收藏折角与关键红点处点亮朱红。
+## 2. 色彩 Token
 
-## 2. 色彩系统（Light 优先，Dark 同步一等公民）
+### Light（默认）
 
-组件中**禁止硬编码色值**，全部引用 `@redcat/ui/tokens.css` 语义变量。
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| `--bg-canvas` | `#f7f5f1` | 画布与左侧栏底色，暖纸色 |
+| `--bg-surface` | `#ffffff` | 弹窗内容列、搜索胶囊、卡片按钮 |
+| `--bg-subtle` | `#f1efea` | 导航激活底、建议胶囊底、分页加载按钮 |
+| `--bg-inset` | `#f5f5f5` | 详情左侧视觉舞台的留白底色（中性浅灰） |
+| `--border-subtle` / `--border-strong` | `#e7e5e1` / `#d6d3cd` | 发丝分割线 / 悬停与聚焦描边 |
+| `--ink-primary` / `--ink-secondary` / `--ink-muted` | `#1c1b19` / `#5a5752` / `#8a8680` | 标题 / 正文摘要 / 辅助信息 |
+| `--accent` / `--accent-strong` / `--accent-soft` | `#ed0242` / `#c80039` / `rgba(237,2,66,.10)` | 珊瑚绯红主动作（oklch(0.60 0.24 19) 的 sRGB 解析）/ 折角与按压 / 轻强调底 |
+| `--link` | `#5566c9` | 话题标签、README 错误重试等文本链接（区别于主按钮） |
+| `--status-success` / `--status-warning` / `--status-danger` | `#1f8a4c` / `#b86b00` / `#c81822` | 同步通过 / 限流提示 / 错误 |
+| `--overlay` | `rgba(0,0,0,.36)` | 弹窗遮罩 |
+| `--shadow-panel` | `0 2px 8px rgba(0,0,0,.08), 0 32px 80px -24px rgba(0,0,0,.2)` | 详情与设置弹窗 |
 
-| 语义 Token | Light（暖纸白） | Dark（深岩炭） | 用途 |
-|---|---|---|---|
-| `--bg-canvas` | `#F7F6F3` | `#0F1012` | 窗口底层画布，让卡片自然浮出 |
-| `--bg-surface` | `#FFFFFF` | `#17181C` | 主卡片、列表项、详情抽屉底面 |
-| `--bg-subtle` | `#F1EFEA` | `#1F2127` | 侧栏激活底、输入底、次级区块、标签底 |
-| `--bg-elevated` | `#FFFFFF` | `#24262E` | Popover / Dialog / Command Palette |
-| `--border-subtle` | `#E8E5DE` | `rgba(255,255,255,0.08)` | 卡片默认 1px 描边、分割线 |
-| `--border-strong` | `#D5D1C7` | `rgba(255,255,255,0.16)` | 悬停态描边、输入框聚焦外框 |
-| `--ink-primary` | `#161618` | `#F2F1EE` | 标题、仓库名、正文主字 |
-| `--ink-secondary` | `#5C5A55` | `#A3A09A` | 摘要、次级说明、作者/时间 |
-| `--ink-muted` | `#8E8B84` | `#6E6C67` | 占位符、辅助图标、次要指标 |
-| `--accent` | `#F23E34` | `#FF5247` | 品牌朱红（取自 Logo 前卡）：主按钮、激活指示、红点 |
-| `--accent-strong` | `#C81822` | `#D62834` | 深绯红（取自 Logo 后卡/折角）：按压态、收藏折角 |
-| `--accent-soft` | `rgba(242,62,52,0.10)` | `rgba(255,82,71,0.14)` | 选中胶囊背景、轻强调底色 |
-| `--ink-on-accent` | `#FFFFFF` | `#FFFFFF` | 朱红按钮上的文字/图标 |
-| `--status-success` | `#1F8A4C` | `#34C77B` | Open PR / 构建通过 / 同步成功 |
-| `--status-warning` | `#B86B00` | `#F5A524` | 限流提醒 / 待处理状态 |
-| `--status-danger` | `#C81822` | `#FF5C5C` | 错误、卸载插件、撤销授权 |
+### Dark
 
-**用色红线**：
-- 单屏同一时刻的实心朱红主按钮不超过 **1 处**；筛选栏、侧栏选中态优先用 `--bg-subtle` + `--ink-primary` 或 `--accent-soft` + `--accent`，绝不把整个导航涂红。
-- 深色模式不是纯黑 `#000000`，保持 `#0F1012` → `#17181C` → `#1F2127` 的微阶层次，保证长时刷信息流不刺眼。
+`--bg-canvas #101114`、`--bg-surface #17181c`、`--bg-subtle #1f2127`、`--bg-inset #131417`、`--bg-elevated #24262e`；`--ink-primary #f2f1ee`、`--ink-secondary #a3a09a`、`--ink-muted #6e6c67`；`--accent #ed0242`、`--accent-strong #ff3d68`、`--accent-soft rgba(237,2,66,.18)`、`--link #9aadff`。`prefers-color-scheme: dark` 且未显式选择主题时使用同一套暗色。
 
-## 3. 几何、叠层与「折角」微隐喻
+### 媒体上文字与胶囊
 
-直接复用 Logo 的三项视觉基因：
+`--media-pill-bg rgba(17,17,20,.55)`、`--media-pill-ink #ffffff`；图片上的语言胶囊使用 `color-mix(oklab, var(--bg-surface) 82%, transparent)`，暗色下依然可读。
 
-1. **利落几何圆角**
-   - `--radius-card: 12px`（瀑布流卡片）
-   - `--radius-control: 8px`（按钮、输入框、侧栏导航项）
-   - `--radius-badge: 6px`（语言标签、频道胶囊、快捷键提示）
-   - `--radius-panel: 16px`（详情抽屉、命令面板、弹窗）
-2. **卡片叠层与负形呼吸感**
-   - 卡片默认靠 `1px solid var(--border-subtle)` + 极轻阴影（Light `0 1px 2px rgba(22,22,24,0.04)`；Dark 无阴影或极弱内高光）立住，不做厚重拟物阴影，不做炫技毛玻璃。
-   - 瀑布流统一 `16px` 槽宽（`gap: 16px`），卡片内边距 `14px–16px`，信息有呼吸感但不松散。
-   - 多条目聚合/分组（如同一仓库的连续动态、合集卡片）可借用 Logo 的「后卡微露边」做轻微叠层提示。
-3. **折角微隐喻（Dog-ear Bookmark）**
-   - Logo 右下角的深绯红折角直接映射为 **收藏 / 稍后看** 的品牌签名细节：已收藏卡片在右下或右上角显示一个克制的 `10px–12px` 朱红/绯红折角标；未收藏时仅在 hover 轻显轮廓提示，点一下即「折角」落定。
+## 3. 卡片：小红书式瀑布流
 
-## 4. 排版与信息密度
+- 桌面 `≥1280px` 四列，`lg` 三列，`sm` 两列，手机单列；列间距 `--feed-gap: 20px`；CSS columns，卡片 `break-inside: avoid`。
+- **封面**：`--radius-cover: 16px` 圆角，默认 `aspect-[4/3]`，`object-cover`，hover 轻微放大（`1.02`，200ms，`prefers-reduced-motion` 下关闭）。没有可用 README 图片时改用文字海报（不再使用 GitHub 默认 OG 白卡）。
+- **文字海报（`PosterCover`）**：五套主题按仓库名 hash 选择，背景色为白色与主题色的 `color-mix`，并用深一号的同色系做引号/标题、荧光笔用 `linear-gradient(transparent 56%, 高亮色 58%)` 只划过标题中段：
+  - Lavender：`--poster-tint-lavender`，高亮 `--poster-highlight-amber`，引号与末行短线；
+  - Cream：`--poster-tint-cream`，高亮 `--poster-highlight-mint`；
+  - Mint：`--poster-tint-mint`，高亮 `--poster-highlight-sky`；
+  - Sky：`--poster-tint-sky`，高亮 `--poster-highlight-yellow`；
+  - Notes：`--poster-tint-notes`，左上 `‹ Notes`、右上语言 chip 与底部分割线，5% 暖 tint，高亮 `--poster-highlight-notes`。
+- **图片封面叠加**：左上语言胶囊（语言色点 + 名称）；右上 `+N` 星标计数胶囊（在折角左侧，`--media-pill-bg` 半透明深色 + 白字，`tabular-nums`）；`title` 属性说明是已获得 Star 总数。数字按 `formatCompact` 缩写（≥1k 用 k、≥10k 用万）。
+- **折角收藏（redcat 品牌签名）**：右上 16px 折角，已收藏为深红实心；未收藏仅 hover/focus 显灰轮廓。`button` 尺寸 36px，`aria-pressed`，点按不触发打开卡片。键盘 `S` 同步。
+- **卡片脚注**：`px-1 pt-2.5`，标题 `14px / 1.45 / font-medium` 两行截断；下方 `12px` 行左侧 20px 圆形头像 + 用户名，右侧 **爱心（`Heart`）描边图标** + Star 计数（不是星形图标）。可选 `reason` 行仅在跟随动态出现，11px muted。
+- 聚焦态：`ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-canvas)]`；卡片 `tabIndex=-1`，通过 `J/K` 由应用移动焦点，Enter/Space 打开。
 
-面向「像刷信息流一样刷 GitHub」的高频扫读场景：
+## 4. 详情弹窗（对齐小红书 Web 的双栏比例）
 
-- **字体栈**
-  - UI 正文：系统原生无衬线（`-apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif`），保证 macOS / Windows 渲染锐利、零外链字体加载延迟。
-  - 等宽：`ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace`，专用于 `owner/repo`、star/fork 计数、版本号、CLI 片段与快捷键提示。
-  - 所有数字指标开启 `font-variant-numeric: tabular-nums`。
-- **单张 `FeedCard` 的克制层级**（自上而下最多 4 层，一眼扫清）
-  1. **来源/作者行**（12px `--ink-muted`）：头像 + `owner / repo` 或数据源标记 + 相对时间。
-  2. **标题与摘要**（标题 15px 600 `--ink-primary`；摘要 13px `--ink-secondary`，最多 3 行截断）。
-  3. **可选媒体区**（`FeedMedia`）：按已知宽高比占位定高，严禁加载后撑开抖动。
-  4. **底部指标行**（`StatRow`，12px `--ink-muted`）：语言色点、Star/评论数、轻量收藏/打开动作；不堆砌整排按钮。
+- 桌面居中 `w-[min(94vw,1060px)]`，高度显式写 `height: min(760px, calc(100dvh - 7.5rem))`（不依赖 `h-full` 百分比解析），外框 `rounded-[20px]`、1px 暖发丝边、`--shadow-panel`，覆盖 `--overlay` 并带 2px backdrop blur。遮罩留白 `pt-20 pb-10`（小屏 `pt-16 pb-8`）；即便浏览器窗口被 Dock 压低或不能拉满，底栏也始终留在视口内，底部至少保留 40px 呼吸位，不贴边、不被裁切。
+- **左上悬浮关闭按钮**：`fixed top-7 left-7`，40px 圆形白色 90% 底 + 发丝 ring；`autoFocus`，`Esc` 与点遮罩都可关闭。
+- **左视觉舞台**：`flex-1`（约 620px 宽）`bg-[var(--bg-inset)]`，图片 `object-contain` 填满并居中；无图片时显示大号文字海报（`PosterCover large`，更大的边距与 26px 标题）。窄屏（<md）隐藏左舞台，内容列占满。
+- **右内容列**：固定 `440px`，`bg-[var(--bg-surface)]`，左侧发丝边；三段式：固定作者栏 / 可滚动内容 / 固定底栏。
+  - 作者栏：36px 圆头像 + 14px 用户名 + 11px 等宽仓库名；右侧深红胶囊主按钮「打开 GitHub」（唯一实心深红动作）。
+  - 滚动内容：18px 速读标题（有 AI 结果用 `hookTitle`，否则用卡片标题）；摘要 `text-[14px] leading-[1.65]`，首句 primary、正文 secondary；亮点项目圆点列表；规则速读时显示 11.5px 提示与「配置 AI 工具」链接；输入中显示三行脉冲骨架。
+  - 话题标签：`#topic` 列表使用 `--link` 色，最多 10 个。
+  - 元信息行：分类 · 语言 · 爱心 + Star 数 · 绿色 `+N`（平均每天新增 Star，`title` 解释）；右侧 BrainCircuit 图标 +「刷新速读 / 分析中…」（11.5px，加载时旋转，禁用）。
+  - README 区：12px 标题 + 等宽/斜体数字字数（`N 字`）；加载文案「正在读取 README…」；无 README 显示「该项目没有 README。」；失败提供重试；正文为清理 Markdown 后的 12.5px/1.72 可滚动纯文本（此处不渲染 HTML / 远程图片）。
+  - 底栏：左侧两个 32px 胶囊次按钮「收藏 / 已收藏」「复制链接」（`bg-subtle`，hover 变 inset）；右侧爱心 + Star 数、GitFork + Fork 数、外开图标按钮（`ExternalLink`）。全部 `tabular-nums`。
+- 锁定滚动：弹窗内仅右列 README 滚动；Esc、遮罩点击、关闭按钮统一走 `onClose`。打开时取消旧请求（`AbortController`）；每个 repo key 对应新实例。
 
-## 5. 壳布局与交互手感
+## 5. 外壳、导航与头部
 
-- **三区骨架（`AppShellLayout`）**
-  - **左侧导航栏**（`216px` 可收起，底色 `--bg-canvas`）：顶部放 `mark-64.png` + `redcat` 标识，下面是工作台页面列表与数据源状态。
-  - **顶部工具栏**（`52px`）：左侧频道/视图切换（`ChannelTabs`），中间紧凑搜索框（带 `⌘K` 提示），右侧时间窗/语言筛选（`FilterBar`）与主题/设置入口。
-  - **主画布 + 右侧滑入详情（`DetailDrawer`）**：默认 3 列瀑布流（宽屏自适应 4 列、窄屏 2 列）；点击卡片从右侧滑出详情抽屉（`520px–600px`），**保留背后瀑布流滚动位置**，按 `Esc` 或点击遮罩秒回信息流。
-- **键盘优先**
-  - `⌘K` / `Ctrl+K`：全局命令面板（切页、搜仓库、切主题、触发插件动作）。
-  - `J` / `K` 或方向键：卡片焦点移动；`Enter` 开详情；`S` 收藏（折角）；`O` 外部打开；`Esc` 关闭抽屉/弹窗。
-- **动效纪律**
-  - 干脆利落、无弹性晃动：默认 `140ms cubic-bezier(0.2, 0, 0, 1)`；抽屉/弹窗 `180ms`。
-  - 卡片 hover 仅微抬 `translateY(-1px)` + 描边加深到 `--border-strong`，不做放大裁切或彩虹边框。
-  - 严格遵守 `@media (prefers-reduced-motion: reduce)`。
+- `AppShellLayout`：全高 flex。左侧栏 `--sidebar-width: 208px`，**与画布同为暖纸色 `--bg-canvas`**，右侧发丝分割线；主区 `flex-1` 自己管理滚动。
+- **侧栏**：顶部 redcat 原标（34px）+ `redcat` 19px 粗体 + 「小红猫 · 刷 GitHub」11px；主导航（首页 / 关注 / 最新 / 收藏）与「我的 GitHub」分组（通知 / 待审 PR / 我的 PR / Issue / 账户 / 仓库入口）使用 40px 高胶囊行、18px lucide 描边图标。账户入口显示 `mediaSrc(avatar)` 圆形头像 + 登录名（未登录则显示钥匙图标 +「连接 GitHub」），不再显示「我 · 仓库」文案。分组底部分割线下依次是「AI 分析工具」（Bot 图标）、「刷新推荐 / 刷新 GitHub」、「深色外观 / 浅色外观」和 `v0.1.0 · 本地优先` 版本行。未读通知红点用 `--accent` 底白字。
+- **头部（发现页）**：`DiscoverHeader` 在内容区顶部居中放置 44px 高的白色胶囊搜索框（`SearchField pill`，`max-w-[560px] xl:max-w-[620px]`，⌘K 提示）。右上角不再放账户 chip。非收藏页显示时间窗分段（首页用 `24h 热榜 / 3天 / 7天`，其他页用短标签）与语言下拉（`全部语言`）。首页额外显示频道横排下划线 tab：`推荐 / AI / 效率 / 桌面 / 前端 / 后端 / 工具 / 其他`，激活为 2.5px 深红短线。收藏页隐藏筛选行。
+- **信息流页眉**：一行 12px 辅助信息，左侧为当前上下文说明，右侧显示缓存标记、结果数、更新时间（等宽数字）。
+- **空态 / 骨架 / 错误**：居中的 EmptyState 带图标、标题、说明和单个主要动作；加载时 12 个两行骨架列；错误卡片带重试。列表尾部若还有下一页，用 `IntersectionObserver` 距底 720px 自动触发加载更多；末页显示「共 N 个开源项目」和键盘提示。
 
-## 6. 明确不做（设计护栏）
+## 6. AI 工具设置与登录弹窗
 
-- 不做大面积渐变背景、毛玻璃叠毛玻璃、霓虹发光边框。
-- 不把朱红铺满顶栏、侧栏或卡片底色（朱红只做克制的品牌锚点与动作焦点）。
-- 不在卡片表面塞满 5～6 个图标按钮；低频动作收进详情抽屉或右键/更多菜单。
-- 不为插件开「任意 HTML / 自定义样式」口子：外部数据源插件只返回统一 `Item` 数据信封与展示提示，视觉一致性由 `@redcat/ui` 统一兜底。
+- `AISettingsDialog`：`z-80` 遮罩 + 最大 620px 圆角面板，`max-h-[min(90vh,780px)]`，头部标题/说明 + 关闭；内容可滚动。首选项 `select`（自动先 Claude Code / Claude Code / Codex CLI）；每个 provider 卡片含图标、状态徽章（已自动发现并导入 / 自定义路径已导入 / 未检测到）、路径与版本（等宽 11px）、启用 checkbox、自定义路径与模型输入（留空自动）；底部「重新检测 / 关闭 / 保存配置」。错误显示在内容区内。
+- `ConnectGitHubDialog`：480px 面板。流程：检查登录方式 → 未配置 Client ID 时显示配置说明与 `gh`/`GITHUB_TOKEN` 兜底 → 已配置时显示可选 `repo` 权限复选框与「获取 GitHub 验证码」→ 大字等宽一次性代码、`在 GitHub 打开`、`复制验证码`、自动轮询提示、重新获取。轮询节奏按服务端 `interval`（`slow_down` 会再加 5s），过期的验证码自动停止并提示重新获取；成功通过 toast 提示并回调刷新 profile。所有关闭路径统一清理 `setTimeout`。
+- 两种弹窗都锁定 `role="dialog"`、`aria-modal`，点击遮罩关闭，`Esc` 关闭；打开任一弹窗时全局键盘导航暂停。
+
+## 7. 动效与无障碍
+
+- `--motion-fast: 140ms`，`--motion-ease: cubic-bezier(.2,0,0,1)`；按钮/导航/收藏折角通过 `.rc-transition` 过渡颜色、背景、边框、阴影、transform、opacity。
+- 悬停只做轻微放大或颜色变化，不做弹跳与发光。全局 `prefers-reduced-motion: reduce` 将动画与过渡降到 0.01ms，卡片放大在 `motion-reduce:transform-none` 下关闭。
+- 滚动条使用 `--scrollbar-thumb`（细圆角）；`.rc-scroll` 含 `overscroll-behavior: contain`。
+- 所有图标按钮带 `aria-label` 或可见文字；选中状态用 `aria-current="page"` / `aria-pressed` / `aria-selected`；异步区域用 `aria-live="polite"`；焦点环使用 `--focus-ring`。
+- 字体栈：系统无衬线 + PingFang/Segoe/微软雅黑，等宽用于仓库名、数字、CLI 与快捷键；数字默认 `tabular-nums`。
+
+## 8. 明确不做
+
+- 不把文字海报换回默认 GitHub OG 卡片；不引入第三方产品 logo 或 GitHub logo 图标。
+- 不在卡片底部使用星形图标充当互动计数（互动统一用爱心）。
+- 不新增组件内硬编码色值；不把深红铺满导航、信息流背景或横向渐变。
+- 不给外部数据源或 README 任意 HTML/CSS 执行能力。

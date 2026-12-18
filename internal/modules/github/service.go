@@ -3,15 +3,21 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/9Ashwin/redcat/internal/modules/aicli"
 )
 
 const (
@@ -22,13 +28,15 @@ const (
 	maxResponseBody = 8 << 20
 )
 
+var secretPattern = regexp.MustCompile(`(gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{12,}|Bearer\s+\S+)`)
+
 type cacheEntry struct {
 	at       time.Time
 	response DiscoverResponse
 }
 
-// Service talks to GitHub's repository search API and keeps a tiny in-memory
-// cache so flipping channels and windows does not burn the search quota.
+// Service talks to GitHub's REST API and keeps a tiny in-memory cache so
+// flipping channels and windows does not burn the search quota.
 type Service struct {
 	apiBase  string
 	token    string
@@ -36,8 +44,25 @@ type Service struct {
 	now      func() time.Time
 	cacheTTL time.Duration
 
-	mu    sync.Mutex
-	cache map[string]cacheEntry
+	authMu     sync.Mutex
+	userToken  string
+	userLoaded bool
+	ghToken    string
+	ghChecked  bool
+	clientID   string
+	oauthBase  string
+
+	mu     sync.Mutex
+	cache  map[string]cacheEntry
+	covers *coverResolver
+
+	ai *aicli.Manager
+
+	readmeMu    sync.Mutex
+	readmeCache map[string]readmeCacheEntry
+
+	analysisMu    sync.Mutex
+	analysisCache map[string]analysisCacheEntry
 }
 
 func New() *Service {
@@ -49,29 +74,91 @@ func New() *Service {
 	if token == "" {
 		token = strings.TrimSpace(os.Getenv("GITHUB_TOKEN"))
 	}
+	clientID := strings.TrimSpace(os.Getenv("REDCAT_GITHUB_CLIENT_ID"))
+	oauthBase := strings.TrimRight(strings.TrimSpace(os.Getenv("REDCAT_GITHUB_OAUTH_BASE")), "/")
+	if oauthBase == "" {
+		oauthBase = "https://github.com"
+	}
 	return &Service{
-		apiBase:  strings.TrimRight(base, "/"),
-		token:    token,
-		client:   &http.Client{Timeout: 15 * time.Second},
-		now:      time.Now,
-		cacheTTL: defaultCacheTTL,
-		cache:    make(map[string]cacheEntry),
+		apiBase:   strings.TrimRight(base, "/"),
+		token:     token,
+		clientID:  clientID,
+		oauthBase: oauthBase,
+		client:    &http.Client{Timeout: 15 * time.Second},
+		now:       time.Now,
+		cacheTTL:  defaultCacheTTL,
+		cache:     make(map[string]cacheEntry),
+		covers:    newCoverResolver(),
+		ai:        aicli.NewManager(""),
 	}
 }
 
-// Discover returns one page of repository cards sorted by stars.
+// SetAI replaces the on-demand analysis manager (and its persisted config).
+func (s *Service) SetAI(manager *aicli.Manager) {
+	s.ai = manager
+}
+
+// authToken returns the env token, or quietly borrows the local `gh` CLI's
+// token for read-only API calls. The value never leaves the host.
+func (s *Service) authToken() string {
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if s.token != "" {
+		return s.token
+	}
+	if !s.userLoaded {
+		s.userLoaded = true
+		if secret, err := keyringGet(keyringService, keyringUser); err == nil {
+			s.userToken = strings.TrimSpace(secret)
+		}
+	}
+	if s.userToken != "" {
+		return s.userToken
+	}
+	if !s.ghChecked {
+		s.ghChecked = true
+		s.ghToken = readGhToken()
+	}
+	return s.ghToken
+}
+
+func readGhToken() string {
+	ghPath, err := exec.LookPath("gh")
+	if err != nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, ghPath, "auth", "token").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// Discover returns one page of repository cards for the chosen mode.
 func (s *Service) Discover(ctx context.Context, req DiscoverRequest) (DiscoverResponse, error) {
 	if req.Window == "" {
 		req.Window = "24h"
 	}
-	if req.Channel == "" {
-		req.Channel = "推荐"
+	if req.Mode == "" {
+		req.Mode = ModeHome
 	}
 	if !ValidWindow(req.Window) {
 		return DiscoverResponse{}, fmt.Errorf("invalid window %q", req.Window)
 	}
-	if !ValidChannel(req.Channel) {
-		return DiscoverResponse{}, fmt.Errorf("invalid channel %q", req.Channel)
+	if !ValidMode(req.Mode) {
+		return DiscoverResponse{}, fmt.Errorf("invalid mode %q", req.Mode)
+	}
+	if req.Mode == ModeHome {
+		if req.Channel == "" {
+			req.Channel = "推荐"
+		}
+		if !ValidChannel(req.Channel) {
+			return DiscoverResponse{}, fmt.Errorf("invalid channel %q", req.Channel)
+		}
+	} else {
+		req.Channel = ""
 	}
 	if req.Page < 1 {
 		req.Page = 1
@@ -84,9 +171,8 @@ func (s *Service) Discover(ctx context.Context, req DiscoverRequest) (DiscoverRe
 	}
 
 	now := s.now()
-	search := buildSearch(req, now)
 	key := strings.Join([]string{
-		req.Window, req.Channel, strings.ToLower(strings.TrimSpace(req.Language)),
+		req.Mode, req.Window, req.Channel, strings.ToLower(strings.TrimSpace(req.Language)),
 		strings.TrimSpace(req.Search), strconv.Itoa(req.Page), strconv.Itoa(req.Limit),
 	}, "|")
 
@@ -96,54 +182,49 @@ func (s *Service) Discover(ctx context.Context, req DiscoverRequest) (DiscoverRe
 		}
 	}
 
-	payload, err := s.fetch(ctx, search, req.Page, req.Limit)
+	var (
+		resp DiscoverResponse
+		err  error
+	)
+	switch req.Mode {
+	case ModeLatest:
+		resp, err = s.discoverSearch(ctx, req, now)
+	case ModeFollowing:
+		resp, err = s.discoverFollowing(ctx, req, now)
+	default:
+		resp, err = s.discoverSearch(ctx, req, now)
+	}
+	if err != nil {
+		return DiscoverResponse{}, err
+	}
+
+	s.cachePut(key, resp, now)
+	return resp, nil
+}
+
+func (s *Service) discoverSearch(ctx context.Context, req DiscoverRequest, now time.Time) (DiscoverResponse, error) {
+	sortKey, order := "stars", "desc"
+	search := buildSearch(req, now)
+	if req.Mode == ModeLatest {
+		sortKey = "updated"
+		search = buildLatestSearch(req, now)
+	}
+	payload, err := s.fetch(ctx, search, req.Page, req.Limit, sortKey, order)
 	if err != nil {
 		return DiscoverResponse{}, err
 	}
 
 	cards := make([]Card, 0, len(payload.Items))
 	for _, item := range payload.Items {
-		fullName := strings.TrimSpace(item.FullName)
-		if fullName == "" {
-			continue
+		if card, ok := cardFromSearchItem(item); ok {
+			cards = append(cards, card)
 		}
-		owner, repoName := splitName(fullName)
-		if owner == "" {
-			owner = item.Owner.Login
-		}
-		avatar := item.Owner.AvatarURL
-		if avatar == "" && owner != "" {
-			avatar = "https://github.com/" + url.PathEscape(owner) + ".png?size=80"
-		}
-		link := item.HTMLURL
-		if link == "" {
-			link = "https://github.com/" + fullName
-		}
-		topics := item.Topics
-		if topics == nil {
-			topics = []string{}
-		}
-		cards = append(cards, Card{
-			ID:          fullName,
-			FullName:    fullName,
-			Owner:       owner,
-			RepoName:    repoName,
-			URL:         link,
-			Description: strings.TrimSpace(item.Description),
-			Language:    item.Language,
-			Stars:       item.StargazersCount,
-			Forks:       item.ForksCount,
-			OpenIssues:  item.OpenIssuesCount,
-			Topics:      topics,
-			CreatedAt:   item.CreatedAt,
-			PushedAt:    item.PushedAt,
-			UpdatedAt:   item.UpdatedAt,
-			OwnerAvatar: avatar,
-			IsArchived:  item.Archived,
-		})
 	}
+	s.enrichCards(ctx, cards)
 
-	resp := DiscoverResponse{
+	hasMore := req.Page*req.Limit < payload.TotalCount && req.Page*req.Limit < 1000
+	return DiscoverResponse{
+		Mode:      req.Mode,
 		Window:    req.Window,
 		Channel:   req.Channel,
 		Language:  normalizedLanguage(req.Language),
@@ -151,13 +232,10 @@ func (s *Service) Discover(ctx context.Context, req DiscoverRequest) (DiscoverRe
 		Page:      req.Page,
 		Limit:     req.Limit,
 		Total:     payload.TotalCount,
-		HasMore:   req.Page*req.Limit < payload.TotalCount && req.Page*req.Limit < 1000,
+		HasMore:   hasMore,
 		UpdatedAt: utcTimestamp(now),
 		Cards:     cards,
-	}
-
-	s.cachePut(key, resp, now)
-	return resp, nil
+	}, nil
 }
 
 func buildSearch(req DiscoverRequest, now time.Time) string {
@@ -167,15 +245,30 @@ func buildSearch(req DiscoverRequest, now time.Time) string {
 	} else if q := channelQualifiers[req.Channel]; q != "" {
 		parts = append(parts, q)
 	}
-
-	days := windowDays[req.Window]
-	since := now.UTC().Add(-time.Duration(days) * 24 * time.Hour)
-	parts = append(parts, "created:>"+since.Format("2006-01-02"))
-
+	parts = append(parts, "created:>"+windowStart(req.Window, now))
 	if lang := strings.TrimSpace(req.Language); lang != "" && !strings.EqualFold(lang, "all") && lang != "全部语言" {
 		parts = append(parts, fmt.Sprintf("language:%q", lang))
 	}
 	return strings.Join(parts, " ")
+}
+
+// buildLatestSearch is the "最新" mode: repositories that were created in
+// the window, have at least a little traction, and were updated most recently.
+func buildLatestSearch(req DiscoverRequest, now time.Time) string {
+	parts := make([]string, 0, 3)
+	if q := strings.TrimSpace(req.Search); q != "" {
+		parts = append(parts, "("+q+")")
+	}
+	parts = append(parts, "created:>"+windowStart(req.Window, now), "stars:>=5")
+	if lang := strings.TrimSpace(req.Language); lang != "" && !strings.EqualFold(lang, "all") && lang != "全部语言" {
+		parts = append(parts, fmt.Sprintf("language:%q", lang))
+	}
+	return strings.Join(parts, " ")
+}
+
+func windowStart(window string, now time.Time) string {
+	days := windowDays[window]
+	return now.UTC().Add(-time.Duration(days) * 24 * time.Hour).Format("2006-01-02")
 }
 
 func normalizedLanguage(raw string) string {
@@ -217,14 +310,55 @@ type searchPayload struct {
 	Items      []searchItem `json:"items"`
 }
 
-func (s *Service) fetch(ctx context.Context, search string, page, limit int) (searchPayload, error) {
+func cardFromSearchItem(item searchItem) (Card, bool) {
+	fullName := strings.TrimSpace(item.FullName)
+	if fullName == "" {
+		return Card{}, false
+	}
+	owner, repoName := splitName(fullName)
+	if owner == "" {
+		owner = strings.TrimSpace(item.Owner.Login)
+	}
+	avatar := item.Owner.AvatarURL
+	if avatar == "" && owner != "" {
+		avatar = "https://github.com/" + url.PathEscape(owner) + ".png?size=96"
+	}
+	link := item.HTMLURL
+	if link == "" {
+		link = "https://github.com/" + fullName
+	}
+	topics := item.Topics
+	if topics == nil {
+		topics = []string{}
+	}
+	return Card{
+		ID:          fullName,
+		FullName:    fullName,
+		Owner:       owner,
+		RepoName:    repoName,
+		URL:         link,
+		Description: strings.TrimSpace(item.Description),
+		Language:    item.Language,
+		Stars:       item.StargazersCount,
+		Forks:       item.ForksCount,
+		OpenIssues:  item.OpenIssuesCount,
+		Topics:      topics,
+		CreatedAt:   item.CreatedAt,
+		PushedAt:    item.PushedAt,
+		UpdatedAt:   item.UpdatedAt,
+		OwnerAvatar: avatar,
+		IsArchived:  item.Archived,
+	}, true
+}
+
+func (s *Service) fetch(ctx context.Context, search string, page, limit int, sortKey, order string) (searchPayload, error) {
 	var out searchPayload
 
 	endpoint := s.apiBase + "/search/repositories"
 	query := url.Values{}
 	query.Set("q", search)
-	query.Set("sort", "stars")
-	query.Set("order", "desc")
+	query.Set("sort", sortKey)
+	query.Set("order", order)
 	query.Set("per_page", strconv.Itoa(limit))
 	query.Set("page", strconv.Itoa(page))
 
@@ -235,42 +369,75 @@ func (s *Service) fetch(ctx context.Context, search string, page, limit int) (se
 	httpReq.Header.Set("Accept", "application/vnd.github+json")
 	httpReq.Header.Set("User-Agent", "redcat/0.1")
 	httpReq.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	if s.token != "" {
-		httpReq.Header.Set("Authorization", "Bearer "+s.token)
+	if token := s.authToken(); token != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+token)
 	}
 
 	res, err := s.client.Do(httpReq)
 	if err != nil {
 		return out, fmt.Errorf("github request: %w", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxResponseBody))
 	if err != nil {
 		return out, fmt.Errorf("github response: %w", err)
 	}
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		apiErr := &APIError{StatusCode: res.StatusCode}
-		var problem struct {
-			Message string `json:"message"`
-		}
-		if json.Unmarshal(body, &problem) == nil {
-			apiErr.Message = problem.Message
-		}
-		apiErr.RateLimited = res.StatusCode == http.StatusTooManyRequests ||
-			(res.StatusCode == http.StatusForbidden &&
-				(res.Header.Get("X-RateLimit-Remaining") == "0" ||
-					strings.Contains(strings.ToLower(apiErr.Message), "rate limit")))
-		if apiErr.Message == "" {
-			apiErr.Message = "GitHub API: " + res.Status
-		}
-		return out, apiErr
+		return out, apiErrorFromResponse(res, body)
 	}
-
 	if err := json.Unmarshal(body, &out); err != nil {
 		return out, fmt.Errorf("github response is not JSON: %w", err)
 	}
 	return out, nil
+}
+
+func apiErrorFromResponse(res *http.Response, body []byte) *APIError {
+	apiErr := &APIError{StatusCode: res.StatusCode}
+	var problem struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(body, &problem) == nil {
+		apiErr.Message = scrubSecret(strings.TrimSpace(problem.Message))
+	}
+	lowerMessage := strings.ToLower(apiErr.Message)
+	apiErr.RateLimited = res.StatusCode == http.StatusTooManyRequests ||
+		(res.StatusCode == http.StatusForbidden &&
+			(res.Header.Get("X-RateLimit-Remaining") == "0" ||
+				strings.Contains(lowerMessage, "rate limit") ||
+				strings.Contains(lowerMessage, "secondary rate")))
+	if apiErr.Message == "" {
+		apiErr.Message = "GitHub API: " + res.Status
+	}
+	return apiErr
+}
+
+func scrubSecret(message string) string {
+	return secretPattern.ReplaceAllString(message, "[redacted]")
+}
+
+func friendlyError(err error) string {
+	if apiErr, ok := errors.AsType[*APIError](err); ok {
+		switch {
+		case apiErr.StatusCode == http.StatusUnauthorized:
+			return "GitHub 登录已失效或缺少权限，请检查 GITHUB_TOKEN，或重新运行 gh auth login。"
+		case apiErr.RateLimited:
+			return "GitHub API 已限流，请稍后再试。"
+		case apiErr.Message != "":
+			return "GitHub API：" + apiErr.Message
+		}
+	}
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "GitHub 响应超时，请稍后重试。"
+	default:
+		return "暂时无法连接 GitHub，请稍后重试。"
+	}
+}
+
+func isUnauthorized(err error) bool {
+	apiErr, ok := errors.AsType[*APIError](err)
+	return ok && apiErr.StatusCode == http.StatusUnauthorized
 }
 
 func (s *Service) cacheGet(key string, now time.Time) (DiscoverResponse, bool) {
@@ -281,7 +448,7 @@ func (s *Service) cacheGet(key string, now time.Time) (DiscoverResponse, bool) {
 		return DiscoverResponse{}, false
 	}
 	resp := entry.response
-	resp.Cards = append([]Card(nil), resp.Cards...)
+	resp.Cards = slices.Clone(resp.Cards)
 	resp.Cached = true
 	return resp, true
 }
@@ -291,6 +458,6 @@ func (s *Service) cachePut(key string, response DiscoverResponse, now time.Time)
 	defer s.mu.Unlock()
 	entry := response
 	entry.Cached = false
-	entry.Cards = append([]Card(nil), response.Cards...)
+	entry.Cards = slices.Clone(response.Cards)
 	s.cache[key] = cacheEntry{at: now, response: entry}
 }

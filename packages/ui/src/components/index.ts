@@ -11,6 +11,8 @@ export {
   type FeedCardStat,
 } from "./FeedCard"
 export { FeedMasonry, FeedMasonryItem, type FeedMasonryProps } from "./FeedMasonry"
+export { PosterCard, type PosterCardProps } from "./PosterCard"
+export { PosterCover, type PosterCoverProps } from "./PosterCover"
 export { SearchField, type SearchFieldProps } from "./SearchField"
 export { Skeleton } from "./Skeleton"
 export { Tabs, type TabItem, type TabsProps } from "./Tabs"

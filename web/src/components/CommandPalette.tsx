@@ -56,8 +56,6 @@ export function CommandPalette({ open, onClose, commands, onSearch }: CommandPal
 
   if (!open) return null
 
-  const current = filtered[Math.min(active, Math.max(0, filtered.length - 1))]
-
   function runIndex(index: number) {
     const command = filtered[index]
     if (!command) return

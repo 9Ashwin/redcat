@@ -32,12 +32,33 @@ func ValidChannel(value string) bool {
 	return ok
 }
 
+const (
+	ModeHome      = "home"
+	ModeLatest    = "latest"
+	ModeFollowing = "following"
+)
+
+func ValidMode(value string) bool {
+	switch value {
+	case "", ModeHome, ModeLatest, ModeFollowing:
+		return true
+	default:
+		return false
+	}
+}
+
+const (
+	NotificationLimitDefault = 30
+	NotificationLimitMax     = 100
+)
+
 // DiscoverRequest is one normalized /api/github/discover query.
 type DiscoverRequest struct {
 	Window   string
 	Channel  string
 	Language string
 	Search   string
+	Mode     string
 	Page     int
 	Limit    int
 	Refresh  bool
@@ -60,10 +81,22 @@ type Card struct {
 	PushedAt    string   `json:"pushedAt"`
 	UpdatedAt   string   `json:"updatedAt"`
 	OwnerAvatar string   `json:"ownerAvatar"`
-	IsArchived  bool     `json:"isArchived,omitempty"`
+	IsArchived  bool     `json:"isArchived,omitzero"`
+
+	// Editorial fields for the Xiaohongshu-style card. They are derived from
+	// the repository data and README, never from private user content.
+	HookTitle   string  `json:"hookTitle,omitempty"`
+	Summary     string  `json:"summary,omitempty"`
+	Category    string  `json:"category,omitempty"`
+	CoverKind   string  `json:"coverKind,omitempty"` // readme | og | poster
+	CoverURL    string  `json:"coverUrl,omitempty"`
+	Group       string  `json:"group,omitempty"` // new | rising
+	Reason      string  `json:"reason,omitempty"`
+	StarsPerDay float64 `json:"starsPerDay,omitzero"`
 }
 
 type DiscoverResponse struct {
+	Mode      string `json:"mode,omitempty"`
 	Window    string `json:"window"`
 	Channel   string `json:"channel"`
 	Language  string `json:"language"`
@@ -75,7 +108,83 @@ type DiscoverResponse struct {
 	UpdatedAt string `json:"updatedAt"`
 	Cards     []Card `json:"cards"`
 	Note      string `json:"note,omitempty"`
-	Cached    bool   `json:"cached,omitempty"`
+	Cached    bool   `json:"cached,omitzero"`
+	// AuthRequired tells the UI that this mode needs a GitHub sign-in.
+	AuthRequired bool `json:"authRequired,omitzero"`
+}
+
+// Profile is the signed-in viewer summary shown by the sidebar and settings.
+type Profile struct {
+	Authenticated    bool   `json:"authenticated"`
+	Login            string `json:"login,omitempty"`
+	Name             string `json:"name,omitempty"`
+	AvatarURL        string `json:"avatarUrl,omitempty"`
+	UnreadCount      int    `json:"unreadCount"`
+	ActionableUnread int    `json:"actionableUnread"`
+	Error            string `json:"error,omitempty"`
+}
+
+type Notification struct {
+	ID        string `json:"id"`
+	Unread    bool   `json:"unread"`
+	Reason    string `json:"reason"`
+	Title     string `json:"title"`
+	Repo      string `json:"repo"`
+	Type      string `json:"type"`
+	URL       string `json:"url"`
+	UpdatedAt string `json:"updatedAt"`
+}
+
+type NotificationsResponse struct {
+	Items         []Notification `json:"items"`
+	Authenticated bool           `json:"authenticated"`
+	Error         string         `json:"error,omitempty"`
+}
+
+type Pull struct {
+	Number    int    `json:"number"`
+	Title     string `json:"title"`
+	Repo      string `json:"repo"`
+	URL       string `json:"url"`
+	Draft     bool   `json:"draft"`
+	UpdatedAt string `json:"updatedAt"`
+	Author    string `json:"author"`
+}
+
+type PullsResponse struct {
+	Items         []Pull `json:"items"`
+	Authenticated bool   `json:"authenticated"`
+	Error         string `json:"error,omitempty"`
+}
+
+type Issue struct {
+	Number    int    `json:"number"`
+	Title     string `json:"title"`
+	Repo      string `json:"repo"`
+	URL       string `json:"url"`
+	UpdatedAt string `json:"updatedAt"`
+	Author    string `json:"author"`
+}
+
+type IssuesResponse struct {
+	Items         []Issue `json:"items"`
+	Authenticated bool    `json:"authenticated"`
+	Error         string  `json:"error,omitempty"`
+}
+
+type Repo struct {
+	NameWithOwner string `json:"nameWithOwner"`
+	Description   string `json:"description"`
+	UpdatedAt     string `json:"updatedAt"`
+	PushedAt      string `json:"pushedAt,omitempty"`
+	IsPrivate     bool   `json:"isPrivate"`
+	URL           string `json:"url"`
+}
+
+type ReposResponse struct {
+	Items         []Repo `json:"items"`
+	Authenticated bool   `json:"authenticated"`
+	Error         string `json:"error,omitempty"`
 }
 
 // APIError is a failed GitHub call with enough context for the host to map
