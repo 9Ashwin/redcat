@@ -30,6 +30,8 @@
 - 本地真实数据检查（host loopback + token）：`/api/github/profile`、通知、PR、Issue、仓库、发现流 home / following / latest 均返回有效数据；`/api/ai/providers` 探测到本机 Claude Code 2.1.352 与 Codex CLI 0.179.0 且均为已登录状态。
 - 真实 AI 调用：Claude Code 与 Codex CLI 分别通过 host 的 README 分析接口返回结构化速读；无可用 CLI 时返回规则速读。
 - 浏览器（1440×900）验证浅色 / 深色、发现流、详情弹窗、收藏与状态持久化。
+- 详情弹窗自适应已实测：视口高度 720/700 时面板自动收缩（如 1280×700 下高 580、底部保留 40px 留白），右列内部滚动，底栏始终可见；弹窗不再使用 `h-full` 百分比高度。
+- GitHub Actions 正式跑通：CI（`50246708533`）全绿；`v0.1.0` Release（`50246719360`）在 `de5b354` 基础上修复 Windows 安装器扁平化后重新打 tag 成功发布，资产 `redcat-0.1.0.dmg`、`redcat-setup-0.1.0-amd64.exe`、`redcat-setup-0.1.0-arm64.exe`、`SHA256SUMS.txt` 已下载并通过 `shasum -a 256 -c` 校验。
 - 原生 `.app` 通过 DSH CUA 在 macOS 实机启动：AX 树确认 1440×900 窗口、左侧导航、居中搜索与发现流；`invoke`「关注」后加载出真实关注动态；打开「AI 分析工具」后确认 Claude Code 与 Codex CLI 均显示“已自动发现并导入”，随后关闭弹窗与窗口。CUA 窗口截图接口在该次 webview 上超时（`NATIVE_TIMEOUT`），视觉截图取自同一构建的浏览器版本。Windows 安装器仅由 CI 构建，未在 Windows 实机运行。
 
 ## 0.1 发布前仍需注意
