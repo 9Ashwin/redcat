@@ -954,6 +954,10 @@ export default function App() {
         <ConnectGitHubDialog
           onClose={handleConnectClose}
           onAuthenticated={handleAuthenticated}
+          onOpenSettings={() => {
+            setConnectOpen(false)
+            setSettingsOpen(true)
+          }}
           currentLogin={profile?.authenticated ? profile.login : undefined}
           onUseExisting={() => {
             setConnectOpen(false)

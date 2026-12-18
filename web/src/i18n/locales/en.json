@@ -374,12 +374,12 @@
     "checkAgain": "Check again",
     "useExisting": "Use existing local auth",
     "loadingOptions": "Checking available sign-in options…",
-    "unconfiguredTitle": "Device Flow needs an OAuth App Client ID",
-    "unconfiguredDetailBefore": "Enter an OAuth App public Client ID in Settings → GitHub (enable Device Flow), or set",
-    "unconfiguredDetailAfter": "; no client secret is needed. It is stored in local state.json.",
-    "fallbackBefore": "When left blank, an existing",
-    "fallbackMiddle": "result, or the",
-    "fallbackAfter": "environment variable.",
+    "unconfiguredTitle": "Configure your OAuth App once",
+    "unconfiguredDetailBefore": "Browser sign-in needs the OAuth App Client ID + Client Secret; enter them in Settings → GitHub, or set",
+    "unconfiguredDetailAfter": ".",
+    "fallbackBefore": "You can also use an existing",
+    "fallbackMiddle": "or",
+    "fallbackAfter": ".",
     "codePrompt": "Enter this code on GitHub",
     "copyCode": "Copy code",
     "waiting": "Waiting for you to authorize on GitHub… This window will continue automatically",
@@ -401,7 +401,10 @@
     "browserError": "Browser authorization did not complete; try again.",
     "browserSwitch": "Use code sign-in (Device Flow)",
     "browserSwitchBack": "Use one-click browser sign-in",
-    "browserNeedsSecret": "Add a Client Secret to enable one-click browser sign-in"
+    "browserNeedsSecret": "Add an OAuth Client Secret to get one-click browser sign-in.",
+    "oauthCallbackHint": "When creating the GitHub OAuth App, set the Authorization callback URL to http://127.0.0.1/; setup is one-time.",
+    "openSettings": "Open Settings",
+    "createOAuthApp": "Create OAuth App on GitHub"
   },
   "ai": {
     "hintApiUrl": "Enter the model API Base URL (OpenAI usually ends in /v1; Gemini ends in /v1beta)",
@@ -643,7 +646,7 @@
     "githubOpenLogin": "Sign in / Device Flow…",
     "githubClientId": "OAuth Client ID",
     "githubClientIdPlaceholder": "Public Client ID; blank uses env",
-    "githubClientIdHint": "OAuth App must enable Device Flow; stored locally.",
+    "githubClientIdHint": "Public OAuth App Client ID; enable Device Flow for the fallback; stored locally.",
     "githubLogout": "Sign out",
     "githubLogoutDone": "Signed out of GitHub",
     "githubSourceEnv": "env token",
@@ -658,6 +661,6 @@
     "githubSecretSaved": "Client Secret saved in keychain",
     "githubSecretCleared": "Client Secret cleared",
     "githubSecretClearAria": "Clear Client Secret",
-    "githubSecretHint": "Only for one-click browser sign-in; never written to state.json."
+    "githubSecretHint": "Stored only in the system keychain, never state.json; set the OAuth App callback URL to http://127.0.0.1/."
   }
 }

@@ -374,12 +374,12 @@
     "checkAgain": "重新检查",
     "useExisting": "使用本机已有认证",
     "loadingOptions": "正在检查可用的登录方式…",
-    "unconfiguredTitle": "Device Flow 还需要一个 OAuth App Client ID",
-    "unconfiguredDetailBefore": "在 设置 → GitHub 填入 OAuth App 的公开 Client ID（需启用 Device Flow），或设置环境变量",
-    "unconfiguredDetailAfter": "；不需要 client secret，保存在本机 state.json。",
-    "fallbackBefore": "留空时仍可用本机已有的",
-    "fallbackMiddle": "结果，或",
-    "fallbackAfter": "环境变量。",
+    "unconfiguredTitle": "先配置一次 OAuth App",
+    "unconfiguredDetailBefore": "浏览器授权需要 OAuth App 的 Client ID + Client Secret；在「设置 → GitHub」填入，或设置环境变量",
+    "unconfiguredDetailAfter": "。",
+    "fallbackBefore": "也可以用本机已有的",
+    "fallbackMiddle": "或",
+    "fallbackAfter": "。",
     "codePrompt": "在 GitHub 输入下面的验证码",
     "copyCode": "复制验证码",
     "waiting": "等待你在 GitHub 完成授权…这个窗口会自动继续",
@@ -401,7 +401,10 @@
     "browserError": "浏览器授权未完成，请重试。",
     "browserSwitch": "改用验证码登录（Device Flow）",
     "browserSwitchBack": "改用浏览器一键授权",
-    "browserNeedsSecret": "填写 Client Secret 后可用浏览器一键授权"
+    "browserNeedsSecret": "再填一个 OAuth Client Secret，就能点授权直接弹浏览器。",
+    "oauthCallbackHint": "GitHub 新建 OAuth App 时，Authorization callback URL 填 http://127.0.0.1/；只需配置一次。",
+    "openSettings": "去设置填写",
+    "createOAuthApp": "在 GitHub 创建 OAuth App"
   },
   "ai": {
     "hintApiUrl": "填写模型 API 的 Base URL（OpenAI 通常以 /v1 结尾；Gemini 以 /v1beta 结尾）",
@@ -643,7 +646,7 @@
     "githubOpenLogin": "登录 / Device Flow…",
     "githubClientId": "OAuth Client ID",
     "githubClientIdPlaceholder": "公开 Client ID；留空用环境变量",
-    "githubClientIdHint": "需在 OAuth App 开启 Device Flow；存于本机。",
+    "githubClientIdHint": "OAuth App 的公开 Client ID；Device Flow 需开启该选项；存于本机。",
     "githubLogout": "退出登录",
     "githubLogoutDone": "已退出 GitHub 登录",
     "githubSourceEnv": "环境变量",
@@ -658,6 +661,6 @@
     "githubSecretSaved": "Client Secret 已存入钥匙串",
     "githubSecretCleared": "已清除 Client Secret",
     "githubSecretClearAria": "清除 Client Secret",
-    "githubSecretHint": "仅用于浏览器一键授权，不写入 state.json。"
+    "githubSecretHint": "只存系统钥匙串，不写入 state.json；OAuth App 回调地址填 http://127.0.0.1/。"
   }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Check, Copy, ExternalLink, Globe, KeyRound, LoaderCircle, X } from "lucide-react"
+import { Check, Copy, ExternalLink, Globe, KeyRound, LoaderCircle, Settings, X } from "lucide-react"
 import { Button, useToast } from "@redcat/ui"
 import {
   ApiRequestError,
@@ -19,15 +19,18 @@ interface ConnectGitHubDialogProps {
   onClose: () => void
   onAuthenticated: () => void
   onUseExisting: () => void
+  onOpenSettings: () => void
   currentLogin?: string
 }
+
+const CREATE_OAUTH_APP_URL = "https://github.com/settings/applications/new"
 
 /**
  * GitHub sign-in dialog. When a locally stored OAuth Client Secret is present
  * it prefers the browser authorization-code flow (PKCE + loopback callback);
  * Device Flow remains available as a no-secret fallback.
  */
-export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, currentLogin }: ConnectGitHubDialogProps) {
+export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, onOpenSettings, currentLogin }: ConnectGitHubDialogProps) {
   const { toast } = useToast()
   const { locale, t } = useI18n()
   const [options, setOptions] = useState<AuthOptions | null>(null)
@@ -306,24 +309,54 @@ export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, c
                   {t("connect.unconfiguredDetailBefore")} <code className="rc-mono">REDCAT_GITHUB_CLIENT_ID</code>{t("connect.unconfiguredDetailAfter")}
                 </p>
                 <p className="mt-2 text-[var(--text-xs)] leading-relaxed text-[var(--ink-muted)]">
-                  {t("connect.fallbackBefore")} <code className="rc-mono">gh auth login</code> {t("connect.fallbackMiddle")} <code className="rc-mono">GITHUB_TOKEN</code> {t("connect.fallbackAfter")}
+                  {t("connect.oauthCallbackHint")}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" onClick={onUseExisting}>
-                  {t("connect.useExisting")}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="primary" leadingIcon={<Settings aria-hidden="true" className="h-4 w-4" />} onClick={onOpenSettings}>
+                  {t("connect.openSettings")}
                 </Button>
                 <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setOptions(null)
-                    setChecking((value) => value + 1)
-                  }}
+                  variant="secondary"
+                  trailingIcon={<ExternalLink aria-hidden="true" className="h-4 w-4" />}
+                  onClick={() => window.open(CREATE_OAUTH_APP_URL, "_blank", "noopener,noreferrer")}
                 >
-                  {t("connect.checkAgain")}
+                  {t("connect.createOAuthApp")}
+                </Button>
+                <Button variant="ghost" onClick={onUseExisting}>
+                  {t("connect.useExisting")}
                 </Button>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setOptions(null)
+                  setChecking((value) => value + 1)
+                }}
+                className="text-[var(--text-xs)] text-[var(--ink-muted)] underline-offset-2 hover:text-[var(--ink-primary)] hover:underline"
+              >
+                {t("connect.checkAgain")}
+              </button>
             </>
+          ) : null}
+
+          {options?.deviceFlow && !options.hasClientSecret ? (
+            <div className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5">
+              <p className="text-[var(--text-xs)] text-[var(--ink-secondary)]">{t("connect.browserNeedsSecret")}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="secondary" leadingIcon={<Settings aria-hidden="true" className="h-3.5 w-3.5" />} onClick={onOpenSettings}>
+                  {t("connect.openSettings")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  trailingIcon={<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />}
+                  onClick={() => window.open(CREATE_OAUTH_APP_URL, "_blank", "noopener,noreferrer")}
+                >
+                  {t("connect.createOAuthApp")}
+                </Button>
+              </div>
+            </div>
           ) : null}
 
           {options && showBrowser ? (
@@ -483,10 +516,10 @@ export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, c
             </button>
           ) : null}
 
-          {options?.deviceFlow && mode === "device" && !flow ? (
+          {options?.deviceFlow && options?.hasClientSecret && mode === "device" && !flow ? (
             <p className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
               <Check aria-hidden="true" className="h-3 w-3 shrink-0" />
-              {options.hasClientSecret ? t("connect.fallbackNote") : t("connect.browserNeedsSecret")}
+              {t("connect.fallbackNote")}
             </p>
           ) : null}
         </div>
