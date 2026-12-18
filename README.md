@@ -12,8 +12,8 @@
   <p><a href="README.en.md">English</a> · 简体中文</p>
 </div>
 
-> **下载正式版：[v0.2.0 · 小红猫](https://github.com/9Ashwin/redcat/releases/latest)** —— macOS DMG、Windows amd64/arm64 安装器、`SHA256SUMS.txt`。
-> 状态：`v0.2.0` 已发布并设为 Latest；`main` 后续 push 仍自动发布 `v0.2.<run_number>` pre-release（不抢 Latest）。macOS 本地包为 ad-hoc 签名，下载 DMG 首次打开可能需要在 Finder 右键打开；Windows 安装器由 CI 构建，尚未在 Windows 实机验证。
+> **下载正式版：[v0.2.0 · 小红猫](https://github.com/9Ashwin/redcat/releases/latest)** · **最新预览版：[v0.2.12 (preview)](https://github.com/9Ashwin/redcat/releases/tag/v0.2.12)** —— macOS universal DMG（支持 Apple Silicon + Intel）、Windows amd64/arm64 安装器、`SHA256SUMS.txt`。
+> 状态：`v0.2.0` 为 Latest 正式版；`v0.2.12` 预览版已加入 GitHub 发现流 & AI 速读 SSE 流式渲染、多处并发/缓存修复与新图标截图。macOS 本地包为 ad-hoc 签名，下载 DMG 首次打开可能需要在 Finder 右键打开；Windows 安装器由 CI 构建，尚未在 Windows 实机验证。
 
 ## 界面预览
 
@@ -63,9 +63,9 @@
 - **GitHub 登录设置**（设置 → GitHub）：账号行显示 `@login · 来源`（钥匙串 / gh CLI / 环境变量）、OAuth Client ID（公共标识，可存 `state.json`；留空回退 `REDCAT_GITHUB_CLIENT_ID`）、OAuth Client Secret（**只写，只存系统钥匙串，不写 `state.json`、不回显**）与「退出登录」。本地 `gh` 登录自动检测并使用（含 `/opt/homebrew/bin`、`~/.local/bin` 等 GUI PATH 外兜底，无需手动勾选开关）；退出登录会清除钥匙串令牌并关闭 `gh` 兜底（持久化到 `state.json`），「使用本机已有认证」可重新启用；环境变量令牌则标注应用内不可退出。
 - **登录方式**：默认用 **验证码登录（Device Flow）**——首次连接弹窗内给出「3 步向导」：一键打开 GitHub 创建 OAuth App 页，列出可复制的 `Application name / Homepage URL / Redirect URI` 和「勾 Enable Device Flow；取消 Expire user access tokens」；粘贴 **Client ID** → 「保存并获取验证码」→ GitHub 输入验证码即登录。**不需要 Client Secret**。
 - **浏览器一键授权（可选，自用本地模式）**：在向导里展开「浏览器一键授权（可选）」，填入自己 OAuth App 的 **Client Secret**（只写，只存系统钥匙串，不写 `state.json`、不回显）并保存后，登录弹窗可切换到「在浏览器中授权 GitHub」——点按钮 → 系统浏览器 GitHub 授权页 → 点 **Authorize** → 自动回到 redcat。OAuth App 的 Redirect URI 设为 `http://127.0.0.1/`（host 用随机 loopback 端口，GitHub 允许 loopback 端口不同）；Authorization Code + PKCE(S256) + `state` 防重放。公开分发仍建议默认 Device Flow 或自有 OAuth relay，不建议把公共应用的唯一 Secret 打包分发。
-- **发现流**：暖纸画布、208px 侧栏、居中胶囊搜索、`24h / 3d / 7d` 时间窗与语言筛选、首页频道下划线、四列瀑布流、图片封面或五套文字海报（薰衣草 / 奶油 / 薄荷 / 天空 / Notes）、可点击的爱心 Star 按钮（真实 Star / 取消 Star，点亮变红）、`+N` 胶囊、折角收藏。发现流 / README / AI 速读 / profile 均有本机持久缓存（`DefaultStateDir()/cache/github/`，15 分钟新鲜期 + 过期先显示再后台刷新 + 失败回退），重启后首屏直接读缓存不再每次拉取。
+- **发现流**：暖纸画布、208px 侧栏、居中胶囊搜索、`24h / 3d / 7d` 时间窗与语言筛选、首页频道下划线、四列瀑布流、图片封面或五套文字海报（薰衣草 / 奶油 / 薄荷 / 天空 / Notes）、可点击的爱心 Star 按钮（真实 Star / 取消 Star，点亮变红）、`+N` 胶囊、折角收藏。支持 **SSE 流式加载与渐进渲染**（`/api/github/discover/stream` 分段推送缓存与最新卡片，减少首屏等待），发现流 / README / AI 速读 / profile 均有本机持久缓存（`DefaultStateDir()/cache/github/`，15 分钟新鲜期 + 过期先显示再后台刷新 + 失败回退），个人资料 `/user` 与未读通知并行拉取，重启后首屏直接读缓存不再每次拉取。
 - **GitHub AI 开关**（设置 → AI）：可关闭 GitHub 插件的大模型功能；关闭后详情页只显示本地规则速读，不调用模型，AI 日报不受影响。模型调用失败时详情页会显示实际失败原因并允许重试，失败回退仅缓存 2 分钟。
-- **详情弹窗**：桌面 `height: min(760px, calc(100dvh - 7.5rem))`，左视觉舞台 + 右 440px 内容列，左上悬浮关闭，固定底栏在 1440×900 与 1280×700 均留在视口内。AI 速读标题/摘要/亮点/标签 + README 纯文本 + 收藏 / 复制链接 / 外开。
+- **详情弹窗**：桌面 `height: min(760px, calc(100dvh - 7.5rem))`，左视觉舞台 + 右 440px 内容列，左上悬浮关闭，固定底栏在 1440×900 与 1280×700 均留在视口内。**AI 速读支持 SSE 流式输出**（`/api/github/analysis/stream`，覆盖 Claude CLI `stream-json` 与 OpenAI / Anthropic / Gemini 原生流式协议，标题/摘要/介绍/亮点随生成渐进渲染）+ README 纯文本 + 收藏 / 复制链接 / 外开。
 - **个人区**：通知（未读与全部已读）、待审 PR、我的 PR、指派 Issue、仓库；GitHub OAuth Device Flow 登录，token 仅进 host 系统钥匙串，支持 `GITHUB_TOKEN` / `gh auth token` 兜底；可选 `repo` 权限。
 - **本地优先**：主题、频道、时间窗、语言、locale、收藏、自定义强调色、AI 配置保存在 host `state.json` / `ai-providers.json`（原子写、`0600`）；页面不把业务状态放 localStorage。
 
@@ -170,7 +170,7 @@ docs/                       设计、计划、UI/UX、插件指南与截图
   - **push `main` / 手动 `workflow_dispatch`**：`scripts/release-version.mjs` 用 `package.json` 的 major.minor（当前 `0.2.0`）+ workflow run number 生成 `v0.2.<run>`（纯数字 semver，兼容 DMG 文件名与 Windows NSIS 版本资源），构建 macOS universal DMG 与 Windows amd64/arm64 安装器，扁平化产物后生成 `SHA256SUMS.txt`，自动创建一个 **pre-release** Release 并上传资产（不抢正式版的 Latest）。
   - **push `v*` tag**：要求 tag（去掉 `v`）与 `package.json`/`mygo.config.ts` 版本一致，构建相同资产并发布为正式 Latest Release（`v0.2.0` 走此路径，文档/截图等纯文档 push 已通过 `paths-ignore` 跳过预览构建）。
   - 发布前（若需正式版）把 `package.json`、`web/package.json`、`packages/ui/package.json`、`mygo.config.ts` 版本对齐并打 tag；本地自测可用 `pnpm exec mygo build -platform darwin/universal -version 0.2.77`。
-- `v0.1.0`（2026-12-18）与 **`v0.2.0`（2026-12-18，Latest）** 已发布；`main` 上每次 push 的预览版以 pre-release 形式出现在 Releases。下载页统一为 [Releases / latest](https://github.com/9Ashwin/redcat/releases/latest)。正式分发前仍应配置 Apple Developer ID 公证与 Windows 代码签名证书。
+- `v0.1.0`（2026-12-18）、**`v0.2.0`（2026-12-18，Latest）** 与最新预览版 **[`v0.2.12`](https://github.com/9Ashwin/redcat/releases/tag/v0.2.12)** 已发布；`main` 上每次 push 的预览版以 pre-release 形式出现在 Releases。下载页统一为 [Releases / latest](https://github.com/9Ashwin/redcat/releases/latest)。正式分发前仍应配置 Apple Developer ID 公证与 Windows 代码签名证书。
 
 ## 已知边界
 
