@@ -80,6 +80,8 @@ type Service struct {
 	now           func() time.Time
 	installFn     func(ctx context.Context, dmgPath, version string) error
 	exitFn        func(int)
+	goos          string
+	goarch        string
 	allowLoopback bool
 	applying      bool
 }
@@ -98,6 +100,8 @@ func NewService(defaultVersion string) *Service {
 		apiBase: apiBase,
 		now:     time.Now,
 		exitFn:  os.Exit,
+		goos:    runtime.GOOS,
+		goarch:  runtime.GOARCH,
 		state:   State{Status: StatusIdle, CurrentVersion: ResolveCurrentVersion(defaultVersion)},
 	}
 	s.client = &http.Client{
@@ -278,7 +282,7 @@ func (s *Service) Check(ctx context.Context) (State, error) {
 		return state, nil
 	}
 
-	assetName, assetURL := selectAsset(*best, runtime.GOOS, runtime.GOARCH)
+	assetName, assetURL := selectAsset(*best, s.goos, s.goarch)
 	checksumURL := ""
 	for _, asset := range best.Assets {
 		if strings.EqualFold(asset.Name, "SHA256SUMS.txt") {
@@ -384,7 +388,7 @@ func (s *Service) Apply() (State, error) {
 		s.mu.Unlock()
 		return st, errors.New("更新地址未通过安全校验")
 	}
-	if runtime.GOOS != "darwin" {
+	if s.goos != "darwin" {
 		s.mu.Unlock()
 		return st, errors.New("当前平台暂不支持一键更新，请前往发布页下载安装包")
 	}

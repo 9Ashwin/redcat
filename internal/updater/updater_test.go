@@ -57,6 +57,8 @@ func TestCheckSelectsNewestReleaseAndAsset(t *testing.T) {
 	defer api.Close()
 
 	svc := NewService("0.2.0")
+	svc.goos = "darwin"
+	svc.goarch = "arm64"
 	svc.apiBase = api.URL
 	svc.client = api.Client()
 	state, err := svc.Check(context.Background())
@@ -76,7 +78,35 @@ func TestCheckSelectsNewestReleaseAndAsset(t *testing.T) {
 		t.Errorf("releaseUrl = %q", state.ReleaseURL)
 	}
 
+	svcWin := NewService("0.2.0")
+	svcWin.goos = "windows"
+	svcWin.goarch = "amd64"
+	svcWin.apiBase = api.URL
+	svcWin.client = api.Client()
+	winState, err := svcWin.Check(context.Background())
+	if err != nil {
+		t.Fatalf("Check windows: %v", err)
+	}
+	if !strings.HasSuffix(winState.AssetURL, "redcat-setup-0.2.5-amd64.exe") {
+		t.Errorf("windows asset = %q", winState.AssetURL)
+	}
+
+	svcLinux := NewService("0.2.0")
+	svcLinux.goos = "linux"
+	svcLinux.goarch = "amd64"
+	svcLinux.apiBase = api.URL
+	svcLinux.client = api.Client()
+	linuxState, err := svcLinux.Check(context.Background())
+	if err != nil {
+		t.Fatalf("Check linux: %v", err)
+	}
+	if linuxState.AssetURL != "" || linuxState.Message == "" {
+		t.Errorf("linux state = %+v", linuxState)
+	}
+
 	svc2 := NewService("0.2.5")
+	svc2.goos = "darwin"
+	svc2.goarch = "arm64"
 	svc2.apiBase = api.URL
 	svc2.client = api.Client()
 	upToDate, err := svc2.Check(context.Background())
@@ -111,6 +141,7 @@ func TestApplyDownloadsVerifiesAndInstalls(t *testing.T) {
 	var exitCode atomic.Int32
 	exitCode.Store(-1)
 	svc := NewService("0.2.0")
+	svc.goos = "darwin"
 	svc.allowLoopback = true
 	svc.apiBase = assetServer.URL
 	svc.client = assetServer.Client()
@@ -168,6 +199,7 @@ func TestApplyRejectsBadChecksumAndUntrustedURL(t *testing.T) {
 
 	installed := false
 	svc := NewService("0.2.0")
+	svc.goos = "darwin"
 	svc.allowLoopback = true
 	svc.client = assetServer.Client()
 	svc.installFn = func(context.Context, string, string) error { installed = true; return nil }
@@ -191,6 +223,7 @@ func TestApplyRejectsBadChecksumAndUntrustedURL(t *testing.T) {
 	}
 
 	svc2 := NewService("0.2.0")
+	svc2.goos = "darwin"
 	svc2.allowLoopback = true
 	svc2.state = State{
 		Status: StatusAvailable, CurrentVersion: "0.2.0", LatestVersion: "0.2.9",
@@ -198,5 +231,16 @@ func TestApplyRejectsBadChecksumAndUntrustedURL(t *testing.T) {
 	}
 	if _, err := svc2.Apply(); err == nil || !strings.Contains(err.Error(), "安全校验") {
 		t.Errorf("untrusted apply err = %v", err)
+	}
+
+	svc3 := NewService("0.2.0")
+	svc3.goos = "linux"
+	svc3.allowLoopback = true
+	svc3.state = State{
+		Status: StatusAvailable, CurrentVersion: "0.2.0", LatestVersion: "0.2.9",
+		AssetName: "redcat-0.2.9.dmg", AssetURL: assetServer.URL + "/redcat-0.2.9.dmg", ChecksumURL: assetServer.URL + "/SHA256SUMS.txt",
+	}
+	if _, err := svc3.Apply(); err == nil || !strings.Contains(err.Error(), "暂不支持一键更新") {
+		t.Errorf("unsupported platform apply err = %v", err)
 	}
 }
