@@ -40,7 +40,7 @@ jobs:
   build-macos:
     name: Build macOS universal DMG
     needs: version
-    runs-on: macos-14
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7.0.1
 
