@@ -88,16 +88,20 @@ func validPreferred(value string) bool {
 func (m *Manager) Discover(ctx context.Context) ProvidersResponse {
 	m.mu.Lock()
 	m.loadLocked()
-	cfg := m.cfg
-	preferred := cfg.Preferred
+	preferred := m.cfg.Preferred
 	if preferred == "" {
 		preferred = PreferredAuto
+	}
+	providers := make(map[string]ProviderConfig, len(m.cfg.Providers))
+	for id, pref := range m.cfg.Providers {
+		pref.Headers = copyHeaders(pref.Headers)
+		providers[id] = pref
 	}
 	m.mu.Unlock()
 
 	resp := ProvidersResponse{Preferred: preferred}
 	for _, spec := range specs {
-		pref, saved := cfg.Providers[spec.id]
+		pref, saved := providers[spec.id]
 		// Discovery is passive: finding a local binary must not import or use it.
 		// The user explicitly enables/imports a provider via Update.
 		enabled := false
@@ -243,6 +247,13 @@ func (m *Manager) Update(ctx context.Context, req UpdateRequest) (ProvidersRespo
 // falling back to other available providers. Callers usually depend on
 // Generator/JSONCompleter rather than calling the Manager directly.
 func (m *Manager) Generate(ctx context.Context, req Request) (Result, error) {
+	return m.GenerateStream(ctx, req, nil)
+}
+
+// GenerateStream runs a prompt and invokes onDelta with incremental text chunks
+// when the active provider supports streaming. Providers without streaming
+// invoke onDelta once with the complete text.
+func (m *Manager) GenerateStream(ctx context.Context, req Request, onDelta func(string)) (Result, error) {
 	prompt := buildPrompt(req)
 	if strings.TrimSpace(prompt) == "" {
 		return Result{}, errors.New("AI 请求缺少 prompt")
@@ -264,8 +275,22 @@ func (m *Manager) Generate(ctx context.Context, req Request) (Result, error) {
 		if ctx.Err() != nil {
 			return Result{}, ctx.Err()
 		}
-		text, model, err := invokeWithTimeout(ctx, req.Timeout, provider, prompt)
+		emitted := false
+		var deltaFn func(string)
+		if onDelta != nil {
+			deltaFn = func(chunk string) {
+				if chunk == "" {
+					return
+				}
+				emitted = true
+				onDelta(chunk)
+			}
+		}
+		text, model, err := invokeStreamWithTimeout(ctx, req.Timeout, provider, prompt, deltaFn)
 		if err != nil {
+			if emitted {
+				return Result{}, err
+			}
 			lastErr = err
 			continue
 		}

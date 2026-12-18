@@ -11,6 +11,7 @@ Preview notes for changes after the stable 0.2.0 release; pushes to `main` publi
 
 ### Added
 
+- GitHub streaming & progressive rendering: added `GET /api/github/discover/stream` and `GET /api/github/analysis/stream` SSE endpoints plus `ai.Streamer` (OpenAI / Anthropic / Gemini SSE and `agy` ACP chunk streaming). Discover feeds now render cards immediately when GitHub search responds and upgrade README covers in place as they resolve; Following mode streams repository cards incrementally; the detail dialog progressively renders `hookTitle`, `summary`, `intro` and `features` as model tokens arrive; `Profile()` now fetches `/user` and `/notifications` in parallel.
 - Model API settings are now provider-first using models.dev: pick a model provider (searchable list, e.g. Anthropic, OpenAI, Google, DeepSeek, OpenRouter…) and redcat fills the protocol, Base URL and API-key env hint, then lists that provider's models (deprecated/non-chat/embedding models filtered). A custom option keeps manual protocol/Base URL entry. The selected provider ID is persisted as `catalogSource`.
 - Heart/star controls on GitHub feed cards, the detail dialog and AI Digest highlights now toggle the real GitHub star for the signed-in user (`POST /api/github/star` → `PUT`/`DELETE /user/starred/{owner}/{repo}`) and turn accent red while starred; unauthenticated clicks open the GitHub sign-in dialog.
 - Persistent GitHub host caches under `DefaultStateDir()/cache/github/` for discover feeds (15-minute TTL, stale-while-revalidate background refresh, error fallback), README, AI analysis and profile; caches survive restarts so the first screen is served from disk without refetching, and caches are invalidated on GitHub AI toggle, auth changes and logout.
@@ -31,6 +32,11 @@ Preview notes for changes after the stable 0.2.0 release; pushes to `main` publi
 
 ### Fixed
 
+- Fixed concurrency races in `ai.Manager.Discover`, `agy` ACP stderr capture, and `modelcatalog` HTTP 304 snapshot updates; removed the hardcoded 65s HTTP client timeout on model API calls so 120s analysis/digest budgets are honored.
+- Fixed GitHub cache & auth edge cases: unauthenticated/failed `following` responses are no longer cached, auth changes clear `following` cache, 401 responses no longer fall back to a stale authenticated profile, cold-start `refresh=true` preserves existing disk README/analysis caches, and `following` mode now respects language filters.
+- Fixed AI Digest concurrency and regeneration: `Run()` no longer blocks archive/weekly reads behind `s.mu`, force-regenerating today's brief no longer dedupes against today's previous degraded run, and `GitHub New Repos` is attributed to its own source weight.
+- Fixed SemVer 2.0.0 prerelease numeric comparison in the updater (`0.2.0-preview.10` > `0.2.0-preview.2`) and error cleanup in macOS DMG installation.
+- Fixed frontend bugs: Discover `refresh` flag no longer stays stuck on after the first manual reload, Digest empty-archive "Return to today" button works, Connect GitHub dialog no longer stacks Setup and Device Flow panels, Overview avatars route through the host media proxy, and `following` reloads automatically after sign-in.
 - `gh` CLI tokens are now found when redcat is launched from Finder/Dock, where PATH omits Homebrew and user bin directories (adds `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin` and similar fallbacks).
 - Toasts now render above modal dialogs (`z-[100]`), so errors such as a failed "Use existing local auth" are readable instead of blurred behind the overlay.
 - AI Digest now automatically regenerates after model provider settings are saved when today's archived digest is the rule-based fallback, instead of leaving the stale "no AI model configured" digest on screen; the fallback banner also offers a direct regenerate action.

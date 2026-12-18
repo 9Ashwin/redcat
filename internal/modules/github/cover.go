@@ -60,11 +60,20 @@ func newCoverResolver() *coverResolver {
 // Enrich sets a README image as the card cover when one is found and allowed;
 // otherwise the OG cover set by setDefaultCover stays.
 func (r *coverResolver) Enrich(ctx context.Context, cards []Card) {
+	r.EnrichStream(ctx, cards, nil)
+}
+
+// EnrichStream resolves README covers concurrently and invokes onUpdate (under
+// a mutex) for each card whose cover upgrades from the default poster.
+func (r *coverResolver) EnrichStream(ctx context.Context, cards []Card, onUpdate func(index int, card Card)) {
 	if r == nil || len(cards) == 0 {
 		return
 	}
 	sem := make(chan struct{}, coverWorkers)
-	var wg sync.WaitGroup
+	var (
+		wg     sync.WaitGroup
+		emitMu sync.Mutex
+	)
 
 	for i := range cards {
 		card := &cards[i]
@@ -72,6 +81,7 @@ func (r *coverResolver) Enrich(ctx context.Context, cards []Card) {
 		if owner == "" || repo == "" {
 			continue
 		}
+		idx := i
 		sem <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-sem }()
@@ -85,8 +95,14 @@ func (r *coverResolver) Enrich(ctx context.Context, cards []Card) {
 				r.cachePut(key, link)
 			}
 			if link != "" {
-				cards[i].CoverKind = "readme"
-				cards[i].CoverURL = link
+				cards[idx].CoverKind = "readme"
+				cards[idx].CoverURL = link
+				if onUpdate != nil {
+					snapshot := cards[idx]
+					emitMu.Lock()
+					onUpdate(idx, snapshot)
+					emitMu.Unlock()
+				}
 			}
 		})
 	}
@@ -211,5 +227,11 @@ func (r *coverResolver) cacheGet(key string) (string, bool) {
 func (r *coverResolver) cachePut(key, cover string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if len(r.cache) >= 512 {
+		for k := range r.cache {
+			delete(r.cache, k)
+			break
+		}
+	}
 	r.cache[key] = coverCacheEntry{cover: cover, at: time.Now()}
 }

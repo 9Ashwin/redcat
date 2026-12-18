@@ -432,8 +432,8 @@ export function DigestView({
                   <Button
                     variant="primary"
                     leadingIcon={<Sparkles aria-hidden="true" className="h-4 w-4" />}
-                    disabled={!isToday || loading || running}
-                    onClick={() => void handleRun()}
+                    disabled={loading || running}
+                    onClick={() => (isToday ? void handleRun() : chooseDate(""))}
                     className="rounded-full px-5"
                   >
                     {isToday ? t("digest.generateToday") : t("digest.returnToday")}
@@ -461,6 +461,7 @@ export function DigestView({
                 </article>
               ) : (
                 <DigestBrief
+                  key={digest.date}
                   digest={digest}
                   query={query}
                   isToday={isToday}

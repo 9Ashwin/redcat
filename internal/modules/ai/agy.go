@@ -11,7 +11,25 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 )
+
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
 
 // agy ACP (Agent Client Protocol) is a stdio JSON-RPC server. redcat only needs
 // a single, tool-free advisory turn, so this small client performs the minimal
@@ -34,6 +52,7 @@ type acpClient struct {
 	scanner *bufio.Scanner
 	writer  *bufio.Writer
 	chunks  []string
+	onDelta func(string)
 }
 
 func (c *acpClient) send(value any) error {
@@ -129,10 +148,17 @@ func (c *acpClient) collectChunks(params json.RawMessage) {
 		update.Update.Content.Type == "text" &&
 		update.Update.Content.Text != "" {
 		c.chunks = append(c.chunks, update.Update.Content.Text)
+		if c.onDelta != nil {
+			c.onDelta(update.Update.Content.Text)
+		}
 	}
 }
 
 func invokeAgyACP(ctx context.Context, provider ProviderView, prompt string) (string, string, error) {
+	return invokeAgyACPStream(ctx, provider, prompt, nil)
+}
+
+func invokeAgyACPStream(ctx context.Context, provider ProviderView, prompt string, onDelta func(string)) (string, string, error) {
 	workDir, err := os.MkdirTemp("", "redcat-agy-*")
 	if err != nil {
 		return "", "", err
@@ -149,7 +175,7 @@ func invokeAgyACP(ctx context.Context, provider ProviderView, prompt string) (st
 	if err != nil {
 		return "", "", err
 	}
-	var stderr bytes.Buffer
+	var stderr lockedBuffer
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
 		return "", "", err
@@ -163,6 +189,7 @@ func invokeAgyACP(ctx context.Context, provider ProviderView, prompt string) (st
 	client := &acpClient{
 		scanner: bufio.NewScanner(stdout),
 		writer:  bufio.NewWriter(stdin),
+		onDelta: onDelta,
 	}
 	client.scanner.Buffer(make([]byte, 64*1024), 8*1024*1024)
 

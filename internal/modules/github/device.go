@@ -178,6 +178,7 @@ func (s *Service) finishDeviceLogin(ctx context.Context, token string) DevicePol
 	s.userLoaded = true
 	s.authMu.Unlock()
 	s.clearProfileCache()
+	s.clearFollowingDiscoverCache()
 
 	warning := ""
 	if err := keyringSet(keyringService, keyringUser, token); err != nil {
@@ -208,6 +209,7 @@ func (s *Service) Logout(_ context.Context) error {
 	s.authSource = ""
 	s.authMu.Unlock()
 	s.clearProfileCache()
+	s.clearFollowingDiscoverCache()
 
 	err := keyringDelete(keyringService, keyringUser)
 	if err != nil && !errors.Is(err, keyring.ErrNotFound) && !errors.Is(err, keyring.ErrUnsupportedPlatform) {

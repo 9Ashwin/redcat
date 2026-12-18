@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -173,4 +174,36 @@ func TestAnalyzeWithoutProvider(t *testing.T) {
 	if _, err := manager.Analyze(context.Background(), "hello"); err == nil {
 		t.Fatal("expected error without available providers")
 	}
+}
+
+func TestManagerConcurrentDiscoverAndUpdate(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	prevDirs := fallbackBinDirs
+	fallbackBinDirs = func(string) []string { return nil }
+	t.Cleanup(func() { fallbackBinDirs = prevDirs })
+
+	manager := NewManager("")
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for range 20 {
+				_ = manager.Discover(context.Background())
+			}
+		})
+	}
+	wg.Go(func() {
+		for range 20 {
+			_, _ = manager.Update(context.Background(), UpdateRequest{
+				Preferred: ProviderAPI,
+				Providers: []ProviderUpdate{{
+					ID:      ProviderAPI,
+					Enabled: true,
+					BaseURL: "https://example.com/v1",
+					Model:   "gpt-4.1-mini",
+					Headers: map[string]string{"X-Test": "1"},
+				}},
+			})
+		}
+	})
+	wg.Wait()
 }

@@ -217,6 +217,7 @@ func (s *Server) pluginManifests() []plugins.Manifest {
 // registerGitHubPluginRoutes mounts the first-party GitHub source plugin.
 func (s *Server) registerGitHubPluginRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/github/discover", s.handleDiscover)
+	mux.HandleFunc("GET /api/github/discover/stream", s.handleDiscoverStream)
 	mux.HandleFunc("GET /api/github/media", s.handleMedia)
 	mux.HandleFunc("GET /api/github/profile", s.handleProfile)
 	mux.HandleFunc("GET /api/github/notifications", s.handleNotifications)
@@ -234,6 +235,7 @@ func (s *Server) registerGitHubPluginRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/github/auth/logout", s.handleAuthLogout)
 	mux.HandleFunc("GET /api/github/readme", s.handleReadme)
 	mux.HandleFunc("GET /api/github/analysis", s.handleAnalysis)
+	mux.HandleFunc("GET /api/github/analysis/stream", s.handleAnalysisStream)
 	mux.HandleFunc("POST /api/github/star", s.handleStar)
 }
 

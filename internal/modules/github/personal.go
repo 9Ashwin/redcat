@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 )
 
 var repoSegmentRe = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
@@ -128,16 +129,32 @@ func (s *Service) Profile(ctx context.Context, refresh bool) Profile {
 		}
 	}
 	source := s.AuthSource()
-	var viewer struct {
-		Login     string `json:"login"`
-		Name      string `json:"name"`
-		AvatarURL string `json:"avatar_url"`
-	}
-	if _, err := s.apiRequest(ctx, http.MethodGet, "/user", nil, &viewer); err != nil {
-		if stale, ok := s.staleProfile(now); ok {
-			return stale
+	var (
+		viewer struct {
+			Login     string `json:"login"`
+			Name      string `json:"name"`
+			AvatarURL string `json:"avatar_url"`
 		}
-		return Profile{Error: friendlyError(err)}
+		viewerErr     error
+		notifications []notificationAPIItem
+		notifErr      error
+		wg            sync.WaitGroup
+	)
+	wg.Go(func() {
+		_, viewerErr = s.apiRequest(ctx, http.MethodGet, "/user", nil, &viewer)
+	})
+	wg.Go(func() {
+		_, notifErr = s.apiRequest(ctx, http.MethodGet, "/notifications?all=false&per_page=100", nil, &notifications)
+	})
+	wg.Wait()
+
+	if viewerErr != nil {
+		if !isUnauthorized(viewerErr) {
+			if stale, ok := s.staleProfile(now); ok {
+				return stale
+			}
+		}
+		return Profile{Error: friendlyError(viewerErr)}
 	}
 	profile := Profile{
 		Authenticated: true,
@@ -146,8 +163,7 @@ func (s *Service) Profile(ctx context.Context, refresh bool) Profile {
 		Name:          strings.TrimSpace(viewer.Name),
 		AvatarURL:     strings.TrimSpace(viewer.AvatarURL),
 	}
-	var notifications []notificationAPIItem
-	if _, err := s.apiRequest(ctx, http.MethodGet, "/notifications?all=false&per_page=100", nil, &notifications); err == nil {
+	if notifErr == nil {
 		for _, item := range notifications {
 			if !item.Unread {
 				continue
@@ -218,6 +234,7 @@ func (s *Service) MarkRead(ctx context.Context, threadID string) error {
 	if err != nil {
 		return err
 	}
+	s.clearProfileCache()
 	return nil
 }
 
@@ -226,6 +243,7 @@ func (s *Service) MarkAllRead(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	s.clearProfileCache()
 	return nil
 }
 

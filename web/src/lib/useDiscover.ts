@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useI18n } from "../i18n"
-import { fetchDiscover } from "./api"
+import { streamDiscover } from "./api"
 import { formatError } from "./errors"
 import type { DiscoverCard, DiscoverMode, DiscoverWindow } from "./types"
 
@@ -56,6 +56,7 @@ export function useDiscoverFeed(query: DiscoverQuery, enabled = true) {
   const [tick, setTick] = useState(0)
   const seq = useRef(0)
   const loadingMoreRef = useRef(false)
+  const refreshPendingRef = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -64,38 +65,74 @@ export function useDiscoverFeed(query: DiscoverQuery, enabled = true) {
     if (!enabled) {
       return () => controller.abort()
     }
+    const refresh = refreshPendingRef.current
+    refreshPendingRef.current = false
     setState(initialState())
 
-    fetchDiscover(
-      { mode, window: windowKey, channel, language, search, page: 1, refresh: tick > 0 },
+    streamDiscover(
+      { mode, window: windowKey, channel, language, search, page: 1, refresh },
+      {
+        onSnapshot: (response) => {
+          if (id !== seq.current) return
+          const awaitingCards = mode === "following" && response.cards.length === 0 && !response.authRequired && !response.note
+          setState({
+            status: awaitingCards ? "loading" : "ready",
+            cards: response.cards,
+            page: response.page,
+            total: response.total,
+            hasMore: response.hasMore,
+            loadingMore: false,
+            error: null,
+            loadMoreError: null,
+            updatedAt: response.updatedAt,
+            cached: Boolean(response.cached),
+            note: response.note ?? null,
+            authRequired: Boolean(response.authRequired),
+          })
+        },
+        onCard: (card) => {
+          if (id !== seq.current) return
+          setState((previous) => {
+            if (previous.cards.some((item) => item.id === card.id)) return previous
+            const cards = [...previous.cards, card]
+            return {
+              ...previous,
+              status: "ready",
+              cards,
+              total: cards.length,
+            }
+          })
+        },
+        onCover: ({ cardId, coverKind, coverUrl }) => {
+          if (id !== seq.current) return
+          setState((previous) => ({
+            ...previous,
+            cards: previous.cards.map((card) =>
+              card.id === cardId ? { ...card, coverKind, coverUrl } : card,
+            ),
+          }))
+        },
+        onDone: (meta) => {
+          if (id !== seq.current) return
+          setState((previous) => ({
+            ...previous,
+            status: "ready",
+            total: meta.total ?? previous.total,
+            hasMore: meta.hasMore ?? previous.hasMore,
+            updatedAt: meta.updatedAt ?? previous.updatedAt,
+          }))
+        },
+      },
       controller.signal,
-    )
-      .then((response) => {
-        if (id !== seq.current) return
-        setState({
-          status: "ready",
-          cards: response.cards,
-          page: response.page,
-          total: response.total,
-          hasMore: response.hasMore,
-          loadingMore: false,
-          error: null,
-          loadMoreError: null,
-          updatedAt: response.updatedAt,
-          cached: Boolean(response.cached),
-          note: response.note ?? null,
-          authRequired: Boolean(response.authRequired),
-        })
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted || id !== seq.current) return
-        setState((previous) => ({
-          ...previous,
-          status: "error",
-          loadingMore: false,
-          error,
-        }))
-      })
+    ).catch((error: unknown) => {
+      if (controller.signal.aborted || id !== seq.current) return
+      setState((previous) => ({
+        ...previous,
+        status: "error",
+        loadingMore: false,
+        error,
+      }))
+    })
 
     return () => controller.abort()
   }, [enabled, mode, windowKey, channel, language, search, tick])
@@ -108,25 +145,50 @@ export function useDiscoverFeed(query: DiscoverQuery, enabled = true) {
     setState((previous) => ({ ...previous, loadingMore: true, loadMoreError: null }))
 
     try {
-      const response = await fetchDiscover({ mode, window: windowKey, channel, language, search, page: nextPage })
-      if (id !== seq.current) return
-      setState((previous) => {
-        const seen = new Set(previous.cards.map((card) => card.id))
-        const fresh = response.cards.filter((card) => !seen.has(card.id))
-        return {
-          ...previous,
-          cards: [...previous.cards, ...fresh],
-          page: response.page,
-          total: response.total,
-          hasMore: response.hasMore,
-          loadingMore: false,
-          loadMoreError: null,
-          updatedAt: response.updatedAt,
-          cached: Boolean(response.cached),
-          note: response.note ?? null,
-          authRequired: Boolean(response.authRequired),
-        }
-      })
+      await streamDiscover(
+        { mode, window: windowKey, channel, language, search, page: nextPage },
+        {
+          onSnapshot: (response) => {
+            if (id !== seq.current) return
+            setState((previous) => {
+              const seen = new Set(previous.cards.map((card) => card.id))
+              const fresh = response.cards.filter((card) => !seen.has(card.id))
+              return {
+                ...previous,
+                cards: [...previous.cards, ...fresh],
+                page: response.page,
+                total: response.total,
+                hasMore: response.hasMore,
+                loadingMore: false,
+                loadMoreError: null,
+                updatedAt: response.updatedAt,
+                cached: Boolean(response.cached),
+                note: response.note ?? null,
+                authRequired: Boolean(response.authRequired),
+              }
+            })
+          },
+          onCover: ({ cardId, coverKind, coverUrl }) => {
+            if (id !== seq.current) return
+            setState((previous) => ({
+              ...previous,
+              cards: previous.cards.map((card) =>
+                card.id === cardId ? { ...card, coverKind, coverUrl } : card,
+              ),
+            }))
+          },
+          onDone: (meta) => {
+            if (id !== seq.current) return
+            setState((previous) => ({
+              ...previous,
+              loadingMore: false,
+              total: meta.total ?? previous.total,
+              hasMore: meta.hasMore ?? previous.hasMore,
+              updatedAt: meta.updatedAt ?? previous.updatedAt,
+            }))
+          },
+        },
+      )
     } catch (error: unknown) {
       if (id !== seq.current) return
       setState((previous) => ({
@@ -139,7 +201,10 @@ export function useDiscoverFeed(query: DiscoverQuery, enabled = true) {
     }
   }, [enabled, mode, windowKey, channel, language, search, state.status, state.hasMore, state.page])
 
-  const reload = useCallback(() => setTick((value) => value + 1), [])
+  const reload = useCallback(() => {
+    refreshPendingRef.current = true
+    setTick((value) => value + 1)
+  }, [])
 
   const result: DiscoverState = {
     ...state,

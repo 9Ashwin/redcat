@@ -3,6 +3,7 @@ import type {
   AIProvidersResponse,
   AppState,
   DailyDigest,
+  DiscoverCard,
   DiscoverMode,
   DiscoverResponse,
   DiscoverWindow,
@@ -19,6 +20,7 @@ import type {
   ReposResponse,
   UpdateState,
 } from "./types"
+import { consumeSSE } from "./sse"
 
 export type { AppState } from "./types"
 
@@ -152,6 +154,68 @@ export function fetchDiscover(params: DiscoverParams, signal?: AbortSignal): Pro
   return request<DiscoverResponse>(`/api/github/discover?${query.toString()}`, { signal })
 }
 
+export interface DiscoverStreamHandlers {
+  onSnapshot?: (response: DiscoverResponse) => void
+  onCard?: (card: DiscoverCard) => void
+  onCover?: (update: { cardId: string; coverKind: DiscoverCard["coverKind"]; coverUrl: string }) => void
+  onDone?: (meta: { total?: number; hasMore?: boolean; updatedAt?: string }) => void
+}
+
+export async function streamDiscover(
+  params: DiscoverParams,
+  handlers: DiscoverStreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  const query = new URLSearchParams({
+    mode: params.mode,
+    window: params.window,
+    language: params.language,
+    page: String(params.page),
+    limit: String(params.limit ?? 24),
+  })
+  if (params.mode === "home" && params.channel) query.set("channel", params.channel)
+  const search = params.search.trim()
+  if (search) query.set("q", search)
+  if (params.refresh) query.set("refresh", "1")
+
+  const headers: Record<string, string> = {}
+  if (apiToken) headers.Authorization = `Bearer ${apiToken}`
+
+  let streamError: ApiRequestError | null = null
+  await consumeSSE(
+    `/api/github/discover/stream?${query.toString()}`,
+    headers,
+    (ev) => {
+      try {
+        const parsed = JSON.parse(ev.data) as Record<string, unknown>
+        if (ev.event === "snapshot" && parsed.response) {
+          handlers.onSnapshot?.(parsed.response as DiscoverResponse)
+        } else if (ev.event === "card" && parsed.card) {
+          handlers.onCard?.(parsed.card as DiscoverCard)
+        } else if (ev.event === "cover" && typeof parsed.cardId === "string") {
+          handlers.onCover?.({
+            cardId: parsed.cardId,
+            coverKind: parsed.coverKind as DiscoverCard["coverKind"],
+            coverUrl: String(parsed.coverUrl ?? ""),
+          })
+        } else if (ev.event === "done") {
+          handlers.onDone?.(parsed as { total?: number; hasMore?: boolean; updatedAt?: string })
+        } else if (ev.event === "error") {
+          streamError = new ApiRequestError(
+            String(parsed.message ?? "Request failed"),
+            502,
+            String(parsed.code ?? "github_unavailable"),
+          )
+        }
+      } catch {
+        // Ignore malformed SSE frames.
+      }
+    },
+    signal,
+  )
+  if (streamError) throw streamError
+}
+
 function refreshQuery(refresh: boolean): string {
   return refresh ? "?refresh=1" : ""
 }
@@ -283,6 +347,55 @@ export function fetchAnalysis(
   if (description) params.set("description", description)
   if (refresh) params.set("refresh", "1")
   return request<GitHubAnalysis>(`/api/github/analysis?${params.toString()}`, { signal })
+}
+
+export interface AnalysisStreamHandlers {
+  onStatus?: (stage: string) => void
+  onPartial?: (partial: GitHubAnalysis) => void
+  onDone?: (analysis: GitHubAnalysis) => void
+}
+
+export async function streamAnalysis(
+  repo: string,
+  description: string,
+  refresh: boolean,
+  handlers: AnalysisStreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  const params = new URLSearchParams({ repo })
+  if (description) params.set("description", description)
+  if (refresh) params.set("refresh", "1")
+
+  const headers: Record<string, string> = {}
+  if (apiToken) headers.Authorization = `Bearer ${apiToken}`
+
+  let streamError: ApiRequestError | null = null
+  await consumeSSE(
+    `/api/github/analysis/stream?${params.toString()}`,
+    headers,
+    (ev) => {
+      try {
+        const parsed = JSON.parse(ev.data) as Record<string, unknown>
+        if (ev.event === "status" && typeof parsed.stage === "string") {
+          handlers.onStatus?.(parsed.stage)
+        } else if (ev.event === "partial" && parsed.partial) {
+          handlers.onPartial?.(parsed.partial as GitHubAnalysis)
+        } else if (ev.event === "done" && parsed.analysis) {
+          handlers.onDone?.(parsed.analysis as GitHubAnalysis)
+        } else if (ev.event === "error") {
+          streamError = new ApiRequestError(
+            String(parsed.message ?? "Request failed"),
+            502,
+            String(parsed.code ?? "github_unavailable"),
+          )
+        }
+      } catch {
+        // Ignore malformed SSE frames.
+      }
+    },
+    signal,
+  )
+  if (streamError) throw streamError
 }
 
 export function fetchAIProviders(): Promise<AIProvidersResponse> {

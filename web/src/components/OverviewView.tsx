@@ -18,7 +18,7 @@ import {
   Sparkles,
 } from "lucide-react"
 import { Button, IconButton, cn } from "@redcat/ui"
-import { fetchAIProviders, fetchDigest, fetchDigestArchive } from "../lib/api"
+import { fetchAIProviders, fetchDigest, fetchDigestArchive, mediaSrc } from "../lib/api"
 import { formatCompact, formatDateTime } from "../lib/format"
 import { useI18n } from "../i18n"
 import type {
@@ -215,9 +215,9 @@ export function OverviewView({
           >
             {authenticated ? (
               <div className="flex items-center gap-3">
-                {profile?.avatarUrl ? (
+                {mediaSrc(profile?.avatarUrl) ? (
                   <img
-                    src={profile.avatarUrl}
+                    src={mediaSrc(profile?.avatarUrl)}
                     alt=""
                     className="h-9 w-9 rounded-full bg-[var(--bg-subtle)] object-cover"
                   />

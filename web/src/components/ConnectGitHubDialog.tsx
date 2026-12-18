@@ -549,7 +549,7 @@ export function ConnectGitHubDialog({
             )
           ) : null}
 
-          {options?.deviceFlow && !showBrowser ? (
+          {options?.deviceFlow && mode === "device" ? (
             flow ? (
               <div className="space-y-4">
                 <div className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-center">

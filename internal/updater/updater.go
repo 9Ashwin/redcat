@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -192,10 +193,43 @@ func compareSemver(a, b semver) int {
 	if b.pre == "" {
 		return -1
 	}
-	if a.pre > b.pre {
+	return comparePrerelease(a.pre, b.pre)
+}
+
+func comparePrerelease(a, b string) int {
+	aParts := strings.Split(a, ".")
+	bParts := strings.Split(b, ".")
+	n := min(len(aParts), len(bParts))
+	for i := range n {
+		if aParts[i] == bParts[i] {
+			continue
+		}
+		aNum, aErr := strconv.Atoi(aParts[i])
+		bNum, bErr := strconv.Atoi(bParts[i])
+		switch {
+		case aErr == nil && bErr == nil:
+			if aNum > bNum {
+				return 1
+			}
+			return -1
+		case aErr == nil:
+			// SemVer 2.0.0: numeric identifiers always have lower precedence than non-numeric.
+			return -1
+		case bErr == nil:
+			return 1
+		case aParts[i] > bParts[i]:
+			return 1
+		default:
+			return -1
+		}
+	}
+	if len(aParts) > len(bParts) {
 		return 1
 	}
-	return -1
+	if len(aParts) < len(bParts) {
+		return -1
+	}
+	return 0
 }
 
 // IsNewer reports whether tag is a newer semver than current.
@@ -573,14 +607,39 @@ func (s *Service) installDarwin(ctx context.Context, dmgPath, version string) er
 		_ = os.RemoveAll(mountDir)
 		return errors.New("镜像中未找到有效的 redcat.app")
 	}
-	scriptPath := filepath.Join(os.TempDir(), fmt.Sprintf("redcat-apply-%d.sh", os.Getpid()))
-	script := buildDarwinApplyScript(os.Getpid(), targetApp, mountDir, dmgPath, scriptPath)
-	if err := os.WriteFile(scriptPath, []byte(script), 0o700); err != nil {
+	scriptFile, err := os.CreateTemp("", "redcat-apply-*.sh")
+	if err != nil {
 		_ = exec.CommandContext(ctx, "/usr/bin/hdiutil", "detach", "-quiet", mountDir).Run()
+		_ = os.RemoveAll(mountDir)
+		return err
+	}
+	scriptPath := scriptFile.Name()
+	script := buildDarwinApplyScript(os.Getpid(), targetApp, mountDir, dmgPath, scriptPath)
+	if err := scriptFile.Chmod(0o700); err != nil {
+		_ = scriptFile.Close()
+		_ = os.Remove(scriptPath)
+		_ = exec.CommandContext(ctx, "/usr/bin/hdiutil", "detach", "-quiet", mountDir).Run()
+		_ = os.RemoveAll(mountDir)
+		return err
+	}
+	if _, err := scriptFile.WriteString(script); err != nil {
+		_ = scriptFile.Close()
+		_ = os.Remove(scriptPath)
+		_ = exec.CommandContext(ctx, "/usr/bin/hdiutil", "detach", "-quiet", mountDir).Run()
+		_ = os.RemoveAll(mountDir)
+		return err
+	}
+	if err := scriptFile.Close(); err != nil {
+		_ = os.Remove(scriptPath)
+		_ = exec.CommandContext(ctx, "/usr/bin/hdiutil", "detach", "-quiet", mountDir).Run()
+		_ = os.RemoveAll(mountDir)
 		return err
 	}
 	cmd := exec.CommandContext(context.Background(), "/bin/sh", scriptPath)
 	if err := cmd.Start(); err != nil {
+		_ = os.Remove(scriptPath)
+		_ = exec.CommandContext(ctx, "/usr/bin/hdiutil", "detach", "-quiet", mountDir).Run()
+		_ = os.RemoveAll(mountDir)
 		return fmt.Errorf("启动更新脚本失败：%w", err)
 	}
 	go func() { _ = cmd.Wait() }()

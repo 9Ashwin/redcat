@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -59,6 +60,22 @@ func (s *Service) clearProfileCache() {
 		_ = os.Remove(filepath.Join(s.cacheDir, "profile.json"))
 	}
 	s.profileMu.Unlock()
+}
+
+func (s *Service) clearFollowingDiscoverCache() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadDiscoverDiskLocked()
+	changed := false
+	for key := range s.cache {
+		if strings.HasPrefix(key, ModeFollowing+"|") {
+			delete(s.cache, key)
+			changed = true
+		}
+	}
+	if changed {
+		s.writeDiscoverDiskLocked()
+	}
 }
 
 func cacheFilePath(dir, name string) string {
@@ -311,7 +328,9 @@ func (s *Service) refreshDiscover(ctx context.Context, key string, req DiscoverR
 	if err != nil {
 		return
 	}
-	s.cachePut(key, resp, now)
+	if shouldCacheDiscover(resp) {
+		s.cachePut(key, resp, now)
+	}
 }
 
 func (s *Service) beginRefresh(key string) bool {

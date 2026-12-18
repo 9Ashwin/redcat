@@ -67,7 +67,8 @@ type Service struct {
 	policy  PolicyWeights
 	window  Window
 
-	mu sync.Mutex
+	mu    sync.Mutex
+	runMu sync.Mutex
 }
 
 func NewService(generator ai.Generator, dir string) *Service {
@@ -159,12 +160,16 @@ func (s *Service) Run(ctx context.Context, date string, force bool) (Digest, err
 	if !validDate(date) {
 		return Digest{}, errors.New("日期格式应为 YYYY-MM-DD")
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
 	if !force {
-		if digest, ok, err := s.loadLocked(date); err != nil {
+		s.mu.Lock()
+		digest, ok, err := s.loadLocked(date)
+		s.mu.Unlock()
+		if err != nil {
 			return Digest{}, err
-		} else if ok {
+		}
+		if ok {
 			return digest, nil
 		}
 	}
@@ -197,10 +202,19 @@ func (s *Service) Run(ctx context.Context, date string, force bool) (Digest, err
 		items[i].Key = cmpOr(items[i].Key, canonicalKey(items[i]))
 	}
 
+	s.mu.Lock()
 	seen := BuildSeenIndex(s.dir, now, 7)
 	mem := LoadMemory(s.dir)
+	s.mu.Unlock()
+	// When regenerating the same date (e.g. after configuring AI on a degraded
+	// brief), do not treat items from that date's previous run as already seen.
+	for key, entry := range seen {
+		if entry.SeenAt == date {
+			delete(seen, key)
+		}
+	}
 	for key, entry := range mem.Seen {
-		if seenDaysAgo(entry.SeenAt, now) > 7 {
+		if entry.SeenAt == date || seenDaysAgo(entry.SeenAt, now) > 7 {
 			continue
 		}
 		if _, ok := seen[key]; !ok {
@@ -298,8 +312,10 @@ func (s *Service) Run(ctx context.Context, date string, force bool) (Digest, err
 	result.FreshRatio = freshRatio
 	result.Warnings = warnings
 	result.DurationMs = time.Since(started).Milliseconds()
+	s.mu.Lock()
 	if s.dir != "" {
 		if err := s.writeLocked(result); err != nil {
+			s.mu.Unlock()
 			return Digest{}, err
 		}
 	}
@@ -314,6 +330,7 @@ func (s *Service) Run(ctx context.Context, date string, force bool) (Digest, err
 	if err := SaveMemory(s.dir, mem); err != nil {
 		result.Warnings = append(result.Warnings, "记忆写入失败："+err.Error())
 	}
+	s.mu.Unlock()
 	return result, nil
 }
 

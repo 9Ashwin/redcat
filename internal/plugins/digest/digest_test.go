@@ -374,3 +374,31 @@ func TestGitHubAuthHeadersStayOnGitHubHosts(t *testing.T) {
 		t.Fatalf("token leaked to lookalike host: %+v", got)
 	}
 }
+
+func TestForceRegenerateDoesNotDedupeSameDay(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	svc := NewService(nil, dir)
+	svc.now = func() time.Time { return now }
+	svc.fetcher = fakeFetcher{items: sampleItems()}
+	svc.config = Config{ReviewEnabled: false, MinSelect: 4, MaxSelect: 4}
+
+	first, err := svc.Run(context.Background(), "2026-12-18", false)
+	if err != nil {
+		t.Fatalf("first Run: %v", err)
+	}
+	if len(first.Projects) != 4 {
+		t.Fatalf("first projects = %d", len(first.Projects))
+	}
+
+	second, err := svc.Run(context.Background(), "2026-12-18", true)
+	if err != nil {
+		t.Fatalf("force Run: %v", err)
+	}
+	if len(second.Projects) != 4 {
+		t.Fatalf("second projects = %d", len(second.Projects))
+	}
+	if second.Projects[0].URL != first.Projects[0].URL {
+		t.Errorf("force regenerate dropped same-day top item: got %q, want %q", second.Projects[0].URL, first.Projects[0].URL)
+	}
+}

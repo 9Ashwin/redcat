@@ -419,7 +419,8 @@ export default function App() {
   const handleAuthenticated = useCallback(() => {
     setConnectOpen(false)
     profileState.reload()
-  }, [profileState])
+    if (primary === "following") feed.reload()
+  }, [feed, primary, profileState])
 
   const handleLogoutGitHub = useCallback(() => {
     if (githubLoggingOut || !profile?.authenticated) return
@@ -462,6 +463,7 @@ export default function App() {
       profileState.reload()
       if (next.authenticated) {
         setConnectOpen(false)
+        if (primary === "following") feed.reload()
         toast(t("connect.useExistingSuccess"), { tone: "success" })
       } else {
         toast(t("connect.useExistingFailed"), { tone: "danger" })
@@ -469,7 +471,7 @@ export default function App() {
     } catch (err) {
       toast(formatError(err, t), { tone: "danger" })
     }
-  }, [persistState, profileState, t, toast])
+  }, [feed, persistState, primary, profileState, t, toast])
 
   const refreshActive = useCallback(() => {
     if (primary === "overview") {

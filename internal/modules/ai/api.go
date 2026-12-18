@@ -10,18 +10,16 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
-	"time"
 )
 
-var apiHTTPClient = &http.Client{Timeout: 65 * time.Second}
+// apiHTTPClient relies on the per-request context deadline set by
+// invokeWithTimeout so callers can opt into longer timeouts (e.g. 120s).
+var apiHTTPClient = &http.Client{}
 
 func invokeAPI(ctx context.Context, provider ProviderView, prompt string) (string, string, error) {
 	protocol := normalizeProtocol(provider.Protocol)
 	if !validProtocol(protocol) {
 		return "", "", fmt.Errorf("不支持的模型 API 协议：%s", protocol)
-	}
-	if protocol == "openai" {
-		return invokeOpenAICompatible(ctx, provider, prompt)
 	}
 	baseURL := strings.TrimRight(strings.TrimSpace(provider.BaseURL), "/")
 	model := strings.TrimSpace(provider.Model)
@@ -30,6 +28,9 @@ func invokeAPI(ctx context.Context, provider ProviderView, prompt string) (strin
 	}
 	if !strings.HasPrefix(baseURL, "https://") && !strings.HasPrefix(baseURL, "http://") {
 		return "", "", errors.New("API Base URL 需以 https:// 或 http:// 开头")
+	}
+	if protocol == "openai" {
+		return invokeOpenAICompatible(ctx, provider, prompt)
 	}
 	secret, err := keyringGet(secretService, secretPrefix+provider.ID)
 	if err != nil || strings.TrimSpace(secret) == "" {

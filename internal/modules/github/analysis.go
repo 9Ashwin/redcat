@@ -110,6 +110,7 @@ func (s *Service) Analyze(ctx context.Context, fullName, description string, ref
 	result.Cached = false
 
 	s.analysisMu.Lock()
+	s.loadAnalysisDiskLocked()
 	if s.analysisCache == nil {
 		s.analysisCache = make(map[string]analysisCacheEntry)
 	}

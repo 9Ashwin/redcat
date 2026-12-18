@@ -154,3 +154,76 @@ func TestSetAIEnabledSkipsAndClearsAnalysis(t *testing.T) {
 		t.Errorf("re-disabled analysis engine=%q calls=%d", disabledAgain.Engine, gen.calls)
 	}
 }
+
+func TestDiscoverDoesNotCacheAuthRequiredFollowing(t *testing.T) {
+	cacheDir := t.TempDir()
+	svc := New()
+	svc.SetCacheDir(cacheDir)
+	svc.token = ""
+	svc.useGhCLI = false
+	svc.userLoaded = true
+
+	first, err := svc.Discover(context.Background(), DiscoverRequest{Mode: ModeFollowing, Window: "24h"})
+	if err != nil {
+		t.Fatalf("Discover unauthenticated: %v", err)
+	}
+	if !first.AuthRequired {
+		t.Fatalf("expected AuthRequired=true, got %+v", first)
+	}
+
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/user":
+			_, _ = w.Write([]byte(`{"login":"alice"}`))
+		case "/users/alice/received_events":
+			_, _ = w.Write([]byte(`[]`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer api.Close()
+
+	svc.apiBase = api.URL
+	svc.client = api.Client()
+	svc.token = "test-token"
+	second, err := svc.Discover(context.Background(), DiscoverRequest{Mode: ModeFollowing, Window: "24h"})
+	if err != nil {
+		t.Fatalf("Discover authenticated: %v", err)
+	}
+	if second.AuthRequired || second.Cached {
+		t.Fatalf("expected fresh authenticated response, got %+v", second)
+	}
+}
+
+func TestColdStartRefreshPreservesDiskReadmeCache(t *testing.T) {
+	cacheDir := t.TempDir()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("# " + r.URL.Path + "\n"))
+	}))
+	defer api.Close()
+
+	first := New()
+	first.apiBase = api.URL
+	first.client = api.Client()
+	first.SetCacheDir(cacheDir)
+	if _, err := first.Readme(context.Background(), "acme/one", false); err != nil {
+		t.Fatalf("Readme acme/one: %v", err)
+	}
+
+	second := New()
+	second.apiBase = api.URL
+	second.client = api.Client()
+	second.SetCacheDir(cacheDir)
+	if _, err := second.Readme(context.Background(), "acme/two", true); err != nil {
+		t.Fatalf("Readme acme/two refresh: %v", err)
+	}
+
+	third := New()
+	third.apiBase = "http://127.0.0.1:1"
+	third.SetCacheDir(cacheDir)
+	cached, err := third.Readme(context.Background(), "acme/one", false)
+	if err != nil || !cached.Cached {
+		t.Fatalf("expected acme/one preserved on disk, got cached=%v err=%v", cached.Cached, err)
+	}
+}

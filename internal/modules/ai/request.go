@@ -30,6 +30,12 @@ type Generator interface {
 	Generate(ctx context.Context, req Request) (Result, error)
 }
 
+// Streamer is an optional interface implemented by generators that can emit
+// incremental text deltas as the model produces output.
+type Streamer interface {
+	GenerateStream(ctx context.Context, req Request, onDelta func(string)) (Result, error)
+}
+
 // JSONCompleter offers structured output on top of Generator. The boolean in
 // Request.JSON adds an explicit JSON-only instruction to the provider prompt.
 type JSONCompleter interface {

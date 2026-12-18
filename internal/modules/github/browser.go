@@ -307,6 +307,7 @@ func (s *Service) CompleteBrowserFlow(ctx context.Context, state, code, oauthErr
 	s.authSource = "keychain"
 	s.authMu.Unlock()
 	s.clearProfileCache()
+	s.clearFollowingDiscoverCache()
 	warning := ""
 	if err := keyringSet(keyringService, keyringUser, token); err != nil {
 		warning = "系统钥匙串不可用，登录仅在本次会话有效。"

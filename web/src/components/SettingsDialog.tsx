@@ -482,7 +482,12 @@ export function SettingsDialog({
                     {updateState?.releaseUrl ? (
                       <button
                         type="button"
-                        onClick={() => void openExternal(updateState.releaseUrl!)}
+                        onClick={() => {
+                          const target = updateState.releaseUrl!
+                          void openExternal(target).catch(() => {
+                            window.open(target, "_blank", "noopener,noreferrer")
+                          })
+                        }}
                         className="text-[var(--link)] hover:underline"
                       >
                         {t("settings.updateReleasePage")}

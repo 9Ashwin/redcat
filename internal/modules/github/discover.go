@@ -129,6 +129,7 @@ func (s *Service) discoverFollowing(ctx context.Context, req DiscoverRequest, no
 	}
 	wg.Wait()
 
+	wantLang := normalizedLanguage(req.Language)
 	cards := make([]Card, 0, len(candidates))
 	for i, candidate := range candidates {
 		item := items[i]
@@ -137,6 +138,9 @@ func (s *Service) discoverFollowing(ctx context.Context, req DiscoverRequest, no
 		}
 		card, ok := cardFromSearchItem(*item)
 		if !ok || !cardMatches(card, req.Search) {
+			continue
+		}
+		if wantLang != "all" && !strings.EqualFold(strings.TrimSpace(card.Language), wantLang) {
 			continue
 		}
 		card.Reason = candidate.reason

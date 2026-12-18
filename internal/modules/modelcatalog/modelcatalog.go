@@ -263,7 +263,9 @@ func (s *Service) load(ctx context.Context) (*snapshot, bool, error) {
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode == http.StatusNotModified && s.snapshot != nil {
 		s.fetched = now
-		s.snapshot.FetchedAt = now.UTC().Format(time.RFC3339)
+		updated := *s.snapshot
+		updated.FetchedAt = now.UTC().Format(time.RFC3339)
+		s.snapshot = &updated
 		s.writeDiskLocked()
 		return s.snapshot, false, nil
 	}

@@ -91,6 +91,7 @@ func (s *Service) Readme(ctx context.Context, fullName string, refresh bool) (Re
 		Truncated:  truncated,
 	}
 	s.readmeMu.Lock()
+	s.loadReadmeDiskLocked()
 	if s.readmeCache == nil {
 		s.readmeCache = make(map[string]readmeCacheEntry)
 	}

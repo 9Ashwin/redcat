@@ -27,6 +27,10 @@ func TestVersionComparison(t *testing.T) {
 		{"v0.3.0", "0.2.15", true},
 		{"v0.2.0", "0.2.0-rc.1", true},
 		{"v0.2.0-rc.1", "0.2.0", false},
+		{"v0.2.0-preview.10", "0.2.0-preview.2", true},
+		{"v0.2.0-preview.2", "0.2.0-preview.10", false},
+		{"v0.2.0-preview.1", "0.2.0-preview", true},
+		{"v0.2.0-alpha.beta", "0.2.0-alpha.1", true},
 		{"not-a-version", "0.2.0", false},
 	}
 	for _, tc := range cases {

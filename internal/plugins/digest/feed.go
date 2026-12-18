@@ -117,10 +117,10 @@ func fetchAllSources(ctx context.Context, client *http.Client, ep Endpoints, now
 	}{
 		{"HackerNews", fetchHackerNews, ep.HackerNews},
 		{"GitHub", func(ctx context.Context, client *http.Client, link string) ([]Item, error) {
-			return fetchGitHubSearchToken(ctx, client, link, token)
+			return fetchGitHubSearchToken(ctx, client, link, token, "GitHub")
 		}, ep.GitHubTrending},
 		{"GitHubNewRepos", func(ctx context.Context, client *http.Client, link string) ([]Item, error) {
-			return fetchGitHubSearchToken(ctx, client, link, token)
+			return fetchGitHubSearchToken(ctx, client, link, token, "GitHub New Repos")
 		}, ep.GitHubNewRepos},
 		{"HFPapers", fetchHFPapers, ep.HuggingFacePapers},
 		{"SimonWillison", fetchAtomFeed("Simon Willison"), ep.SimonWillisonAtom},
@@ -304,7 +304,10 @@ func fetchHackerNews(ctx context.Context, client *http.Client, link string) ([]I
 	return out, nil
 }
 
-func fetchGitHubSearchToken(ctx context.Context, client *http.Client, link, token string) ([]Item, error) {
+func fetchGitHubSearchToken(ctx context.Context, client *http.Client, link, token, sourceName string) ([]Item, error) {
+	if strings.TrimSpace(sourceName) == "" {
+		sourceName = "GitHub"
+	}
 	raw, err := httpGetBytesWithHeaders(ctx, client, link, githubAuthHeaders(link, token))
 	if err != nil {
 		return nil, err
@@ -333,7 +336,7 @@ func fetchGitHubSearchToken(ctx context.Context, client *http.Client, link, toke
 			meta += " · " + r.Language
 		}
 		out = append(out, Item{
-			Source:    "GitHub",
+			Source:    sourceName,
 			Kind:      "github",
 			Title:     r.FullName,
 			URL:       r.HTMLURL,

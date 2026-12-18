@@ -14,25 +14,38 @@ import (
 	"time"
 )
 
-func invokeWithTimeout(ctx context.Context, timeout time.Duration, provider ProviderView, prompt string) (string, string, error) {
+func invokeStreamWithTimeout(ctx context.Context, timeout time.Duration, provider ProviderView, prompt string, onDelta func(string)) (string, string, error) {
 	if timeout <= 0 {
 		timeout = invokeTimeout
 	}
 	tctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if provider.Kind == "api" {
+		if onDelta != nil {
+			return invokeAPIStream(tctx, provider, prompt, onDelta)
+		}
 		return invokeAPI(tctx, provider, prompt)
 	}
-	if provider.ID == ProviderClaude {
-		return invokeClaude(tctx, provider, prompt)
-	}
-	if provider.ID == ProviderOpenCode {
-		return invokeOpenCode(tctx, provider, prompt)
-	}
 	if provider.ID == ProviderAgy {
-		return invokeAgyACP(tctx, provider, prompt)
+		return invokeAgyACPStream(tctx, provider, prompt, onDelta)
 	}
-	return invokeCodex(tctx, provider, prompt)
+	var (
+		text  string
+		model string
+		err   error
+	)
+	switch provider.ID {
+	case ProviderClaude:
+		text, model, err = invokeClaude(tctx, provider, prompt)
+	case ProviderOpenCode:
+		text, model, err = invokeOpenCode(tctx, provider, prompt)
+	default:
+		text, model, err = invokeCodex(tctx, provider, prompt)
+	}
+	if err == nil && onDelta != nil && text != "" {
+		onDelta(text)
+	}
+	return text, model, err
 }
 
 var ansiEscapeRe = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)

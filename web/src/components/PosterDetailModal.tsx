@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react"
 import { Button, PosterCover, cn, useToast } from "@redcat/ui"
-import { fetchAnalysis, fetchReadme, mediaSrc } from "../lib/api"
+import { fetchReadme, mediaSrc, streamAnalysis } from "../lib/api"
 import { categoryLabel } from "../lib/display"
 import { formatCompact, formatNumber } from "../lib/format"
 import { formatError } from "../lib/errors"
@@ -109,6 +109,7 @@ function DetailSheet({
   const { locale, t } = useI18n()
   const [imageFailed, setImageFailed] = useState(false)
   const [analysis, setAnalysis] = useState<GitHubAnalysis | null>(null)
+  const [streamingAnalysis, setStreamingAnalysis] = useState<GitHubAnalysis | null>(null)
   const [analysisLoading, setAnalysisLoading] = useState(true)
   const [analysisError, setAnalysisError] = useState<unknown>(null)
   const [analysisNonce, setAnalysisNonce] = useState(0)
@@ -137,10 +138,24 @@ function DetailSheet({
     const controller = new AbortController()
     setAnalysisLoading(true)
     setAnalysisError(null)
-    fetchAnalysis(card.fullName, card.description ?? "", analysisNonce > 0, controller.signal)
-      .then((response) => {
-        if (!controller.signal.aborted) setAnalysis(response)
-      })
+    setStreamingAnalysis(null)
+    streamAnalysis(
+      card.fullName,
+      card.description ?? "",
+      analysisNonce > 0,
+      {
+        onPartial: (partial) => {
+          if (!controller.signal.aborted) setStreamingAnalysis(partial)
+        },
+        onDone: (response) => {
+          if (!controller.signal.aborted) {
+            setAnalysis(response)
+            setStreamingAnalysis(null)
+          }
+        },
+      },
+      controller.signal,
+    )
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
         setAnalysisError(error)
@@ -178,11 +193,13 @@ function DetailSheet({
     }
   }
 
+  const activeAnalysis = streamingAnalysis ?? analysis
+  const isStreaming = Boolean(streamingAnalysis) && analysisLoading
   const analysisErrorMessage = analysisError == null ? null : formatError(analysisError, t)
   const readmeErrorMessage = readmeError == null ? null : formatError(readmeError, t)
   const readmeText = readme ? softReadme(readme.text, t) : ""
-  const hashtags = card.topics.length > 0 ? card.topics.slice(0, 10) : (analysis?.tags ?? [])
-  const categoryText = analysis?.category || card.category
+  const hashtags = card.topics.length > 0 ? card.topics.slice(0, 10) : (activeAnalysis?.tags ?? [])
+  const categoryText = activeAnalysis?.category || card.category
   const displayCategory = categoryText ? categoryLabel(categoryText, t) : t("detail.otherCategory")
 
   return (
@@ -268,36 +285,42 @@ function DetailSheet({
 
           <div className="rc-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
             <h2 className="text-[18px] leading-[1.4] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]">
-              {analysis?.hookTitle || title}
+              {activeAnalysis?.hookTitle || title}
             </h2>
 
             <div className="space-y-2.5 text-[14px] leading-[1.65] text-[var(--ink-secondary)]">
-              {analysisLoading && !analysis ? (
+              {analysisLoading && !activeAnalysis ? (
                 <div className="space-y-2 py-1">
                   <div className="h-3.5 w-5/6 animate-pulse rounded bg-[var(--bg-subtle)]" />
                   <div className="h-3.5 w-3/4 animate-pulse rounded bg-[var(--bg-subtle)]" />
                   <div className="h-3.5 w-2/3 animate-pulse rounded bg-[var(--bg-subtle)]" />
                 </div>
-              ) : analysis ? (
+              ) : activeAnalysis ? (
                 <>
-                  <p className="text-[var(--ink-primary)]">{analysis.summary}</p>
-                  {analysis.intro ? <p>{analysis.intro}</p> : null}
-                  {analysis.features && analysis.features.length > 0 ? (
+                  {activeAnalysis.summary ? <p className="text-[var(--ink-primary)]">{activeAnalysis.summary}</p> : null}
+                  {activeAnalysis.intro ? <p>{activeAnalysis.intro}</p> : null}
+                  {activeAnalysis.features && activeAnalysis.features.length > 0 ? (
                     <ul className="space-y-1 text-[13.5px]">
-                      {analysis.features.map((feature) => (
-                        <li key={feature} className="flex gap-2">
+                      {activeAnalysis.features.map((feature, index) => (
+                        <li key={`${index}-${feature}`} className="flex gap-2">
                           <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-[var(--ink-muted)]" />
                           <span>{feature}</span>
                         </li>
                       ))}
                     </ul>
                   ) : null}
-                  {analysis.engine === "heuristic" ? (
+                  {isStreaming ? (
+                    <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--ink-muted)]">
+                      <LoaderCircle aria-hidden="true" className="h-3 w-3 animate-spin text-[var(--accent)]" />
+                      <span>{t("detail.analyzing")}</span>
+                    </div>
+                  ) : null}
+                  {!isStreaming && activeAnalysis.engine === "heuristic" ? (
                     <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--ink-muted)]">
                       <span>
-                        {analysis.degradedReason
-                          ? t("detail.heuristicFailed", { reason: analysis.degradedReason })
-                          : analysis.degraded
+                        {activeAnalysis.degradedReason
+                          ? t("detail.heuristicFailed", { reason: activeAnalysis.degradedReason })
+                          : activeAnalysis.degraded
                             ? t("detail.heuristicDegraded")
                             : t("detail.heuristic")}
                       </span>

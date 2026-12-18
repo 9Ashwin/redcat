@@ -185,6 +185,7 @@ func (s *Service) SetUseGhCLI(enabled bool) {
 	s.ghChecked = false
 	s.authMu.Unlock()
 	s.clearProfileCache()
+	s.clearFollowingDiscoverCache()
 }
 
 func readGhToken() string {
@@ -289,8 +290,20 @@ func (s *Service) Discover(ctx context.Context, req DiscoverRequest) (DiscoverRe
 		return DiscoverResponse{}, err
 	}
 
-	s.cachePut(key, resp, now)
+	if shouldCacheDiscover(resp) {
+		s.cachePut(key, resp, now)
+	}
 	return resp, nil
+}
+
+func shouldCacheDiscover(resp DiscoverResponse) bool {
+	if resp.AuthRequired {
+		return false
+	}
+	if resp.Mode == ModeFollowing && resp.Note != "" && len(resp.Cards) == 0 {
+		return false
+	}
+	return true
 }
 
 func (s *Service) fetchDiscover(ctx context.Context, req DiscoverRequest, now time.Time) (DiscoverResponse, error) {
