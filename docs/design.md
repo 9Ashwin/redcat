@@ -200,7 +200,8 @@ internal/host/       配置、本地 API、调度器、缓存、凭据、能力�
 internal/modules/    内置模块（github、rss、…）
 internal/plugins/    manifest、校验、子进程 supervisor、JSON-RPC
 pkg/pluginapi/       稳定的 wire 类型：Item、Query、Action、错误码（SDK 引用）
-web/                 React SPA
+web/                 React SPA（路由、数据获取、模块的前端逻辑）
+packages/ui/         @redcat/ui：纯展示设计系统（tokens + 原语 + 壳骨架 + feed 原语）
 examples/plugins/    插件样例
 docs/
 ```
@@ -269,11 +270,25 @@ docs/
 - 不把 Node / JS 运行时塞进桌面壳；不做 Cordis 式泛化事件/DI 内核。
 - 不为了「像插件系统」先造 17 个贡献点；v1 只有 sources、actions、settings 三项。
 
+### 5.7 `@redcat/ui`：一个纯展示的 UI 包
+
+`packages/ui`（包名 `@redcat/ui`）是和 `web/` 同一 pnpm workspace 的 React 19 + Tailwind v4 包，负责「长什么样、排版和交互手感」；**不负责数据**。设计原则与 `@whale/ui` 同型，但这里只服务 feed 风格的工作台。
+
+- **硬边界**：不 import API client、路由或领域 store；不出现 `/api/*`；不 `fetch`、不读写 `localStorage`、不订阅 SSE。只接收 props、发回调。数据获取、排序、查询组装、模块和状态都在 `web/`。
+- **包内四层**：
+  - `tokens.css` — 语义 token 的唯一真源：surface / ink / border、accent（redcat 的红）、语义状态色、radius、motion、类型与间距。默认 light + `data-theme="dark"`；组件里不许写死色值。
+  - 基础组件 — Button / IconButton、Input、SearchField、Badge / Tag、Tabs、Switch、Tooltip、Popover、Dialog / ConfirmModal、Toast、Skeleton、EmptyState、ScrollArea 等。
+  - `AppShellLayout` — 只提供命名 slot（rail / sidebar / topbar / content / detail drawer）的骨架，不内置路由。
+  - feed 原语 — `FeedMasonry`（按已知图片宽高定高，避免抖动）、`FeedCard`、`FeedMedia`、`StatRow`、`DetailDrawer`、`FilterBar`、`ChannelTabs`。把 Item 信封映射成 props 的活留给 `web/` 里的模块。
+  - 通用 hooks — `useTheme`（DOM 的 data-theme 映射）、`useKeybinding`、`useMediaQuery`；不属于这个包的 hook 不放进来。
+- **使用方式**（沿用本仓已验证的 workspace 约定）：`"@redcat/ui": "workspace:*"`；在 `web` 的 CSS 里 `@import "@redcat/ui/tokens.css";` 并让 Tailwind 扫描 `packages/ui/src` 源码；0.1 直接导出 TS 源码（内部包，不发 npm），先不增加构建步骤和 Storybook——用一个 dev-only playground 页面检查 light/dark、键盘与各状态。
+- **纪律**：共享原语先进 `packages/ui`；带业务语义的（Repo、Issue、频道等）留在 `web/` 的模块里。加一条架构测试/ESLint 规则守卫「`@redcat/ui` 零 API 导入、零硬编码色值」。键盘可达、焦点管理、`aria-*`、`prefers-reduced-motion` 与对比度是基础件的完成条件；Markdown 由 app 先 sanitize 再交给展示件。
+
 ## 6. 路线图
 
 | 版本 | 交付 | 完成标志 |
 |---|---|---|
-| **0.1 能刷** | MyGo 壳（WebView）+ host loopback + React SPA；GitHub 模块：瀑布流、详情、时间/语言/频道筛选、搜索、收藏、关注/最新；匿名可读；直连 GitHub API（不经 `gh` CLI）；本地缓存 + 图片代理；macOS、Windows 打包 | 两个平台各装一次，未登录也能刷；刷新和翻页不卡；断网有可读的错误态 |
+| **0.1 能刷** | MyGo 壳（WebView）+ host loopback + React SPA；`@redcat/ui` 的 tokens、原语、壳骨架与 feed 原语；GitHub 模块：瀑布流、详情、时间/语言/频道筛选、搜索、收藏、关注/最新；匿名可读；直连 GitHub API（不经 `gh` CLI）；本地缓存 + 图片代理；macOS、Windows 打包 | 两个平台各装一次，未登录也能刷；刷新和翻页不卡；断网有可读的错误态；组件里无硬编码色 |
 | **0.2 能改** | `workbench.yaml` + 页面/区块编辑器（增删、排序、选 source、schema 表单）；内置 RSS / 另一个小 Source 验证不是 GitHub 特例；页面导入导出；命令面板 | 不改代码就能拼出一个「AI 雷达」页；内置模块全部走同一个 Module 接口 |
 | **0.3 能插** | 外部数据源插件 API v1（[plugin-spec.md](plugin-spec.md)）：manifest 校验、子进程 supervisor、JSON-RPC、配置 schema、能力同意、失败隔离；示例 RSS 插件 + Go SDK + `redcat plugin check/test`；手动从文件夹安装 | 外部作者只看规范就能写一个 source 插件并通过一致性测试；装一个示例插件、关掉它，应用其余部分不受影响 |
 | **1.0 能发** | 签名 + 公证的 macOS 包、Windows 安装包、应用内更新；键盘导航与无障碍；崩溃/日志；发布页和贡献指南 | 第二个人能照文档从零写一个 source 插件；升级不丢配置与收藏 |
@@ -298,5 +313,5 @@ docs/
 - **GitHub 的主 logo 叫 Invertocat**（官方 SVG 的 viewBox 为 98×96）：一个近圆的实心盘（黑底版是黑盘），用负形切出一只白猫的尖耳、圆脸、肩线，以及左下方一根卷起的尾巴。官方 [Brand Toolkit · Logo](https://brand.github.com/foundations/logo) 说它和 wordmark 只应使用白、黑（少数情况灰/绿），不得改色、改形、加效果。
 - 更关键的是同一页的 Do-not 清单直接写了 **「Do not use any GitHub logo as the icon or logo for your … project」** 和 **「Do not modify the permitted GitHub logos」**；法务段说明 GITHUB、INVERTOCAT、OCTOCAT 是注册商标，OCTOCAT 设计受版权保护，未经书面许可不得改编或使用。**所以不能把它微调、改色成「小红猫」的图标。** 本仓库不收录任何 GitHub logo 文件，也不以它为设计底稿。
 - **Git 的 logo 是另一个东西**：[git-scm.com/community/logos](https://git-scm.com/community/logos)。作者 Jason Long，[CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/)；图形是旋转 45° 的圆角橙色菱形，里面是一条三节点分支（顶上一个节点，分成向右和向下两路），**不是猫**。该许可允许改写和商用（需署名）；我们只借「分支的节点和连线」这个抽象概念做自己的图形，不直接使用 Git 官方 logo。
-- **小红猫的 mark** 是为本项目原创设计的（详见 [assets/logo/](../assets/logo/)）：黑色猫头剪影 + 三节点分支胡须，可带一个很小的朱红点。生成方式、prompt 和版权说明都在该目录。
+- **redcat 的 mark** 由独立设计者制作，尚未落盘；交付位置 [`assets/logo/`](../assets/logo/)。它必须是原创的：可以取「红 + 圆 + 猫」的泛化方向，但不得使用或描摹 GitHub 的 Invertocat / Octocat，也不使用 Git 官方 logo。
 - 提到 GitHub 时只用普通文字链接；不用它的 logo 做应用图标、社交头像、装饰或「合作」暗示。README 注明 **Not affiliated with GitHub, Inc.**。

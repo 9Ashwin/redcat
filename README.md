@@ -1,10 +1,6 @@
-<p align="center">
-  <img src="assets/logo/mark-256.png" alt="redcat 小红猫" width="120" />
-</p>
+# redcat · 小红猫
 
-<h1 align="center">redcat · 小红猫</h1>
-
-<p align="center"><strong>一个可插件化的桌面 GitHub 工作台。先把「刷 GitHub」做到最好，再让每个人把它改成自己的工作台。</strong></p>
+**一个可插件化的桌面 GitHub 工作台。先把「刷 GitHub」做到最好，再让每个人把它改成自己的工作台。**
 
 > 状态：设计阶段，还没有可运行代码。设计与调研见 [docs/design.md](docs/design.md)。
 
@@ -34,4 +30,4 @@
 
 ---
 
-redcat is not affiliated with GitHub, Inc. GitHub, Invertocat and Octocat are trademarks of GitHub, Inc. The redcat mark is original artwork — see [assets/logo](assets/logo/).
+redcat is not affiliated with GitHub, Inc. GitHub, Invertocat and Octocat are trademarks of GitHub, Inc. Logo is being designed — see [assets/logo](assets/logo/).
