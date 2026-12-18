@@ -54,7 +54,7 @@
 - 模型提供商完整化：除 OpenCode CLI 与 OpenAI 兼容 API 外，新增 Anthropic Messages / Gemini 原生协议、`agy`（Antigravity）最小 ACP 客户端（真实已登录 agy 实测通过）、models.dev host 侧目录（ETag/TTL/32MiB/0600/stale，`/api/ai/catalog` + 设置页模型 datalist）。发现改为「只发现、不导入」，用户勾选导入/填写配置并保存后才启用；API Key 仍只进钥匙串。通用 AI 模块抽为 `internal/modules/ai`（`Request{Task, System, Prompt, Locale, JSON}`、`Generator` / `JSONCompleter` / `CompleteJSON`），GitHub 与 AI 日报只依赖窄接口。
 - 界面与 i18n：Vera 风格 zh/en 词表、类型化 key、占位符检查与硬编码 CJK 检查（515 keys）；UI 壳、总览、侧栏、发现流、详情弹窗、登录/模型设置、AI 日报、命令面板全部双语；locale 持久化到 host state；总览英文截图。默认 Editorial Red `#ed0242` 在浅/深色与折角/按钮/下划线/角标一致；新增自定义配色弹窗（6 预设 + 任意 hex + 对比色 + host state 持久化）。
 - 文档与贡献：`packages/ui/DESIGN.md`、English `AGENTS.md`、English `CONTRIBUTING.md`、社区/安全/支持/维护者/CHANGELOG、Issue/PR 模板、Dependabot、`docs/plugin-authoring.md` 与 `.agents/skills/{redcat-plugin,redcat-ui,redcat-ai-provider}`。README/README.en 换成含总览、**打开的 GitHub 详情弹窗**、模型设置、AI 日报、英文界面的实机截图。
-- 已验证：`make check` 级别命令（typecheck、ESLint + i18n check、web build、gofmt、Go tests、golangci-lint、host build）通过；`/api/ai/catalog?protocol=anthropic` 返回 models.dev 16 个 Anthropic 模型；AI 日报经 agy 真实生成并存档；详情弹窗经 agy 真实 AI 速读；自定义配色经浏览器设置靛蓝 → 重载仍保持 → 恢复默认验证；中英切换验证。Windows 实机、外部云 API 真实调用与完整浏览器自动化回归仍未验证。
+- 已验证：`make check` 级别命令（typecheck、ESLint + i18n check、web build、gofmt、Go tests、golangci-lint、host build）通过；`/api/ai/catalog?source=anthropic` 按供应商返回 models.dev 模型列表；AI 日报经 agy 真实生成并存档；详情弹窗经 agy 真实 AI 速读；自定义配色经浏览器设置靛蓝 → 重载仍保持 → 恢复默认验证；中英切换验证。Windows 实机、外部云 API 真实调用与完整浏览器自动化回归仍未验证。
 - 仍未落地：「一切皆插件」的动态前端页面 loader、外部可执行插件 runtime（0.3 草案）、完整 Markdown README 渲染、GitHub 写操作、GitHub/AI 日报的 AI 输出按 locale 切换（当前 host prompt 仍为中文）、Windows 实机验证与签名/公证。
 
 - 外部数据源插件 runtime（manifest、supervisor、JSON-RPC、能力同意）；规范草案已在 `spec/v1/`。

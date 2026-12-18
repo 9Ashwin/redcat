@@ -26,6 +26,7 @@ import (
 	"github.com/9Ashwin/redcat/internal/plugins"
 	"github.com/9Ashwin/redcat/internal/plugins/digest"
 	ghplugin "github.com/9Ashwin/redcat/internal/plugins/github"
+	"github.com/9Ashwin/redcat/internal/updater"
 )
 
 const Version = "0.2.0"
@@ -48,6 +49,12 @@ type MediaFetcher interface {
 	FetchMedia(context.Context, string) (gh.MediaResult, error)
 }
 
+// Starrer is implemented by the real GitHub service; lightweight test doubles
+// may omit it and receive 501 from the star endpoint.
+type Starrer interface {
+	SetStar(context.Context, string, bool) error
+}
+
 type Authenticator interface {
 	AuthOptions() gh.AuthOptions
 	StartDeviceFlow(context.Context, bool) (gh.DeviceCode, error)
@@ -63,6 +70,10 @@ type oauthClientIDSetter interface {
 
 type ghCLIToggle interface {
 	SetUseGhCLI(bool)
+}
+
+type aiToggle interface {
+	SetAIEnabled(bool)
 }
 
 // browserOAuth is implemented by the real GitHub service; lightweight test
@@ -88,6 +99,7 @@ type Options struct {
 	AI       *ai.Manager
 	Digest   *digest.Service
 	Catalog  *modelcatalog.Service
+	Updates  *updater.Service
 	State    *StateStore
 	Static   fs.FS
 	Token    string
@@ -101,10 +113,12 @@ type Server struct {
 	personal     Personal
 	media        MediaFetcher
 	auth         Authenticator
+	starrer      Starrer
 	analyst      Analyst
 	ai           *ai.Manager
 	digest       *digest.Service
 	catalog      *modelcatalog.Service
+	updates      *updater.Service
 	state        *StateStore
 	static       fs.FS
 	token        string
@@ -131,13 +145,25 @@ func New(opts Options) *Server {
 			analyst = candidate
 		}
 	}
+	var starrer Starrer
+	if candidate, ok := opts.Github.(Starrer); ok {
+		starrer = candidate
+	} else if candidate, ok := opts.Personal.(Starrer); ok {
+		starrer = candidate
+	}
+	updates := opts.Updates
+	if updates == nil {
+		updates = updater.NewService(Version)
+	}
 	s := &Server{
 		github: opts.Github, personal: opts.Personal, media: media, auth: opts.Auth,
-		analyst: analyst, ai: aiManager, digest: opts.Digest, catalog: opts.Catalog, state: state, static: opts.Static, token: opts.Token, callbackBase: strings.TrimRight(opts.CallbackBase, "/"),
+		starrer: starrer,
+		analyst: analyst, ai: aiManager, digest: opts.Digest, catalog: opts.Catalog, updates: updates, state: state, static: opts.Static, token: opts.Token, callbackBase: strings.TrimRight(opts.CallbackBase, "/"),
 	}
 	if loaded, err := state.Load(); err == nil {
 		s.applyOAuthClientID(loaded.GitHubClientID)
 		s.applyGhCLI(!loaded.GitHubDisableGhCli)
+		s.applyGitHubAI(!loaded.GitHubDisableAI)
 	}
 
 	mux := http.NewServeMux()
@@ -149,6 +175,9 @@ func New(opts Options) *Server {
 	mux.HandleFunc("PUT /api/ai/providers", s.handleAIProvidersUpdate)
 	mux.HandleFunc("GET /api/ai/catalog", s.handleAICatalog)
 	mux.HandleFunc("GET /api/plugins", s.handlePlugins)
+	mux.HandleFunc("GET /api/updates/status", s.handleUpdateStatus)
+	mux.HandleFunc("POST /api/updates/check", s.handleUpdateCheck)
+	mux.HandleFunc("POST /api/updates/apply", s.handleUpdateApply)
 	mux.HandleFunc("/", s.handleStatic)
 	s.installPlugins(mux)
 
@@ -205,6 +234,7 @@ func (s *Server) registerGitHubPluginRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/github/auth/logout", s.handleAuthLogout)
 	mux.HandleFunc("GET /api/github/readme", s.handleReadme)
 	mux.HandleFunc("GET /api/github/analysis", s.handleAnalysis)
+	mux.HandleFunc("POST /api/github/star", s.handleStar)
 }
 
 // registerDigestPluginRoutes mounts the built-in AI daily digest feature plugin.
@@ -212,6 +242,7 @@ func (s *Server) registerDigestPluginRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/plugins/digest", s.handleDigestGet)
 	mux.HandleFunc("POST /api/plugins/digest/run", s.handleDigestRun)
 	mux.HandleFunc("GET /api/plugins/digest/archive", s.handleDigestArchive)
+	mux.HandleFunc("GET /api/plugins/digest/weekly", s.handleDigestWeekly)
 }
 
 func (s *Server) Handler() http.Handler {
@@ -313,6 +344,7 @@ func (s *Server) handlePutState(w http.ResponseWriter, r *http.Request) {
 	}
 	s.applyOAuthClientID(state.GitHubClientID)
 	s.applyGhCLI(!state.GitHubDisableGhCli)
+	s.applyGitHubAI(!state.GitHubDisableAI)
 	writeJSON(w, http.StatusOK, state)
 }
 
@@ -325,6 +357,16 @@ func (s *Server) applyOAuthClientID(clientID string) {
 func (s *Server) applyGhCLI(enabled bool) {
 	if setter, ok := s.auth.(ghCLIToggle); ok {
 		setter.SetUseGhCLI(enabled)
+	}
+}
+
+func (s *Server) applyGitHubAI(enabled bool) {
+	if toggle, ok := s.github.(aiToggle); ok {
+		toggle.SetAIEnabled(enabled)
+		return
+	}
+	if toggle, ok := s.personal.(aiToggle); ok {
+		toggle.SetAIEnabled(enabled)
 	}
 }
 
@@ -429,6 +471,37 @@ func (s *Server) personalReady(w http.ResponseWriter) bool {
 
 func refreshRequested(r *http.Request) bool {
 	return r.URL.Query().Get("refresh") == "1"
+}
+
+func (s *Server) handleStar(w http.ResponseWriter, r *http.Request) {
+	if s.starrer == nil {
+		writeError(w, http.StatusNotImplemented, "github_auth_unavailable", "GitHub Star 服务不可用")
+		return
+	}
+	var body struct {
+		Repo    string `json:"repo"`
+		Starred bool   `json:"starred"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_body", "请求体不是有效的 JSON")
+		return
+	}
+	repo := strings.TrimSpace(body.Repo)
+	if repo == "" {
+		writeError(w, http.StatusBadRequest, "missing_repo", "缺少仓库名")
+		return
+	}
+	if !gh.ValidRepo(repo) {
+		writeError(w, http.StatusBadRequest, "invalid_request", "仓库名格式应为 owner/name")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	if err := s.starrer.SetStar(ctx, repo, body.Starred); err != nil {
+		writeGitHubError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"repo": repo, "starred": body.Starred})
 }
 
 func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
@@ -859,14 +932,23 @@ func (s *Server) handleAICatalog(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "catalog_unavailable", "模型目录服务未初始化")
 		return
 	}
-	protocol := strings.TrimSpace(r.URL.Query().Get("protocol"))
-	if protocol == "" {
-		protocol = "openai"
-	}
+	source := strings.TrimSpace(r.URL.Query().Get("source"))
 	ctx, cancel := context.WithTimeout(r.Context(), 18*time.Second)
 	defer cancel()
-	response, err := s.catalog.Provider(ctx, protocol)
+	var (
+		response modelcatalog.Response
+		err      error
+	)
+	if source == "" {
+		response, err = s.catalog.Providers(ctx)
+	} else {
+		response, err = s.catalog.Provider(ctx, source)
+	}
 	if err != nil {
+		if errors.Is(err, modelcatalog.ErrProviderNotFound) {
+			writeError(w, http.StatusNotFound, "catalog_provider_not_found", err.Error())
+			return
+		}
 		writeError(w, http.StatusBadGateway, "catalog_unavailable", err.Error())
 		return
 	}
@@ -877,6 +959,30 @@ func (s *Server) handlePlugins(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"plugins": s.pluginManifests(),
 	})
+}
+
+func (s *Server) handleUpdateStatus(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, s.updates.Status())
+}
+
+func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+	defer cancel()
+	state, err := s.updates.Check(ctx)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "update_check_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
+}
+
+func (s *Server) handleUpdateApply(w http.ResponseWriter, _ *http.Request) {
+	state, err := s.updates.Apply()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "update_apply_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
 }
 
 func (s *Server) handleDigestGet(w http.ResponseWriter, r *http.Request) {
@@ -942,6 +1048,28 @@ func (s *Server) handleDigestArchive(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": entries})
+}
+
+func (s *Server) handleDigestWeekly(w http.ResponseWriter, r *http.Request) {
+	if s.digest == nil {
+		writeError(w, http.StatusServiceUnavailable, "digest_unavailable", "AI 日报插件未初始化")
+		return
+	}
+	days := 7
+	if raw := strings.TrimSpace(r.URL.Query().Get("days")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 || parsed > 30 {
+			writeError(w, http.StatusBadRequest, "invalid_digest_request", "days 必须在 1 到 30 之间")
+			return
+		}
+		days = parsed
+	}
+	response, err := s.digest.Weekly(days)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "digest_archive_failed", "读取 AI 日报周报失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
 func writeGitHubError(w http.ResponseWriter, err error) {

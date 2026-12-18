@@ -19,6 +19,7 @@ import (
 	gh "github.com/9Ashwin/redcat/internal/modules/github"
 	"github.com/9Ashwin/redcat/internal/modules/modelcatalog"
 	"github.com/9Ashwin/redcat/internal/plugins/digest"
+	"github.com/9Ashwin/redcat/internal/updater"
 )
 
 type StartOptions struct {
@@ -33,6 +34,7 @@ type StartOptions struct {
 	AI       *ai.Manager
 	Digest   *digest.Service
 	Catalog  *modelcatalog.Service
+	Updates  *updater.Service
 	State    *StateStore
 }
 
@@ -61,6 +63,7 @@ func Start(opts StartOptions) (*Running, error) {
 	if opts.Github == nil && opts.Personal == nil {
 		service := gh.New()
 		service.SetAI(opts.AI)
+		service.SetCacheDir(filepath.Join(DefaultStateDir(), "cache", "github"))
 		opts.Github = service
 		opts.Personal = service
 		opts.Auth = service
@@ -74,6 +77,9 @@ func Start(opts StartOptions) (*Running, error) {
 	}
 	if opts.Catalog == nil {
 		opts.Catalog = modelcatalog.NewService(filepath.Join(DefaultStateDir(), "cache"))
+	}
+	if opts.Updates == nil {
+		opts.Updates = updater.NewService(Version)
 	}
 	addr := opts.Addr
 	if addr == "" {
@@ -94,6 +100,7 @@ func Start(opts StartOptions) (*Running, error) {
 		AI:           opts.AI,
 		Digest:       opts.Digest,
 		Catalog:      opts.Catalog,
+		Updates:      opts.Updates,
 		State:        opts.State,
 		Static:       opts.Static,
 		Token:        opts.Token,

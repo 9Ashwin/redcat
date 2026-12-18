@@ -47,10 +47,17 @@ export function LocalizedPosterCard({
   bookmarked = false,
   focused = false,
   index,
+  starred = false,
+  starring = false,
   onOpen,
   onBookmark,
+  onStar,
   formatCount,
-}: PosterCardProps) {
+}: PosterCardProps & {
+  starred?: boolean
+  starring?: boolean
+  onStar?: () => void
+}) {
   const { locale, t } = useI18n()
   const [imageFailed, setImageFailed] = useState(false)
   const [lastCover, setLastCover] = useState(coverUrl)
@@ -169,13 +176,35 @@ export function LocalizedPosterCard({
             <OwnerAvatar owner={owner} url={ownerAvatarUrl} />
             <span className="truncate">{owner}</span>
           </div>
-          <span
-            className="rc-tabular flex shrink-0 items-center gap-1"
-            title={t("detail.starsTitle", { count: formatNumber(stars, locale) })}
-          >
-            <Heart aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-            {formatCardCount(stars)}
-          </span>
+          {onStar ? (
+            <button
+              type="button"
+              aria-pressed={starred}
+              aria-label={starred ? t("card.unstar", { repo: fullName }) : t("card.star", { repo: fullName })}
+              title={starred ? t("card.starredTitle") : t("card.starTitle")}
+              disabled={starring}
+              onClick={(event) => {
+                event.stopPropagation()
+                onStar()
+              }}
+              className="rc-transition rc-tabular -mx-1 flex shrink-0 items-center gap-1 rounded-full px-1 hover:text-[var(--ink-primary)] disabled:opacity-60"
+            >
+              <Heart
+                aria-hidden="true"
+                className={cn("h-3.5 w-3.5", starred && "fill-[var(--accent)] text-[var(--accent)]")}
+                strokeWidth={1.75}
+              />
+              {formatCardCount(stars)}
+            </button>
+          ) : (
+            <span
+              className="rc-tabular flex shrink-0 items-center gap-1"
+              title={t("detail.starsTitle", { count: formatNumber(stars, locale) })}
+            >
+              <Heart aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+              {formatCardCount(stars)}
+            </span>
+          )}
         </div>
       </div>
     </article>

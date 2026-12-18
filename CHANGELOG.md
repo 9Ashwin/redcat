@@ -9,6 +9,26 @@ Semantic Versioning once 1.0 is reached. Dates use the maintainer's local time
 
 Preview notes for changes after the stable 0.2.0 release; pushes to `main` publish `v0.2.<run_number>` pre-releases.
 
+### Added
+
+- Model API settings are now provider-first using models.dev: pick a model provider (searchable list, e.g. Anthropic, OpenAI, Google, DeepSeek, OpenRouter…) and redcat fills the protocol, Base URL and API-key env hint, then lists that provider's models (deprecated/non-chat/embedding models filtered). A custom option keeps manual protocol/Base URL entry. The selected provider ID is persisted as `catalogSource`.
+- Heart/star controls on GitHub feed cards, the detail dialog and AI Digest highlights now toggle the real GitHub star for the signed-in user (`POST /api/github/star` → `PUT`/`DELETE /user/starred/{owner}/{repo}`) and turn accent red while starred; unauthenticated clicks open the GitHub sign-in dialog.
+- Persistent GitHub host caches under `DefaultStateDir()/cache/github/` for discover feeds (15-minute TTL, stale-while-revalidate background refresh, error fallback), README, AI analysis and profile; caches survive restarts so the first screen is served from disk without refetching, and caches are invalidated on GitHub AI toggle, auth changes and logout.
+- GitHub AI switch (`githubDisableAI` in `state.json`, Settings → AI): disables model-backed repo analysis while keeping heuristic summaries and leaving AI Digest untouched; runtime toggle clears cached AI analyses.
+- Check & one-click update (Settings → Workspace, Firefly-style): silent startup and manual GitHub Releases check (semver comparison incl. preview builds), SHA-256 verification against `SHA256SUMS.txt`, macOS DMG mount + atomic app replacement with rollback and automatic relaunch; `/api/updates/status|check|apply` routes with injectable installer for tests.
+- AI Digest parity additions: `GET /api/plugins/digest/weekly` aggregates trailing 7-day tags/dates; DigestView shows 本周主题 chips (jump to latest issue), per-issue keyword filter, and a Star button on each highlight.
+
+### Changed
+
+- GitHub settings no longer show the manual "Use gh CLI sign-in" checkbox; local `gh` credentials are used automatically unless the user explicitly signed out, and "Use existing local auth" re-enables them.
+
+### Fixed
+
+- `gh` CLI tokens are now found when redcat is launched from Finder/Dock, where PATH omits Homebrew and user bin directories (adds `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin` and similar fallbacks).
+- Toasts now render above modal dialogs (`z-[100]`), so errors such as a failed "Use existing local auth" are readable instead of blurred behind the overlay.
+- AI Digest now automatically regenerates after model provider settings are saved when today's archived digest is the rule-based fallback, instead of leaving the stale "no AI model configured" digest on screen; the fallback banner also offers a direct regenerate action.
+- Degraded AI Digests now record and display the actual AI failure reason (`degradedReason`) rather than always claiming no model was configured.
+
 ## [0.2.0] — 2026-12-18
 
 First stable 0.2 release. Published assets: macOS universal DMG, Windows amd64/arm64 installers, `SHA256SUMS.txt`.

@@ -53,17 +53,18 @@
 
 ### 工作台壳子
 - **一切入口从工作台开始**：左侧顶层是「工作台」插件切换器（总览 / GitHub / AI 日报），选中 GitHub 才显示 GitHub 的首页、关注、最新、收藏与个人区二级导航；AI 日报只显示自己的页面。
-- **设置入口**：侧栏底部只保留一个「设置」与版本号；主题（浅色/深色）、语言（中文/EN）、配色方案、模型提供商与「刷新当前页面」都在设置弹窗里，`⌘K` 命令面板仍可直接调用。
+- **设置入口**：侧栏底部只保留一个「设置」与版本号；主题（浅色/深色）、语言（中文/EN）、配色方案、模型提供商、GitHub AI 开关、检查更新 / 一键更新与「刷新当前页面」都在设置弹窗里，`⌘K` 命令面板仍可直接调用。
 - **总览面板**：账号连接状态、未读通知与收藏数、模型提供商可用数 / 首选 / 已发现列表、今日 AI 日报摘要、工作区插件卡片、常用入口；`⌘1` / `Ctrl+1` 或命令面板可回到总览，刷新会同时刷新各数据源。
 - **默认配色 Editorial Red `#ed0242`**（暖纸浅色底 + 白色内容面 + 深色同级），与参考视觉完全一致；折角收藏、未读角标、激活下划线、主按钮和 AI 日报重点标记统一使用同一红色。支持 **自定义配色**（设置 → 配色方案：6 个预设 + 任意 `#rrggbb` 颜色，自动计算按钮上的深浅文字），保存在 host `state.json`，重启保持，随时恢复默认。
 - **整套色板轮转**：选非默认配色时，不只换主强调色——暖纸画布、卡片表面、边框、主/次/弱文字、链接、五套文字海报（Notes 等）和荧光笔高亮都按所选色相重新派生，浅色与深色分别生成合适明度；圆角与排版不变。默认绯红不派生，保留原暖纸 tokens。颜色保存在 host `state.json`，重启保持，恢复默认会清除所有内联覆写。
 - **中英双语**：`zh` / `en` 词表类型化、`{name}` 插值、缺失回退；URL `?lang=zh|en` 可覆盖，持久化到 host state；统一收进侧栏「设置」与命令面板。数字/时间按 locale 使用 `Intl` / 本地化格式，`web/scripts/check-i18n.mjs` 检查 key/占位符一致与硬编码 CJK。
 
 ### GitHub 插件
-- **GitHub 登录设置**（设置 → GitHub）：账号行显示 `@login · 来源`（钥匙串 / gh CLI / 环境变量）、OAuth Client ID（公共标识，可存 `state.json`；留空回退 `REDCAT_GITHUB_CLIENT_ID`）、OAuth Client Secret（**只写，只存系统钥匙串，不写 `state.json`、不回显**）、「使用 gh CLI 自动登录」开关与「退出登录」。退出登录会清除钥匙串令牌并关闭 `gh` 兜底（持久化到 `state.json`），环境变量令牌则标注应用内不可退出。
+- **GitHub 登录设置**（设置 → GitHub）：账号行显示 `@login · 来源`（钥匙串 / gh CLI / 环境变量）、OAuth Client ID（公共标识，可存 `state.json`；留空回退 `REDCAT_GITHUB_CLIENT_ID`）、OAuth Client Secret（**只写，只存系统钥匙串，不写 `state.json`、不回显**）与「退出登录」。本地 `gh` 登录自动检测并使用（含 `/opt/homebrew/bin`、`~/.local/bin` 等 GUI PATH 外兜底，无需手动勾选开关）；退出登录会清除钥匙串令牌并关闭 `gh` 兜底（持久化到 `state.json`），「使用本机已有认证」可重新启用；环境变量令牌则标注应用内不可退出。
 - **登录方式**：默认用 **验证码登录（Device Flow）**——首次连接弹窗内给出「3 步向导」：一键打开 GitHub 创建 OAuth App 页，列出可复制的 `Application name / Homepage URL / Redirect URI` 和「勾 Enable Device Flow；取消 Expire user access tokens」；粘贴 **Client ID** → 「保存并获取验证码」→ GitHub 输入验证码即登录。**不需要 Client Secret**。
 - **浏览器一键授权（可选，自用本地模式）**：在向导里展开「浏览器一键授权（可选）」，填入自己 OAuth App 的 **Client Secret**（只写，只存系统钥匙串，不写 `state.json`、不回显）并保存后，登录弹窗可切换到「在浏览器中授权 GitHub」——点按钮 → 系统浏览器 GitHub 授权页 → 点 **Authorize** → 自动回到 redcat。OAuth App 的 Redirect URI 设为 `http://127.0.0.1/`（host 用随机 loopback 端口，GitHub 允许 loopback 端口不同）；Authorization Code + PKCE(S256) + `state` 防重放。公开分发仍建议默认 Device Flow 或自有 OAuth relay，不建议把公共应用的唯一 Secret 打包分发。
-- **发现流**：暖纸画布、208px 侧栏、居中胶囊搜索、`24h / 3d / 7d` 时间窗与语言筛选、首页频道下划线、四列瀑布流、图片封面或五套文字海报（薰衣草 / 奶油 / 薄荷 / 天空 / Notes）、爱心 Star 计数、`+N` 胶囊、折角收藏。
+- **发现流**：暖纸画布、208px 侧栏、居中胶囊搜索、`24h / 3d / 7d` 时间窗与语言筛选、首页频道下划线、四列瀑布流、图片封面或五套文字海报（薰衣草 / 奶油 / 薄荷 / 天空 / Notes）、可点击的爱心 Star 按钮（真实 Star / 取消 Star，点亮变红）、`+N` 胶囊、折角收藏。发现流 / README / AI 速读 / profile 均有本机持久缓存（`DefaultStateDir()/cache/github/`，15 分钟新鲜期 + 过期先显示再后台刷新 + 失败回退），重启后首屏直接读缓存不再每次拉取。
+- **GitHub AI 开关**（设置 → AI）：可关闭 GitHub 插件的大模型功能；关闭后详情页只显示本地规则速读，不调用模型，AI 日报不受影响。
 - **详情弹窗**：桌面 `height: min(760px, calc(100dvh - 7.5rem))`，左视觉舞台 + 右 440px 内容列，左上悬浮关闭，固定底栏在 1440×900 与 1280×700 均留在视口内。AI 速读标题/摘要/亮点/标签 + README 纯文本 + 收藏 / 复制链接 / 外开。
 - **个人区**：通知（未读与全部已读）、待审 PR、我的 PR、指派 Issue、仓库；GitHub OAuth Device Flow 登录，token 仅进 host 系统钥匙串，支持 `GITHUB_TOKEN` / `gh auth token` 兜底；可选 `repo` 权限。
 - **本地优先**：主题、频道、时间窗、语言、locale、收藏、自定义强调色、AI 配置保存在 host `state.json` / `ai-providers.json`（原子写、`0600`）；页面不把业务状态放 localStorage。
@@ -72,6 +73,8 @@
 - 作为第一方功能插件注册 manifest 与路由，出现在工作台插件切换器、总览与命令面板，路由 `/api/plugins/digest*`。
 - 从过去 24 小时 GitHub 发现候选中生成中文日报：标题、摘要、开场、4–8 条精选（短标题 + 推荐语 + 理由）、标签；AI 失败时降级为规则榜单并标注。
 - 按日期存档到 `DefaultStateDir()/plugins/digest/digests/<date>.json`，支持历史日报、重新生成与「今日精选」；当前 `agy`（Antigravity ACP）已实测生成。
+- 参考 Whale 日报补齐：**本周主题**（聚合近 7 天标签与收录日期，点击跳转对应期号）、**本期关键词筛选**、精选卡片可点击 **Star**、规则降级原因展示与保存模型配置后的自动重建。
+- **检查更新与一键更新**（设置 → 工作区）：启动后静默检查 + 手动检查 GitHub Releases（支持预览版），展示版本与更新说明；macOS 一键下载 DMG、校验 `SHA256SUMS.txt` 后原子替换并重启（与 Firefly 相同的备份 / 回滚 / 清隔离流程），非安装版或 Windows 提示前往发布页。
 
 ### 通用 AI 模块（不只给 GitHub 用）
 业务功能只依赖 `internal/modules/ai` 的 `ai.Generator`（自由文本）或 `ai.JSONCompleter` / `ai.CompleteJSON`（结构化 JSON），传 `ai.Request{Task, System, Prompt, Locale, JSON}`；prompt 组装、provider 首选与回退、凭据、协议、超时与错误分类都由模块处理。详见 [docs/plugin-authoring.md](docs/plugin-authoring.md) 与 [.agents/skills/redcat-plugin/SKILL.md](.agents/skills/redcat-plugin/SKILL.md)。
@@ -84,7 +87,7 @@
 - **模型 API 提供商**（`GET/PUT /api/ai/providers`，配置保存于 host，Key 只进系统钥匙串）：
   - 协议：**OpenAI 兼容 Chat Completions**、**Anthropic Messages**（`x-api-key` + `anthropic-version: 2023-06-01`）、**Google Gemini `generateContent`**（`x-goog-api-key`）。
   - 可配 Base URL（选协议自动填默认值）、模型、API Key（只写，不回显）、自定义请求头（每行 `Name: Value`，最多 20 个；可覆盖默认 Authorization）。
-  - **models.dev 目录**：host 侧拉取 `https://models.dev/api.json`（客户端不能传 URL），ETag 复用、30 分钟 TTL、32 MiB 上限、按协议归一化与排序、`0600` 磁盘快照、过期回退；`GET /api/ai/catalog?protocol=openai|anthropic|gemini|opencode` 为设置页模型输入提供 datalist 建议。
+  - **models.dev 目录（供应商优先）**：host 侧拉取 `https://models.dev/api.json`（客户端不能传 URL），ETag 复用、30 分钟 TTL、32 MiB 上限、`0600` 磁盘快照、过期回退；从 `npm` 与默认端点归一化出 300+ 模型供应商（协议 / 默认 Base URL / API Key 环境变量 / 模型列表）；设置页先选供应商自动填协议与 Base URL，再从其模型列表建议中选择；`GET /api/ai/catalog` 返回供应商摘要，`GET /api/ai/catalog?source=<id>` 返回单个供应商模型；仍保留「自定义」手动填协议与 Base URL。
 - 首选失败/不可用时按顺序回退到其它已导入且可用的提供商；全部不可用则功能降级。
 - 自定义路径、模型与首选都在 AI 设置弹窗中管理；单测用 fake 依赖/httptest，默认不调用真实模型。
 

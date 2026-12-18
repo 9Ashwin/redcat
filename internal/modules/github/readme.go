@@ -61,6 +61,7 @@ func (s *Service) Readme(ctx context.Context, fullName string, refresh bool) (Re
 
 	if !refresh {
 		s.readmeMu.Lock()
+		s.loadReadmeDiskLocked()
 		if entry, found := s.readmeCache[key]; found && s.now().Sub(entry.at) < readmeTTL {
 			response := entry.response
 			response.Cached = true
@@ -72,6 +73,15 @@ func (s *Service) Readme(ctx context.Context, fullName string, refresh bool) (Re
 
 	text, totalRunes, truncated, err := s.fetchReadme(ctx, owner, repo)
 	if err != nil {
+		s.readmeMu.Lock()
+		s.loadReadmeDiskLocked()
+		if entry, found := s.readmeCache[key]; found {
+			response := entry.response
+			response.Cached = true
+			s.readmeMu.Unlock()
+			return response, nil
+		}
+		s.readmeMu.Unlock()
 		return ReadmeResponse{}, err
 	}
 	response := ReadmeResponse{
@@ -88,6 +98,7 @@ func (s *Service) Readme(ctx context.Context, fullName string, refresh bool) (Re
 		clear(s.readmeCache)
 	}
 	s.readmeCache[key] = readmeCacheEntry{at: s.now(), response: response}
+	s.writeReadmeDiskLocked()
 	s.readmeMu.Unlock()
 	return response, nil
 }

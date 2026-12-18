@@ -80,13 +80,14 @@ var specs = []providerSpec{
 // ProviderConfig is what the user chose for one provider. Enabled defaults to
 // true when no saved entry exists, so newly detected CLIs are auto-imported.
 type ProviderConfig struct {
-	Enabled   bool              `json:"enabled"`
-	Binary    string            `json:"binary,omitempty"`
-	Model     string            `json:"model,omitempty"`
-	BaseURL   string            `json:"baseUrl,omitempty"`
-	Protocol  string            `json:"protocol,omitempty"`
-	Headers   map[string]string `json:"headers,omitempty"`
-	HasAPIKey bool              `json:"hasApiKey,omitempty"`
+	Enabled       bool              `json:"enabled"`
+	Binary        string            `json:"binary,omitempty"`
+	Model         string            `json:"model,omitempty"`
+	BaseURL       string            `json:"baseUrl,omitempty"`
+	Protocol      string            `json:"protocol,omitempty"`
+	CatalogSource string            `json:"catalogSource,omitempty"`
+	Headers       map[string]string `json:"headers,omitempty"`
+	HasAPIKey     bool              `json:"hasApiKey,omitempty"`
 }
 
 type Config struct {
@@ -95,22 +96,23 @@ type Config struct {
 }
 
 type ProviderView struct {
-	ID          string            `json:"id"`
-	Label       string            `json:"label"`
-	Description string            `json:"description"`
-	Kind        string            `json:"kind"`
-	Detected    bool              `json:"detected"`
-	Available   bool              `json:"available"`
-	Enabled     bool              `json:"enabled"`
-	Binary      string            `json:"binary,omitempty"`
-	Override    string            `json:"binaryOverride,omitempty"`
-	Version     string            `json:"version,omitempty"`
-	Model       string            `json:"model,omitempty"`
-	Source      string            `json:"source"`
-	BaseURL     string            `json:"baseUrl,omitempty"`
-	Protocol    string            `json:"protocol,omitempty"`
-	Headers     map[string]string `json:"headers,omitempty"`
-	HasAPIKey   bool              `json:"hasApiKey,omitempty"`
+	ID            string            `json:"id"`
+	Label         string            `json:"label"`
+	Description   string            `json:"description"`
+	Kind          string            `json:"kind"`
+	Detected      bool              `json:"detected"`
+	Available     bool              `json:"available"`
+	Enabled       bool              `json:"enabled"`
+	Binary        string            `json:"binary,omitempty"`
+	Override      string            `json:"binaryOverride,omitempty"`
+	Version       string            `json:"version,omitempty"`
+	Model         string            `json:"model,omitempty"`
+	Source        string            `json:"source"`
+	BaseURL       string            `json:"baseUrl,omitempty"`
+	Protocol      string            `json:"protocol,omitempty"`
+	CatalogSource string            `json:"catalogSource,omitempty"`
+	Headers       map[string]string `json:"headers,omitempty"`
+	HasAPIKey     bool              `json:"hasApiKey,omitempty"`
 }
 
 type ProvidersResponse struct {
@@ -119,14 +121,15 @@ type ProvidersResponse struct {
 }
 
 type ProviderUpdate struct {
-	ID       string            `json:"id"`
-	Enabled  bool              `json:"enabled"`
-	Binary   string            `json:"binary,omitempty"`
-	Model    string            `json:"model,omitempty"`
-	BaseURL  string            `json:"baseUrl,omitempty"`
-	Protocol string            `json:"protocol,omitempty"`
-	Headers  map[string]string `json:"headers,omitempty"`
-	APIKey   string            `json:"apiKey,omitempty"`
+	ID            string            `json:"id"`
+	Enabled       bool              `json:"enabled"`
+	Binary        string            `json:"binary,omitempty"`
+	Model         string            `json:"model,omitempty"`
+	BaseURL       string            `json:"baseUrl,omitempty"`
+	Protocol      string            `json:"protocol,omitempty"`
+	CatalogSource string            `json:"catalogSource,omitempty"`
+	Headers       map[string]string `json:"headers,omitempty"`
+	APIKey        string            `json:"apiKey,omitempty"`
 }
 
 type UpdateRequest struct {

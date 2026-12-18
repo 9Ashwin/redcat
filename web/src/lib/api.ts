@@ -10,12 +10,14 @@ import type {
   GitHubAnalysis,
   GitHubReadme,
   DigestArchiveEntry,
+  DigestWeeklyResponse,
   IssuesResponse,
   ModelCatalogResponse,
   NotificationsResponse,
   PluginManifest,
   PullsResponse,
   ReposResponse,
+  UpdateState,
 } from "./types"
 
 export type { AppState } from "./types"
@@ -297,8 +299,31 @@ export function saveAIProviders(
   })
 }
 
-export function fetchModelCatalog(protocol: string, signal?: AbortSignal): Promise<ModelCatalogResponse> {
-  const query = new URLSearchParams({ protocol })
+export function fetchModelProviders(signal?: AbortSignal): Promise<ModelCatalogResponse> {
+  return request<ModelCatalogResponse>("/api/ai/catalog", { signal })
+}
+
+export function setRepoStar(repo: string, starred: boolean): Promise<{ repo: string; starred: boolean }> {
+  return request<{ repo: string; starred: boolean }>("/api/github/star", {
+    method: "POST",
+    body: JSON.stringify({ repo, starred }),
+  })
+}
+
+export function fetchUpdateStatus(): Promise<UpdateState> {
+  return request<UpdateState>("/api/updates/status")
+}
+
+export function checkForUpdates(): Promise<UpdateState> {
+  return request<UpdateState>("/api/updates/check", { method: "POST" })
+}
+
+export function applyUpdate(): Promise<UpdateState> {
+  return request<UpdateState>("/api/updates/apply", { method: "POST" })
+}
+
+export function fetchModelCatalog(source: string, signal?: AbortSignal): Promise<ModelCatalogResponse> {
+  const query = new URLSearchParams({ source })
   return request<ModelCatalogResponse>(`/api/ai/catalog?${query.toString()}`, { signal })
 }
 
@@ -320,4 +345,9 @@ export function runDigest(force = false, date?: string): Promise<DailyDigest> {
 
 export function fetchDigestArchive(): Promise<{ items: DigestArchiveEntry[] }> {
   return request<{ items: DigestArchiveEntry[] }>("/api/plugins/digest/archive")
+}
+
+export function fetchDigestWeekly(days = 7): Promise<DigestWeeklyResponse> {
+  const query = days === 7 ? "" : `?days=${days}`
+  return request<DigestWeeklyResponse>(`/api/plugins/digest/weekly${query}`)
 }

@@ -28,8 +28,11 @@ type State struct {
 	GitHubClientID string `json:"githubClientId,omitempty"`
 	// GitHubDisableGhCli suppresses borrowing the local gh CLI token after an
 	// explicit GitHub sign-out. False/absent keeps the default gh fallback.
-	GitHubDisableGhCli bool                       `json:"githubDisableGhCli,omitempty"`
-	Bookmarks          map[string]json.RawMessage `json:"bookmarks,omitempty"`
+	GitHubDisableGhCli bool `json:"githubDisableGhCli,omitempty"`
+	// GitHubDisableAI turns off model-backed GitHub features (detail analysis)
+	// while leaving CLI/API providers configured for other plugins.
+	GitHubDisableAI bool                       `json:"githubDisableAI,omitempty"`
+	Bookmarks       map[string]json.RawMessage `json:"bookmarks,omitempty"`
 }
 
 // DefaultStateDir resolves REDCAT_STATE_DIR, then the OS user config dir.

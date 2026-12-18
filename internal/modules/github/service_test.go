@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -211,5 +213,56 @@ func TestDiscoverRejectsInvalidFilters(t *testing.T) {
 	}
 	if _, err := svc.Discover(context.Background(), DiscoverRequest{Channel: "不存在"}); err == nil {
 		t.Error("invalid channel should fail")
+	}
+}
+
+func TestReadGhTokenFallsBackOutsidePath(t *testing.T) {
+	home := t.TempDir()
+	binDir := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fakeGh := filepath.Join(binDir, "gh")
+	script := "#!/bin/sh\nif [ \"$1\" = \"auth\" ] && [ \"$2\" = \"token\" ]; then echo gho_fake_token; exit 0; fi\nexit 1\n"
+	if err := os.WriteFile(fakeGh, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", t.TempDir())
+
+	if got := resolveGhBinary(); got != fakeGh {
+		t.Fatalf("resolveGhBinary = %q, want %q", got, fakeGh)
+	}
+	if got := readGhToken(); got != "gho_fake_token" {
+		t.Fatalf("readGhToken = %q", got)
+	}
+}
+
+func TestSetStarUsesStarredEndpoint(t *testing.T) {
+	var methods []string
+	var path, auth string
+	svc, _ := newTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		methods = append(methods, r.Method)
+		path = r.URL.Path
+		auth = r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusNoContent)
+	})
+	if err := svc.SetStar(context.Background(), "acme/rocket", true); err != nil {
+		t.Fatalf("SetStar true: %v", err)
+	}
+	if err := svc.SetStar(context.Background(), "acme/rocket", false); err != nil {
+		t.Fatalf("SetStar false: %v", err)
+	}
+	if len(methods) != 2 || methods[0] != http.MethodPut || methods[1] != http.MethodDelete {
+		t.Errorf("methods = %v", methods)
+	}
+	if path != "/user/starred/acme/rocket" || auth != "Bearer test-token" {
+		t.Errorf("path = %q auth = %q", path, auth)
+	}
+	if err := svc.SetStar(context.Background(), "../bad", true); err == nil {
+		t.Error("invalid repo should be rejected before the request")
+	}
+	if err := svc.SetStar(context.Background(), "acme/rocket/extra", true); err == nil {
+		t.Error("nested repo path should be rejected")
 	}
 }

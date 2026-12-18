@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import {
   Bot,
   ChevronRight,
+  Download,
   GitBranch,
   KeyRound,
   Languages,
@@ -16,11 +17,11 @@ import {
   X,
 } from "lucide-react"
 import { Button, IconButton, cn, useToast, type Theme } from "@redcat/ui"
-import { fetchAuthOptions, saveGithubClientSecret } from "../lib/api"
+import { fetchAuthOptions, openExternal, saveGithubClientSecret } from "../lib/api"
 import { formatError } from "../lib/errors"
 import { useI18n } from "../i18n"
 import { accentInk, DEFAULT_ACCENT, normalizeAccent } from "../lib/accent"
-import type { Locale } from "../lib/types"
+import type { Locale, UpdateState } from "../lib/types"
 
 interface SettingsDialogProps {
   theme: Theme
@@ -32,9 +33,13 @@ interface SettingsDialogProps {
   githubAuthSource?: string
   githubClientId: string
   onGithubClientIdChange: (value: string) => void
-  githubDisableGhCli: boolean
-  onGithubUseGhCliChange: (enabled: boolean) => void
   githubLoggingOut?: boolean
+  githubAIEnabled: boolean
+  onGithubAIChange: (enabled: boolean) => void
+  updateState: UpdateState | null
+  updateBusy?: boolean
+  onCheckUpdates: () => void
+  onApplyUpdate: () => void
   onOpenGitHub: () => void
   onLogoutGitHub: () => void
   refreshing?: boolean
@@ -113,9 +118,13 @@ export function SettingsDialog({
   githubAuthSource,
   githubClientId,
   onGithubClientIdChange,
-  githubDisableGhCli,
-  onGithubUseGhCliChange,
   githubLoggingOut = false,
+  githubAIEnabled,
+  onGithubAIChange,
+  updateState,
+  updateBusy = false,
+  onCheckUpdates,
+  onApplyUpdate,
   onOpenGitHub,
   onLogoutGitHub,
   refreshing = false,
@@ -138,6 +147,23 @@ export function SettingsDialog({
         : githubAuthSource === "keychain"
           ? t("settings.githubSourceKeychain")
           : ""
+  const updateStatus = updateState?.status ?? "idle"
+  const updateWorking =
+    updateBusy || updateStatus === "checking" || updateStatus === "downloading" || updateStatus === "installing"
+  const updateStatusLabel =
+    updateStatus === "checking"
+      ? t("settings.updateChecking")
+      : updateStatus === "downloading"
+        ? t("settings.updateDownloading")
+        : updateStatus === "installing"
+          ? t("settings.updateInstalling")
+          : updateStatus === "up_to_date"
+            ? t("settings.updateUpToDate")
+            : updateStatus === "available"
+              ? t("settings.updateAvailable")
+              : updateStatus === "error"
+                ? t("settings.updateError")
+                : t("settings.updateIdle")
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -299,15 +325,6 @@ export function SettingsDialog({
                     {t("settings.githubSecretHint")}
                   </p>
                 </div>
-                <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-[11.5px] text-[var(--ink-secondary)]">
-                  <input
-                    type="checkbox"
-                    checked={!githubDisableGhCli}
-                    onChange={(event) => onGithubUseGhCliChange(event.target.checked)}
-                    className="h-3.5 w-3.5 accent-[var(--accent)]"
-                  />
-                  <span>{t("settings.githubUseGhCli")}</span>
-                </label>
               </div>
               {githubLogin && githubAuthSource === "env" ? (
                 <p className="flex items-center gap-2 px-2 py-1.5 text-[11px] text-[var(--ink-muted)]">
@@ -390,12 +407,105 @@ export function SettingsDialog({
               {t("settings.ai")}
             </h3>
             <Row icon={<Bot aria-hidden="true" className="h-4 w-4" />} label={t("settings.providers")} onClick={onOpenAI} />
+            <label className="mt-1 flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-control)] px-2 py-2 text-[12px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]">
+              <input
+                type="checkbox"
+                checked={githubAIEnabled}
+                onChange={(event) => onGithubAIChange(event.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 accent-[var(--accent)]"
+              />
+              <span>
+                <span className="block text-[var(--ink-primary)]">{t("settings.githubAI")}</span>
+                <span className="block text-[10.5px] leading-relaxed text-[var(--ink-muted)]">{t("settings.githubAIHint")}</span>
+              </span>
+            </label>
           </section>
 
           <section>
             <h3 className="px-2 pb-1.5 text-[10.5px] font-medium tracking-[0.12em] text-[var(--ink-muted)] uppercase">
               {t("settings.workspace")}
             </h3>
+            <div className="mb-2 space-y-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--ink-secondary)]">
+                    <Download aria-hidden="true" className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[13px] text-[var(--ink-primary)]">{t("settings.updateTitle")}</div>
+                    <div className="truncate font-mono text-[10.5px] text-[var(--ink-muted)]">
+                      v{updateState?.currentVersion ?? "0.2.0"} · {updateStatusLabel}
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={updateBusy || updateStatus === "checking"}
+                  disabled={updateWorking}
+                  onClick={onCheckUpdates}
+                  className="shrink-0 rounded-full"
+                >
+                  {t("settings.updateCheck")}
+                </Button>
+              </div>
+              {updateStatus === "available" ? (
+                <div className="space-y-2 rounded-[var(--radius-control)] bg-[var(--accent-soft)] px-3 py-2.5 text-[11.5px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[var(--ink-primary)]">
+                      {t("settings.updateAvailableVersion", { version: updateState?.latestVersion ?? "" })}
+                      {updateState?.prerelease ? (
+                        <span className="ml-1.5 rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--ink-muted)]">
+                          {t("settings.updatePrerelease")}
+                        </span>
+                      ) : null}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      loading={updateBusy}
+                      disabled={!updateState?.assetUrl || updateWorking}
+                      onClick={onApplyUpdate}
+                      className="rounded-full"
+                    >
+                      {t("settings.updateApply", { version: updateState?.latestVersion ?? "" })}
+                    </Button>
+                  </div>
+                  {updateState?.notes ? (
+                    <p className="rc-scroll max-h-20 overflow-y-auto whitespace-pre-line text-[10.5px] leading-relaxed text-[var(--ink-muted)]">
+                      {updateState.notes}
+                    </p>
+                  ) : null}
+                  {updateState?.message ? <p className="text-[var(--status-danger)]">{updateState.message}</p> : null}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[var(--ink-muted)]">
+                    <span>{t("settings.updateVerifyNote")}</span>
+                    {updateState?.releaseUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => void openExternal(updateState.releaseUrl!)}
+                        className="text-[var(--link)] hover:underline"
+                      >
+                        {t("settings.updateReleasePage")}
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+              {updateStatus === "downloading" || updateStatus === "installing" ? (
+                <p className="flex items-center gap-2 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] px-3 py-2 text-[11px] text-[var(--ink-muted)]">
+                  <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                  {updateStatus === "downloading" ? t("settings.updateDownloadingNote") : t("settings.updateInstallingNote")}
+                </p>
+              ) : null}
+              {updateStatus === "error" ? (
+                <p role="alert" className="rounded-[var(--radius-control)] bg-[var(--accent-soft)] px-3 py-2 text-[11px] text-[var(--status-danger)]">
+                  {updateState?.message || t("settings.updateError")}
+                </p>
+              ) : null}
+              {updateStatus === "up_to_date" ? (
+                <p className="text-[10.5px] text-[var(--ink-muted)]">{t("settings.updateUpToDate")}</p>
+              ) : null}
+            </div>
             <Row
               icon={<RefreshCw aria-hidden="true" className={cn("h-4 w-4", refreshing && "animate-spin")} />}
               label={t("settings.refresh")}
@@ -405,7 +515,9 @@ export function SettingsDialog({
         </div>
 
         <footer className="flex shrink-0 items-center justify-between border-t border-[var(--border-subtle)] px-5 py-3">
-          <span className="font-mono text-[10.5px] text-[var(--ink-muted)]">v0.2.0 · local-first</span>
+          <span className="font-mono text-[10.5px] text-[var(--ink-muted)]">
+            v{updateState?.currentVersion ?? "0.2.0"} · local-first
+          </span>
           <Button size="sm" variant="ghost" onClick={onClose} className="rounded-full">
             {t("common.close")}
           </Button>

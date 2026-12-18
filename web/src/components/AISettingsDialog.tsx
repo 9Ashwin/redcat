@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react"
-import { Bot, Check, KeyRound, LoaderCircle, RefreshCw, Terminal, X } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { Bot, Check, ChevronDown, KeyRound, LoaderCircle, RefreshCw, Terminal, X } from "lucide-react"
 import { Button, cn, useToast } from "@redcat/ui"
-import { fetchAIProviders, fetchModelCatalog, saveAIProviders } from "../lib/api"
+import { fetchAIProviders, fetchModelCatalog, fetchModelProviders, saveAIProviders } from "../lib/api"
 import { formatError } from "../lib/errors"
-import type { AIProvider, AIProvidersResponse, CatalogModel } from "../lib/types"
+import type { AIProvider, AIProvidersResponse, CatalogModel, CatalogProvider } from "../lib/types"
 import { useI18n, type MessageKey, type TFunction } from "../i18n"
 
 interface AISettingsDialogProps {
   onClose: () => void
+  onSaved?: () => void
 }
 
 interface DraftProvider {
@@ -16,6 +17,7 @@ interface DraftProvider {
   model: string
   baseURL: string
   protocol: string
+  catalogSource: string
   headersText: string
   apiKey: string
 }
@@ -50,6 +52,7 @@ function draftFrom(response: AIProvidersResponse): Record<string, DraftProvider>
       model: provider.model ?? "",
       baseURL: provider.baseUrl ?? "",
       protocol: provider.protocol ?? "openai",
+      catalogSource: provider.catalogSource ?? "",
       headersText: headersToText(provider.headers),
       apiKey: "",
     }
@@ -101,7 +104,7 @@ function modelPlaceholder(protocol: string): string {
   }
 }
 
-export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
+export function AISettingsDialog({ onClose, onSaved }: AISettingsDialogProps) {
   const { toast } = useToast()
   const { t } = useI18n()
   const [data, setData] = useState<AIProvidersResponse | null>(null)
@@ -113,9 +116,20 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
   const [reloadKey, setReloadKey] = useState(0)
   const [catalogModels, setCatalogModels] = useState<CatalogModel[]>([])
   const [catalogState, setCatalogState] = useState<"idle" | "loading" | "ready" | "error">("idle")
+  const [catalogProviders, setCatalogProviders] = useState<CatalogProvider[]>([])
+  const [catalogProvidersState, setCatalogProvidersState] = useState<"idle" | "loading" | "ready" | "error">("idle")
+  const [vendorPickerOpen, setVendorPickerOpen] = useState(false)
+  const [vendorSearch, setVendorSearch] = useState("")
 
   const apiProvider = data?.providers.find((provider) => provider.kind === "api")
-  const apiProtocol = apiProvider ? (draft[apiProvider.id]?.protocol ?? apiProvider.protocol ?? "openai") : ""
+  const apiProviderId = apiProvider?.id ?? ""
+  const apiCatalogSource = apiProvider ? (draft[apiProvider.id]?.catalogSource ?? "") : ""
+  const selectedVendor = catalogProviders.find((provider) => provider.id === apiCatalogSource)
+  const filteredVendors = useMemo(() => {
+    const query = vendorSearch.trim().toLowerCase()
+    if (!query) return catalogProviders
+    return catalogProviders.filter((provider) => provider.name.toLowerCase().includes(query) || provider.id.toLowerCase().includes(query))
+  }, [catalogProviders, vendorSearch])
 
   useEffect(() => {
     let cancelled = false
@@ -140,10 +154,31 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
   }, [reloadKey])
 
   useEffect(() => {
-    if (!apiProtocol) return
+    const controller = new AbortController()
+    setCatalogProvidersState("loading")
+    fetchModelProviders(controller.signal)
+      .then((response) => {
+        if (controller.signal.aborted) return
+        setCatalogProviders(response.providers)
+        setCatalogProvidersState("ready")
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setCatalogProviders([])
+        setCatalogProvidersState("error")
+      })
+    return () => controller.abort()
+  }, [reloadKey])
+
+  useEffect(() => {
+    if (!apiProviderId || !apiCatalogSource) {
+      setCatalogModels([])
+      setCatalogState("idle")
+      return
+    }
     const controller = new AbortController()
     setCatalogState("loading")
-    fetchModelCatalog(apiProtocol, controller.signal)
+    fetchModelCatalog(apiCatalogSource, controller.signal)
       .then((response) => {
         if (controller.signal.aborted) return
         setCatalogModels(response.providers[0]?.models ?? [])
@@ -155,7 +190,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
         setCatalogState("error")
       })
     return () => controller.abort()
-  }, [apiProtocol])
+  }, [apiProviderId, apiCatalogSource, reloadKey])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -169,6 +204,21 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
     setDraft((current) => ({ ...current, [id]: { ...current[id], ...patch } }))
   }
 
+  function selectVendor(providerId: string, vendor: CatalogProvider | null) {
+    setVendorPickerOpen(false)
+    setVendorSearch("")
+    if (!vendor) {
+      updateDraft(providerId, { catalogSource: "" })
+      return
+    }
+    updateDraft(providerId, {
+      catalogSource: vendor.id,
+      protocol: vendor.protocol || "openai",
+      baseURL: vendor.api ?? "",
+      model: "",
+    })
+  }
+
   async function handleSave() {
     if (!data) return
     setSaving(true)
@@ -179,7 +229,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
         data.providers.map((provider) => {
           const entry =
             draft[provider.id] ??
-            { enabled: provider.enabled, binaryOverride: "", model: "", baseURL: "", protocol: "openai", headersText: "", apiKey: "" }
+            { enabled: provider.enabled, binaryOverride: "", model: "", baseURL: "", protocol: "openai", catalogSource: "", headersText: "", apiKey: "" }
           const base = {
             id: provider.id,
             enabled: provider.kind === "api" ? entry.enabled : provider.detected ? entry.enabled : provider.enabled || entry.enabled,
@@ -189,6 +239,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
             return {
               ...base,
               protocol: entry.protocol,
+              catalogSource: entry.catalogSource.trim(),
               baseUrl: entry.baseURL.trim(),
               headers: parseHeaders(entry.headersText),
               ...(entry.apiKey.trim() ? { apiKey: entry.apiKey.trim() } : {}),
@@ -202,6 +253,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
       setPreferred(response.preferred || "auto")
       setError(null)
       toast(t("ai.toastSaved"), { tone: "success" })
+      onSaved?.()
     } catch (err) {
       setError({ value: err, fallback: "ai.saveFailed" })
     } finally {
@@ -282,7 +334,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
                 const api = provider.kind === "api"
                 const entry =
                   draft[provider.id] ??
-                  { enabled: provider.enabled, binaryOverride: "", model: "", baseURL: "", protocol: "openai", headersText: "", apiKey: "" }
+                  { enabled: provider.enabled, binaryOverride: "", model: "", baseURL: "", protocol: "openai", catalogSource: "", headersText: "", apiKey: "" }
                 const checked = api ? entry.enabled : provider.detected && entry.enabled
                 return (
                   <section
@@ -355,6 +407,82 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
 
                     {api ? (
                       <div className="mt-3 space-y-2">
+                        <div className="block">
+                          <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">{t("ai.vendorLabel")}</span>
+                          <button
+                            type="button"
+                            aria-label={t("ai.vendorLabel")}
+                            aria-expanded={vendorPickerOpen}
+                            onClick={() => setVendorPickerOpen((value) => !value)}
+                            className="flex h-8 w-full items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-left text-[11px] text-[var(--ink-primary)] outline-none focus:border-[var(--accent)]"
+                          >
+                            <span className={cn("truncate", !apiCatalogSource && "text-[var(--ink-muted)]")}>
+                              {selectedVendor ? selectedVendor.name : apiCatalogSource ? apiCatalogSource : t("ai.vendorCustom")}
+                            </span>
+                            <span className="flex shrink-0 items-center gap-1.5 text-[10px] text-[var(--ink-muted)]">
+                              {selectedVendor ? t("ai.vendorModelCount", { count: selectedVendor.total }) : null}
+                              <ChevronDown aria-hidden="true" className={cn("h-3.5 w-3.5 transition-transform", vendorPickerOpen && "rotate-180")} />
+                            </span>
+                          </button>
+                          {vendorPickerOpen ? (
+                            <div className="mt-1.5 space-y-1.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 shadow-[var(--shadow-card)]">
+                              <input
+                                type="text"
+                                value={vendorSearch}
+                                onChange={(event) => setVendorSearch(event.target.value)}
+                                aria-label={t("ai.vendorSearchAria")}
+                                placeholder={t("ai.vendorSearchPlaceholder")}
+                                spellCheck={false}
+                                className="h-7 w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-2 text-[11px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)]"
+                              />
+                              <div className="rc-scroll max-h-44 space-y-0.5 overflow-y-auto">
+                                {!vendorSearch.trim() ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => selectVendor(provider.id, null)}
+                                    className={cn(
+                                      "flex w-full items-center justify-between gap-2 rounded-[var(--radius-control)] px-2 py-1.5 text-left text-[11px] hover:bg-[var(--bg-subtle)]",
+                                      !apiCatalogSource ? "text-[var(--accent)]" : "text-[var(--ink-secondary)]",
+                                    )}
+                                  >
+                                    <span>{t("ai.vendorCustom")}</span>
+                                  </button>
+                                ) : null}
+                                {filteredVendors.map((vendor) => (
+                                  <button
+                                    key={vendor.id}
+                                    type="button"
+                                    onClick={() => selectVendor(provider.id, vendor)}
+                                    className={cn(
+                                      "flex w-full items-center justify-between gap-2 rounded-[var(--radius-control)] px-2 py-1.5 text-left text-[11px] hover:bg-[var(--bg-subtle)]",
+                                      apiCatalogSource === vendor.id ? "text-[var(--accent)]" : "text-[var(--ink-primary)]",
+                                    )}
+                                  >
+                                    <span className="truncate">
+                                      {vendor.name}
+                                      <span className="ml-1.5 font-mono text-[10px] text-[var(--ink-muted)]">{vendor.id}</span>
+                                    </span>
+                                    <span className="shrink-0 text-[10px] text-[var(--ink-muted)]">{t("ai.vendorModelCount", { count: vendor.total })}</span>
+                                  </button>
+                                ))}
+                                {filteredVendors.length === 0 && catalogProvidersState === "ready" ? (
+                                  <p className="px-2 py-1.5 text-[11px] text-[var(--ink-muted)]">{t("ai.vendorEmpty")}</p>
+                                ) : null}
+                                {catalogProvidersState === "loading" ? (
+                                  <p className="px-2 py-1.5 text-[11px] text-[var(--ink-muted)]">{t("ai.vendorLoading")}</p>
+                                ) : null}
+                                {catalogProvidersState === "error" ? (
+                                  <p className="px-2 py-1.5 text-[11px] text-[var(--ink-muted)]">{t("ai.catalogUnavailable")}</p>
+                                ) : null}
+                              </div>
+                            </div>
+                          ) : null}
+                          {selectedVendor?.env?.length ? (
+                            <p className="mt-1 block text-[10px] text-[var(--ink-muted)]">
+                              {t("ai.vendorEnvHint", { env: selectedVendor.env[0] })}
+                            </p>
+                          ) : null}
+                        </div>
                         <div className="grid gap-2 sm:grid-cols-2">
                           <label className="block">
                             <span className="mb-1 block text-[10.5px] text-[var(--ink-muted)]">{t("ai.protocolLabel")}</span>
@@ -416,7 +544,7 @@ export function AISettingsDialog({ onClose }: AISettingsDialogProps) {
                                   ? t("ai.catalogUnavailable")
                                   : catalogState === "ready"
                                     ? t("ai.catalogReady", { count: catalogModels.length })
-                                    : ""}
+                                    : t("ai.catalogChooseVendor")}
                             </span>
                           </label>
                           <label className="block">

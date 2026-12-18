@@ -110,19 +110,20 @@ func (m *Manager) Discover(ctx context.Context) ProvidersResponse {
 			protocol := normalizeProtocol(pref.Protocol)
 			detected := baseURL != "" && model != ""
 			resp.Providers = append(resp.Providers, ProviderView{
-				ID:          spec.id,
-				Label:       spec.label,
-				Description: spec.description,
-				Kind:        "api",
-				Detected:    detected,
-				Available:   detected && pref.HasAPIKey && enabled,
-				Enabled:     enabled,
-				Model:       model,
-				BaseURL:     baseURL,
-				Protocol:    protocol,
-				Headers:     copyHeaders(pref.Headers),
-				HasAPIKey:   pref.HasAPIKey,
-				Source:      "custom",
+				ID:            spec.id,
+				Label:         spec.label,
+				Description:   spec.description,
+				Kind:          "api",
+				Detected:      detected,
+				Available:     detected && pref.HasAPIKey && enabled,
+				Enabled:       enabled,
+				Model:         model,
+				BaseURL:       baseURL,
+				Protocol:      protocol,
+				CatalogSource: pref.CatalogSource,
+				Headers:       copyHeaders(pref.Headers),
+				HasAPIKey:     pref.HasAPIKey,
+				Source:        "custom",
 			})
 			continue
 		}
@@ -177,8 +178,9 @@ func (m *Manager) Update(ctx context.Context, req UpdateRequest) (ProvidersRespo
 		model := strings.TrimSpace(update.Model)
 		baseURL := strings.TrimRight(strings.TrimSpace(update.BaseURL), "/")
 		protocol := strings.ToLower(strings.TrimSpace(update.Protocol))
+		catalogSource := strings.TrimSpace(update.CatalogSource)
 		headers, headerErr := normalizeHeaders(update.Headers)
-		if len(binary) > 512 || len(model) > 120 || len(baseURL) > 512 || strings.ContainsAny(binary+model+baseURL, "\r\n") {
+		if len(binary) > 512 || len(model) > 120 || len(baseURL) > 512 || len(catalogSource) > 100 || strings.ContainsAny(binary+model+baseURL+catalogSource, "\r\n") {
 			m.mu.Unlock()
 			return ProvidersResponse{}, errors.New("AI 工具路径或模型名过长或包含非法字符")
 		}
@@ -212,12 +214,13 @@ func (m *Manager) Update(ctx context.Context, req UpdateRequest) (ProvidersRespo
 				hasKey = true
 			}
 			m.cfg.Providers[update.ID] = ProviderConfig{
-				Enabled:   update.Enabled,
-				Model:     model,
-				BaseURL:   baseURL,
-				Protocol:  protocol,
-				Headers:   headers,
-				HasAPIKey: hasKey,
+				Enabled:       update.Enabled,
+				Model:         model,
+				BaseURL:       baseURL,
+				Protocol:      protocol,
+				CatalogSource: catalogSource,
+				Headers:       headers,
+				HasAPIKey:     hasKey,
 			}
 			continue
 		}
@@ -297,18 +300,25 @@ func resolveBinary(spec providerSpec, override string) (binary string, detected 
 	if err != nil || home == "" {
 		return "", false, "auto"
 	}
-	for _, candidate := range []string{
-		filepath.Join(home, ".local", "bin", spec.binary),
-		filepath.Join(home, ".cargo", "bin", spec.binary),
-		filepath.Join(home, "go", "bin", spec.binary),
-		filepath.Join("/opt/homebrew/bin", spec.binary),
-		filepath.Join("/usr/local/bin", spec.binary),
-	} {
+	for _, dir := range fallbackBinDirs(home) {
+		candidate := filepath.Join(dir, spec.binary)
 		if isExecutableFile(candidate) {
 			return candidate, true, "auto"
 		}
 	}
 	return "", false, "auto"
+}
+
+// fallbackBinDirs are extra search locations when PATH lacks a CLI. It is a
+// variable so tests can stay isolated from CLIs installed on the host.
+var fallbackBinDirs = func(home string) []string {
+	return []string{
+		filepath.Join(home, ".local", "bin"),
+		filepath.Join(home, ".cargo", "bin"),
+		filepath.Join(home, "go", "bin"),
+		"/opt/homebrew/bin",
+		"/usr/local/bin",
+	}
 }
 
 func resolveOverride(value string) string {

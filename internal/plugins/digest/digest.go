@@ -53,19 +53,20 @@ type Highlight struct {
 }
 
 type Digest struct {
-	ID          string      `json:"id"`
-	Date        string      `json:"date"`
-	Title       string      `json:"title"`
-	Summary     string      `json:"summary"`
-	Intro       string      `json:"intro,omitempty"`
-	Highlights  []Highlight `json:"highlights"`
-	Tags        []string    `json:"tags,omitempty"`
-	Engine      string      `json:"engine"`
-	Model       string      `json:"model,omitempty"`
-	Degraded    bool        `json:"degraded,omitzero"`
-	Cached      bool        `json:"cached,omitzero"`
-	GeneratedAt string      `json:"generatedAt"`
-	Version     int         `json:"version"`
+	ID             string      `json:"id"`
+	Date           string      `json:"date"`
+	Title          string      `json:"title"`
+	Summary        string      `json:"summary"`
+	Intro          string      `json:"intro,omitempty"`
+	Highlights     []Highlight `json:"highlights"`
+	Tags           []string    `json:"tags,omitempty"`
+	Engine         string      `json:"engine"`
+	Model          string      `json:"model,omitempty"`
+	Degraded       bool        `json:"degraded,omitzero"`
+	DegradedReason string      `json:"degradedReason,omitempty"`
+	Cached         bool        `json:"cached,omitzero"`
+	GeneratedAt    string      `json:"generatedAt"`
+	Version        int         `json:"version"`
 }
 
 type ArchiveEntry struct {
@@ -75,6 +76,24 @@ type ArchiveEntry struct {
 	Engine         string `json:"engine"`
 	GeneratedAt    string `json:"generatedAt"`
 	HighlightCount int    `json:"highlightCount"`
+}
+
+type WeeklyDay struct {
+	Date           string   `json:"date"`
+	Title          string   `json:"title"`
+	HighlightCount int      `json:"highlightCount"`
+	Topics         []string `json:"topics,omitempty"`
+}
+
+type WeeklyTopic struct {
+	Topic string   `json:"topic"`
+	Count int      `json:"count"`
+	Dates []string `json:"dates"`
+}
+
+type WeeklyResponse struct {
+	Days   []WeeklyDay   `json:"days"`
+	Topics []WeeklyTopic `json:"topics"`
 }
 
 type Service struct {
@@ -183,9 +202,13 @@ func (s *Service) Run(ctx context.Context, date string, force bool) (Digest, err
 				result = parsed
 			} else {
 				result.Degraded = true
+				result.DegradedReason = parseErr.Error()
 			}
 		} else {
 			result.Degraded = true
+			if !errors.Is(aiErr, ai.ErrNoProvider) {
+				result.DegradedReason = aiErr.Error()
+			}
 		}
 	}
 
@@ -271,10 +294,109 @@ func (s *Service) Archive() ([]ArchiveEntry, error) {
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Date > out[j].Date })
-	if len(out) > 30 {
-		out = out[:30]
+	if len(out) > 120 {
+		out = out[:120]
 	}
 	return out, nil
+}
+
+// Weekly aggregates the trailing days' archived digests into day summaries and
+// recurring themes, providing whale-style weekly context above a daily issue.
+func (s *Service) Weekly(days int) (WeeklyResponse, error) {
+	if days <= 0 {
+		days = 7
+	}
+	if days > 30 {
+		days = 30
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	response := WeeklyResponse{Days: []WeeklyDay{}, Topics: []WeeklyTopic{}}
+	dir := filepath.Join(s.dir, "digests")
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return response, nil
+	}
+	if err != nil {
+		return WeeklyResponse{}, err
+	}
+	now := s.now()
+	loc := now.Location()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	start := today.AddDate(0, 0, -(days - 1))
+	type topicAgg struct {
+		label string
+		count int
+		dates []string
+	}
+	topics := map[string]*topicAgg{}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		date := strings.TrimSuffix(entry.Name(), ".json")
+		if !validDate(date) {
+			continue
+		}
+		parsed, err := time.ParseInLocation("2006-01-02", date, loc)
+		if err != nil || parsed.Before(start) || parsed.After(today) {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			continue
+		}
+		var digest Digest
+		if json.Unmarshal(raw, &digest) != nil {
+			continue
+		}
+		tags := digest.Tags
+		if len(tags) == 0 {
+			for _, highlight := range digest.Highlights {
+				if category := strings.TrimSpace(highlight.Category); category != "" {
+					tags = append(tags, category)
+				}
+			}
+		}
+		seenForDay := map[string]bool{}
+		cleaned := cleanTags(tags, 8)
+		for _, tag := range cleaned {
+			key := strings.ToLower(tag)
+			if seenForDay[key] {
+				continue
+			}
+			seenForDay[key] = true
+			agg, ok := topics[key]
+			if !ok {
+				agg = &topicAgg{label: tag}
+				topics[key] = agg
+			}
+			agg.count++
+			agg.dates = append(agg.dates, date)
+		}
+		response.Days = append(response.Days, WeeklyDay{
+			Date:           date,
+			Title:          digest.Title,
+			HighlightCount: len(digest.Highlights),
+			Topics:         cleaned,
+		})
+	}
+	sort.Slice(response.Days, func(i, j int) bool { return response.Days[i].Date > response.Days[j].Date })
+	for _, agg := range topics {
+		sort.Sort(sort.Reverse(sort.StringSlice(agg.dates)))
+		response.Topics = append(response.Topics, WeeklyTopic{Topic: agg.label, Count: agg.count, Dates: agg.dates})
+	}
+	sort.Slice(response.Topics, func(i, j int) bool {
+		if response.Topics[i].Count != response.Topics[j].Count {
+			return response.Topics[i].Count > response.Topics[j].Count
+		}
+		return response.Topics[i].Topic < response.Topics[j].Topic
+	})
+	if len(response.Topics) > 12 {
+		response.Topics = response.Topics[:12]
+	}
+	return response, nil
 }
 
 func digestPrompt(date string, cards []gh.Card) string {

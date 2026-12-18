@@ -53,6 +53,7 @@ func (s *Service) Analyze(ctx context.Context, fullName, description string, ref
 
 	if !refresh {
 		s.analysisMu.Lock()
+		s.loadAnalysisDiskLocked()
 		if entry, found := s.analysisCache[key]; found && s.now().Sub(entry.at) < analysisTTL {
 			value := entry.value
 			value.Cached = true
@@ -68,7 +69,7 @@ func (s *Service) Analyze(ctx context.Context, fullName, description string, ref
 	}
 
 	result := heuristicAnalysis(fullName, description, readmeText)
-	if s.ai != nil {
+	if s.ai != nil && s.isAIEnabled() {
 		prompt := analysisPrompt(fullName, description, readmeText)
 		if response, err := s.ai.Generate(ctx, ai.Request{Prompt: prompt, Task: "github.analysis"}); err == nil {
 			if parsed, parseErr := parseAnalysis(fullName, response.Text); parseErr == nil {
@@ -99,6 +100,7 @@ func (s *Service) Analyze(ctx context.Context, fullName, description string, ref
 		clear(s.analysisCache)
 	}
 	s.analysisCache[key] = analysisCacheEntry{at: s.now(), value: result}
+	s.writeAnalysisDiskLocked()
 	s.analysisMu.Unlock()
 	return result, nil
 }

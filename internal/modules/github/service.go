@@ -10,8 +10,10 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,7 +26,7 @@ const (
 	DefaultLimit    = 24
 	MaxLimit        = 48
 	defaultAPIBase  = "https://api.github.com"
-	defaultCacheTTL = 2 * time.Minute
+	defaultCacheTTL = 15 * time.Minute
 	maxResponseBody = 8 << 20
 )
 
@@ -59,6 +61,18 @@ type Service struct {
 	clientSecret string
 	secretLoaded bool
 
+	cacheDir        string
+	cacheDiskLoaded bool
+	refreshing      map[string]bool
+
+	profileMu     sync.Mutex
+	profileCache  Profile
+	profileAt     time.Time
+	profileLoaded bool
+
+	aiMu       sync.Mutex
+	aiDisabled bool
+
 	browserMu    sync.Mutex
 	browserFlows map[string]*browserFlow
 
@@ -68,11 +82,13 @@ type Service struct {
 
 	ai ai.Generator
 
-	readmeMu    sync.Mutex
-	readmeCache map[string]readmeCacheEntry
+	readmeMu         sync.Mutex
+	readmeCache      map[string]readmeCacheEntry
+	readmeDiskLoaded bool
 
-	analysisMu    sync.Mutex
-	analysisCache map[string]analysisCacheEntry
+	analysisMu         sync.Mutex
+	analysisCache      map[string]analysisCacheEntry
+	analysisDiskLoaded bool
 }
 
 func New() *Service {
@@ -100,6 +116,7 @@ func New() *Service {
 		now:         time.Now,
 		cacheTTL:    defaultCacheTTL,
 		cache:       make(map[string]cacheEntry),
+		refreshing:  make(map[string]bool),
 		covers:      newCoverResolver(),
 		ai:          ai.NewManager(""),
 	}
@@ -161,11 +178,12 @@ func (s *Service) SetUseGhCLI(enabled bool) {
 	s.ghToken = ""
 	s.ghChecked = false
 	s.authMu.Unlock()
+	s.clearProfileCache()
 }
 
 func readGhToken() string {
-	ghPath, err := exec.LookPath("gh")
-	if err != nil {
+	ghPath := resolveGhBinary()
+	if ghPath == "" {
 		return ""
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -175,6 +193,30 @@ func readGhToken() string {
 		return ""
 	}
 	return strings.TrimSpace(string(out))
+}
+
+// resolveGhBinary checks PATH first, then common install locations. Apps
+// launched from Finder inherit a minimal PATH without Homebrew or user bins.
+func resolveGhBinary() string {
+	if path, err := exec.LookPath("gh"); err == nil {
+		return path
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	for _, candidate := range []string{
+		filepath.Join(home, ".local", "bin", "gh"),
+		filepath.Join(home, ".cargo", "bin", "gh"),
+		filepath.Join(home, "go", "bin", "gh"),
+		filepath.Join("/opt/homebrew/bin", "gh"),
+		filepath.Join("/usr/local/bin", "gh"),
+	} {
+		if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+			return candidate
+		}
+	}
+	return ""
 }
 
 // Discover returns one page of repository cards for the chosen mode.
@@ -221,8 +263,31 @@ func (s *Service) Discover(ctx context.Context, req DiscoverRequest) (DiscoverRe
 		if hit, ok := s.cacheGet(key, now); ok {
 			return hit, nil
 		}
+		if stale, ok := s.cacheGetStale(key, now); ok {
+			if s.beginRefresh(key) {
+				refreshCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+				go func() {
+					defer cancel()
+					s.refreshDiscover(refreshCtx, key, req)
+				}()
+			}
+			return stale, nil
+		}
 	}
 
+	resp, err := s.fetchDiscover(ctx, req, now)
+	if err != nil {
+		if stale, ok := s.cacheGetStale(key, now); ok {
+			return stale, nil
+		}
+		return DiscoverResponse{}, err
+	}
+
+	s.cachePut(key, resp, now)
+	return resp, nil
+}
+
+func (s *Service) fetchDiscover(ctx context.Context, req DiscoverRequest, now time.Time) (DiscoverResponse, error) {
 	var (
 		resp DiscoverResponse
 		err  error
@@ -235,12 +300,7 @@ func (s *Service) Discover(ctx context.Context, req DiscoverRequest) (DiscoverRe
 	default:
 		resp, err = s.discoverSearch(ctx, req, now)
 	}
-	if err != nil {
-		return DiscoverResponse{}, err
-	}
-
-	s.cachePut(key, resp, now)
-	return resp, nil
+	return resp, err
 }
 
 func (s *Service) discoverSearch(ctx context.Context, req DiscoverRequest, now time.Time) (DiscoverResponse, error) {
@@ -484,8 +544,23 @@ func isUnauthorized(err error) bool {
 func (s *Service) cacheGet(key string, now time.Time) (DiscoverResponse, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.loadDiscoverDiskLocked()
 	entry, ok := s.cache[key]
 	if !ok || now.Sub(entry.at) > s.cacheTTL {
+		return DiscoverResponse{}, false
+	}
+	resp := entry.response
+	resp.Cards = slices.Clone(resp.Cards)
+	resp.Cached = true
+	return resp, true
+}
+
+func (s *Service) cacheGetStale(key string, now time.Time) (DiscoverResponse, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadDiscoverDiskLocked()
+	entry, ok := s.cache[key]
+	if !ok || now.Sub(entry.at) > discoverStaleTTL {
 		return DiscoverResponse{}, false
 	}
 	resp := entry.response
@@ -497,8 +572,25 @@ func (s *Service) cacheGet(key string, now time.Time) (DiscoverResponse, bool) {
 func (s *Service) cachePut(key string, response DiscoverResponse, now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.loadDiscoverDiskLocked()
 	entry := response
 	entry.Cached = false
 	entry.Cards = slices.Clone(response.Cards)
 	s.cache[key] = cacheEntry{at: now, response: entry}
+	if len(s.cache) > maxDiscoverCache {
+		type pair struct {
+			key string
+			at  time.Time
+		}
+		pairs := make([]pair, 0, len(s.cache))
+		for k, e := range s.cache {
+			pairs = append(pairs, pair{key: k, at: e.at})
+		}
+		sort.Slice(pairs, func(i, j int) bool { return pairs[i].at.Before(pairs[j].at) })
+		for len(pairs) > maxDiscoverCache {
+			delete(s.cache, pairs[0].key)
+			pairs = pairs[1:]
+		}
+	}
+	s.writeDiscoverDiskLocked()
 }

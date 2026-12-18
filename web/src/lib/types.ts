@@ -165,6 +165,7 @@ export interface AIProvider {
   model?: string
   baseUrl?: string
   protocol?: "openai" | "anthropic" | "gemini" | string
+  catalogSource?: string
   headers?: Record<string, string>
   hasApiKey?: boolean
   source: "auto" | "custom" | string
@@ -182,6 +183,7 @@ export interface AIProviderUpdate {
   model?: string
   baseUrl?: string
   protocol?: "openai" | "anthropic" | "gemini" | string
+  catalogSource?: string
   headers?: Record<string, string>
   apiKey?: string
 }
@@ -204,10 +206,11 @@ export interface CatalogModel {
 export interface CatalogProvider {
   id: string
   name: string
+  protocol?: "openai" | "anthropic" | "gemini" | string
   api?: string
   doc?: string
   env?: string[]
-  models: CatalogModel[]
+  models?: CatalogModel[]
   total: number
 }
 
@@ -252,6 +255,7 @@ export interface DailyDigest {
   engine: string
   model?: string
   degraded?: boolean
+  degradedReason?: string
   cached?: boolean
   generatedAt: string
   version: number
@@ -266,6 +270,24 @@ export interface DigestArchiveEntry {
   highlightCount: number
 }
 
+export interface DigestWeeklyDay {
+  date: string
+  title: string
+  highlightCount: number
+  topics?: string[]
+}
+
+export interface DigestWeeklyTopic {
+  topic: string
+  count: number
+  dates: string[]
+}
+
+export interface DigestWeeklyResponse {
+  days: DigestWeeklyDay[]
+  topics: DigestWeeklyTopic[]
+}
+
 export interface AppState {
   version?: number
   theme?: "light" | "dark"
@@ -276,5 +298,23 @@ export interface AppState {
   accentColor?: string
   githubClientId?: string
   githubDisableGhCli?: boolean
+  githubDisableAI?: boolean
   bookmarks?: Record<string, DiscoverCard>
+}
+
+export interface UpdateState {
+  status: "idle" | "checking" | "up_to_date" | "available" | "downloading" | "installing" | "error" | string
+  currentVersion: string
+  latestVersion?: string
+  tagName?: string
+  releaseTitle?: string
+  releaseUrl?: string
+  assetName?: string
+  assetUrl?: string
+  checksumUrl?: string
+  notes?: string
+  publishedAt?: string
+  prerelease?: boolean
+  message?: string
+  checkedAt?: string
 }

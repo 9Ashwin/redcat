@@ -45,13 +45,13 @@ import { PersonalView } from "./components/PersonalView"
 import { PosterDetailModal } from "./components/PosterDetailModal"
 import { Sidebar } from "./components/Sidebar"
 import { LocalizedPosterCard } from "./components/LocalizedPosterCard"
-import { fetchPlugins, fetchProfile, fetchState, logoutGitHub, mediaSrc, openExternal, saveState } from "./lib/api"
+import { ApiRequestError, applyUpdate, checkForUpdates, fetchPlugins, fetchProfile, fetchState, fetchUpdateStatus, logoutGitHub, mediaSrc, openExternal, saveState, setRepoStar } from "./lib/api"
 import { applyAccentColor, normalizeAccent } from "./lib/accent"
 import { CHANNELS, LANGUAGES, WINDOWS, windowLabel } from "./lib/filters"
 import { cardCategoryLabel, cardReasonLabel, categoryLabel } from "./lib/display"
 import { formatError, formatServerNote } from "./lib/errors"
 import { formatClock, formatCompact, languageColor } from "./lib/format"
-import type { AppState, DiscoverCard, DiscoverMode, DiscoverWindow, PersonalTab, PluginManifest, Primary } from "./lib/types"
+import type { AppState, DiscoverCard, DiscoverMode, DiscoverWindow, PersonalTab, PluginManifest, Primary, UpdateState } from "./lib/types"
 import { useDiscoverFeed, type DiscoverQuery } from "./lib/useDiscover"
 import { useGitHubProfile } from "./lib/useGitHub"
 import { getUrlLocale, useI18n, type TFunction } from "./i18n"
@@ -150,6 +150,10 @@ export default function App() {
   const [searchInput, setSearchInput] = useState("")
   const [search, setSearch] = useState("")
   const [bookmarked, setBookmarked] = useState<Record<string, DiscoverCard>>({})
+  const [starredRepos, setStarredRepos] = useState<Record<string, boolean>>({})
+  const [starringRepos, setStarringRepos] = useState<Record<string, boolean>>({})
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null)
+  const [updateAction, setUpdateAction] = useState<"idle" | "checking" | "applying">("idle")
   const [hydrated, setHydrated] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusedIndex, setFocusedIndex] = useState(-1)
@@ -158,11 +162,13 @@ export default function App() {
   const [aiOpen, setAiOpen] = useState(false)
   const [personalNonce, setPersonalNonce] = useState(0)
   const [digestNonce, setDigestNonce] = useState(0)
+  const [digestAutoRegenerate, setDigestAutoRegenerate] = useState(false)
   const [overviewNonce, setOverviewNonce] = useState(0)
   const [plugins, setPlugins] = useState<PluginManifest[]>(DEFAULT_PLUGINS)
   const [accentColor, setAccentColor] = useState("")
   const [githubClientId, setGithubClientId] = useState("")
   const [githubDisableGhCli, setGithubDisableGhCli] = useState(false)
+  const [githubDisableAI, setGithubDisableAI] = useState(false)
   const [githubLoggingOut, setGithubLoggingOut] = useState(false)
   const [paletteDialogOpen, setPaletteDialogOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -192,6 +198,8 @@ export default function App() {
   )
   const selectedCard = selectedId ? (visibleCards.find((card) => card.id === selectedId) ?? null) : null
   const selectedBookmarked = selectedCard ? Boolean(bookmarked[selectedCard.id]) : false
+  const selectedStarred = selectedCard ? Boolean(starredRepos[selectedCard.fullName]) : false
+  const selectedStarring = selectedCard ? Boolean(starringRepos[selectedCard.fullName]) : false
 
   useEffect(() => {
     applyAccentColor(accentColor, theme)
@@ -218,6 +226,66 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
+    fetchUpdateStatus()
+      .then((state) => {
+        if (!cancelled) setUpdateState(state)
+      })
+      .catch(() => {
+        // Updater status is optional; settings can still check manually.
+      })
+    const timer = window.setTimeout(() => {
+      checkForUpdates()
+        .then((state) => {
+          if (!cancelled) setUpdateState(state)
+        })
+        .catch(() => {
+          // Silent startup check never interrupts the user.
+        })
+    }, 6000)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (updateState?.status !== "downloading" && updateState?.status !== "installing") return
+    const timer = window.setInterval(() => {
+      fetchUpdateStatus()
+        .then((state) => setUpdateState(state))
+        .catch(() => {
+          // Keep the last known update state until the app exits or responds.
+        })
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [updateState?.status])
+
+  const handleCheckUpdates = useCallback(async () => {
+    if (updateAction !== "idle") return
+    setUpdateAction("checking")
+    try {
+      setUpdateState(await checkForUpdates())
+    } catch (err) {
+      toast(formatError(err, t), { tone: "danger" })
+    } finally {
+      setUpdateAction("idle")
+    }
+  }, [updateAction, t, toast])
+
+  const handleApplyUpdate = useCallback(async () => {
+    if (updateAction !== "idle") return
+    setUpdateAction("applying")
+    try {
+      setUpdateState(await applyUpdate())
+    } catch (err) {
+      toast(formatError(err, t), { tone: "danger" })
+    } finally {
+      setUpdateAction("idle")
+    }
+  }, [updateAction, t, toast])
+
+  useEffect(() => {
+    let cancelled = false
     fetchState()
       .then((state) => {
         if (cancelled) return
@@ -232,6 +300,7 @@ export default function App() {
         if (state.accentColor) setAccentColor(normalizeAccent(state.accentColor))
         if (state.githubClientId) setGithubClientId(state.githubClientId)
         if (state.githubDisableGhCli) setGithubDisableGhCli(true)
+        if (state.githubDisableAI) setGithubDisableAI(true)
         setHydrated(true)
       })
       .catch(() => {
@@ -253,10 +322,11 @@ export default function App() {
         accentColor,
         githubClientId,
         githubDisableGhCli,
+        githubDisableAI,
         bookmarks: bookmarked,
         ...overrides,
       }),
-    [theme, channel, windowValue, language, locale, accentColor, githubClientId, githubDisableGhCli, bookmarked],
+    [theme, channel, windowValue, language, locale, accentColor, githubClientId, githubDisableGhCli, githubDisableAI, bookmarked],
   )
 
   useEffect(() => {
@@ -306,8 +376,46 @@ export default function App() {
     [bookmarked, t, toast],
   )
 
+  const toggleStar = useCallback(
+    async (repo: string) => {
+      if (starringRepos[repo]) return
+      const next = !starredRepos[repo]
+      setStarredRepos((previous) => ({ ...previous, [repo]: next }))
+      setStarringRepos((previous) => ({ ...previous, [repo]: true }))
+      try {
+        const result = await setRepoStar(repo, next)
+        setStarredRepos((previous) => ({ ...previous, [repo]: result.starred }))
+        toast(result.starred ? t("card.starSuccess", { repo }) : t("card.unstarSuccess", { repo }), { tone: "success" })
+      } catch (err) {
+        setStarredRepos((previous) => ({ ...previous, [repo]: !next }))
+        if (err instanceof ApiRequestError && err.code === "github_auth_required") {
+          setConnectOpen(true)
+        }
+        toast(formatError(err, t, "card.starFailed"), { tone: "danger" })
+      } finally {
+        setStarringRepos((previous) => {
+          const copy = { ...previous }
+          delete copy[repo]
+          return copy
+        })
+      }
+    },
+    [starredRepos, starringRepos, t, toast],
+  )
+
   const handleConnectClose = useCallback(() => setConnectOpen(false), [])
   const handleAISettingsClose = useCallback(() => setAiOpen(false), [])
+  const handleGithubAIChange = useCallback(
+    (enabled: boolean) => {
+      setGithubDisableAI(!enabled)
+      persistState({ githubDisableAI: !enabled }).catch((err: unknown) => {
+        toast(formatError(err, t), { tone: "danger" })
+      })
+    },
+    [persistState, t, toast],
+  )
+  const handleAISettingsSaved = useCallback(() => setDigestAutoRegenerate(true), [])
+  const handleDigestAutoRegenerateConsumed = useCallback(() => setDigestAutoRegenerate(false), [])
   const handleAuthenticated = useCallback(() => {
     setConnectOpen(false)
     profileState.reload()
@@ -342,19 +450,6 @@ export default function App() {
       await persistState({ githubClientId: normalized })
     },
     [persistState],
-  )
-
-  const handleGithubUseGhCliChange = useCallback(
-    (enabled: boolean) => {
-      const disable = !enabled
-      setGithubDisableGhCli(disable)
-      persistState({ githubDisableGhCli: disable })
-        .then(() => profileState.reload())
-        .catch((err: unknown) => {
-          toast(formatError(err, t), { tone: "danger" })
-        })
-    },
-    [persistState, profileState, t, toast],
   )
 
   const handleUseExistingAuth = useCallback(async () => {
@@ -845,8 +940,11 @@ export default function App() {
                         reason={cardReasonLabel(card.reason, t)}
                         bookmarked={Boolean(bookmarked[card.id])}
                         focused={index === focusedIndex}
+                        starred={Boolean(starredRepos[card.fullName])}
+                        starring={Boolean(starringRepos[card.fullName])}
                         onOpen={() => setSelectedId(card.id)}
                         onBookmark={() => toggleBookmark(card)}
+                        onStar={() => void toggleStar(card.fullName)}
                         formatCount={(value) => formatCompact(value, locale)}
                       />
                     </FeedMasonryItem>
@@ -944,6 +1042,11 @@ export default function App() {
             refreshNonce={digestNonce}
             onOpenUrl={openUrl}
             onOpenSettings={() => setAiOpen(true)}
+            autoRegenerate={digestAutoRegenerate}
+            onAutoRegenerateConsumed={handleDigestAutoRegenerateConsumed}
+            starredRepos={starredRepos}
+            starringRepos={starringRepos}
+            onToggleStar={(repo) => void toggleStar(repo)}
           />
         ) : personalTab ? (
           <PersonalView
@@ -964,8 +1067,11 @@ export default function App() {
       <PosterDetailModal
         card={selectedCard}
         bookmarked={selectedBookmarked}
+        starred={selectedStarred}
+        starring={selectedStarring}
         onClose={() => setSelectedId(null)}
         onToggleBookmark={toggleBookmark}
+        onToggleStar={(card) => void toggleStar(card.fullName)}
         onOpenExternal={(card) => openUrl(card.url)}
         onOpenAISettings={() => {
           setSelectedId(null)
@@ -991,7 +1097,7 @@ export default function App() {
         />
       ) : null}
 
-      {aiOpen ? <AISettingsDialog onClose={handleAISettingsClose} /> : null}
+      {aiOpen ? <AISettingsDialog onClose={handleAISettingsClose} onSaved={handleAISettingsSaved} /> : null}
       {settingsOpen ? (
         <SettingsDialog
           theme={theme}
@@ -1003,9 +1109,13 @@ export default function App() {
           githubAuthSource={profile?.authSource}
           githubClientId={githubClientId}
           onGithubClientIdChange={setGithubClientId}
-          githubDisableGhCli={githubDisableGhCli}
-          onGithubUseGhCliChange={handleGithubUseGhCliChange}
           githubLoggingOut={githubLoggingOut}
+          githubAIEnabled={!githubDisableAI}
+          onGithubAIChange={handleGithubAIChange}
+          updateState={updateState}
+          updateBusy={updateAction !== "idle"}
+          onCheckUpdates={() => void handleCheckUpdates()}
+          onApplyUpdate={() => void handleApplyUpdate()}
           onOpenGitHub={() => {
             setSettingsOpen(false)
             setConnectOpen(true)

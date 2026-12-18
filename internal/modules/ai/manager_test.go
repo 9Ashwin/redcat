@@ -29,6 +29,10 @@ func findProvider(t *testing.T, response ProvidersResponse, id string) ProviderV
 }
 
 func TestDiscoverAutoImportsLocalCLIAndPersistsPreferences(t *testing.T) {
+	fallback := fallbackBinDirs
+	fallbackBinDirs = func(string) []string { return nil }
+	t.Cleanup(func() { fallbackBinDirs = fallback })
+
 	dir := t.TempDir()
 	home := filepath.Join(dir, "home")
 	if err := os.MkdirAll(home, 0o755); err != nil {

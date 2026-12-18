@@ -17,7 +17,7 @@ The generic module is `internal/modules/ai`. Feature plugins depend on `ai.Gener
 | `internal/modules/ai/api.go` | API protocols: OpenAI-compatible / Anthropic Messages / Gemini generateContent, secret lookup, error mapping, custom headers |
 | `internal/modules/ai/cli.go` | `claude -p`, `codex exec`, `opencode run` argument building, temp dirs, timeouts/error classification |
 | `internal/modules/ai/agy.go` | minimal `agy acp` JSON-RPC client: initialize → session/new → optional session/set_model → session/prompt; collects text chunks |
-| `internal/modules/modelcatalog` | host-side fetch of `https://models.dev/api.json`: ETag/TTL (30m)/32 MiB/0600 snapshot/stale fallback; `/api/ai/catalog` per protocol |
+| `internal/modules/modelcatalog` | host-side fetch of `https://models.dev/api.json`: ETag/TTL (30m)/32 MiB/0600 snapshot/stale fallback; normalizes all usable providers (protocol inferred from `npm`, default Base URL overrides for SDK-default endpoints) and serves `/api/ai/catalog` (provider summaries) and `/api/ai/catalog?source=<id>` (one provider with models) |
 
 ## Steps
 
@@ -26,8 +26,8 @@ The generic module is `internal/modules/ai`. Feature plugins depend on `ai.Gener
    - API protocol: dispatch in `invokeAPI`; read key with `keyringGet(secretService, secretPrefix+provider.ID)`; apply custom headers last; map 401/403 to `ErrAuth`; limit responses to 2 MiB; reject empty/non-JSON output. Accept base URLs with or without `/v1`.
    - CLI: `exec.CommandContext`, temp cwd, pass prompt via stdin or a fixed argument (never shell concatenation); add no dangerous permission bypass flags; classify stderr into friendly errors so fallback works.
    - `agy`: ACP is newline-delimited JSON-RPC. Advertise text-only client capabilities (fs/terminal false); answer `session/request_permission` with `cancelled` and other agent→client requests with `-32601`; collect `agent_message_chunk` text; close stdin, kill and wait on exit; set model via `session/set_model`.
-3. **Catalog**: if a protocol maps to a models.dev provider, update `modelcatalog.ProtocolProviders` (`anthropic`→`anthropic`, `gemini`→`google`, `openai`→`openai`, `opencode`→`opencode`).
-4. **UI**: in `AISettingsDialog`, the protocol selector drives default Base URL and a model `<datalist>` from `/api/ai/catalog?protocol=...`; API key input is write-only, placeholder from `hasApiKey`; any new text goes to both i18n catalogs.
+3. **Catalog**: models.dev providers become selectable vendors when their `npm` maps to a supported protocol (`@ai-sdk/anthropic` → anthropic, `@ai-sdk/google` → gemini, `@ai-sdk/openai`, `@ai-sdk/openai-compatible`, `@openrouter/ai-sdk-provider` → openai) or `vendorDefaults` supplies the protocol/default Base URL for SDK-default endpoints; providers with template/forked URLs are skipped. Bump `snapVersion` when the normalized snapshot shape changes.
+4. **UI**: in `AISettingsDialog`, the provider picker (`供应商`) drives protocol, Base URL, API-key env hint and the model `<datalist>` from `/api/ai/catalog?source=<id>`; keep a custom/manual option and persist `catalogSource` on the API provider. API key input is write-only, placeholder from `hasApiKey`; any new text goes to both i18n catalogs.
 5. **Tests**:
    - API: httptest asserts endpoint/header/body (`x-api-key` + `anthropic-version`; `x-goog-api-key` + `:generateContent`), response joining, error statuses, custom headers; assert the key is absent from config file and `Discover` output.
    - CLI: fake executable scripts; default tests never call real models/network.

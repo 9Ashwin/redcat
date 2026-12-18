@@ -55,7 +55,7 @@ func TestAPIProviderUsesKeychainAndCustomHeaders(t *testing.T) {
 	if _, err := manager.Update(context.Background(), UpdateRequest{
 		Preferred: ProviderAPI,
 		Providers: []ProviderUpdate{
-			{ID: ProviderAPI, Enabled: true, Model: "fake-model", BaseURL: api.URL + "/v1/", Headers: map[string]string{"x-custom-header": "redcat"}, APIKey: "sk-test-secret"},
+			{ID: ProviderAPI, Enabled: true, Model: "fake-model", BaseURL: api.URL + "/v1/", Protocol: "openai", CatalogSource: "deepseek", Headers: map[string]string{"x-custom-header": "redcat"}, APIKey: "sk-test-secret"},
 			{ID: ProviderClaude, Enabled: false},
 			{ID: ProviderCodex, Enabled: false},
 			{ID: ProviderOpenCode, Enabled: false},
@@ -84,7 +84,7 @@ func TestAPIProviderUsesKeychainAndCustomHeaders(t *testing.T) {
 
 	view := manager.Discover(context.Background())
 	apiView := findProvider(t, view, ProviderAPI)
-	if !apiView.HasAPIKey || !apiView.Available || apiView.BaseURL != api.URL+"/v1" {
+	if !apiView.HasAPIKey || !apiView.Available || apiView.BaseURL != api.URL+"/v1" || apiView.CatalogSource != "deepseek" {
 		t.Errorf("api view = %+v", apiView)
 	}
 	for _, provider := range view.Providers {

@@ -21,8 +21,11 @@ import { useI18n, type TFunction } from "../i18n"
 interface PosterDetailModalProps {
   card: DiscoverCard | null
   bookmarked: boolean
+  starred?: boolean
+  starring?: boolean
   onClose: () => void
   onToggleBookmark: (card: DiscoverCard) => void
+  onToggleStar?: (card: DiscoverCard) => void
   onOpenExternal: (card: DiscoverCard) => void
   onOpenAISettings?: () => void
 }
@@ -30,8 +33,11 @@ interface PosterDetailModalProps {
 export function PosterDetailModal({
   card,
   bookmarked,
+  starred = false,
+  starring = false,
   onClose,
   onToggleBookmark,
+  onToggleStar,
   onOpenExternal,
   onOpenAISettings,
 }: PosterDetailModalProps) {
@@ -41,8 +47,11 @@ export function PosterDetailModal({
       key={card.id}
       card={card}
       bookmarked={bookmarked}
+      starred={starred}
+      starring={starring}
       onClose={onClose}
       onToggleBookmark={onToggleBookmark}
+      onToggleStar={onToggleStar}
       onOpenExternal={onOpenExternal}
       onOpenAISettings={onOpenAISettings}
     />
@@ -78,15 +87,21 @@ function softReadme(raw: string, t: TFunction): string {
 function DetailSheet({
   card,
   bookmarked,
+  starred = false,
+  starring = false,
   onClose,
   onToggleBookmark,
+  onToggleStar,
   onOpenExternal,
   onOpenAISettings,
 }: {
   card: DiscoverCard
   bookmarked: boolean
+  starred?: boolean
+  starring?: boolean
   onClose: () => void
   onToggleBookmark: (card: DiscoverCard) => void
+  onToggleStar?: (card: DiscoverCard) => void
   onOpenExternal: (card: DiscoverCard) => void
   onOpenAISettings?: () => void
 }) {
@@ -416,8 +431,29 @@ function DetailSheet({
             </div>
             <div className="flex items-center gap-3 text-[12.5px] tabular-nums text-[var(--ink-secondary)]">
               <span className="inline-flex items-center gap-1" title={t("detail.starsTitle", { count: formatNumber(card.stars, locale) })}>
-                <Heart aria-hidden="true" className="h-[17px] w-[17px]" strokeWidth={1.75} />
-                {formatCompact(card.stars, locale)}
+                {onToggleStar ? (
+                  <button
+                    type="button"
+                    aria-pressed={starred}
+                    aria-label={starred ? t("card.unstar", { repo: card.fullName }) : t("card.star", { repo: card.fullName })}
+                    title={starred ? t("card.starredTitle") : t("card.starTitle")}
+                    disabled={starring}
+                    onClick={() => onToggleStar(card)}
+                    className="rc-transition inline-flex items-center gap-1 rounded-full hover:text-[var(--ink-primary)] disabled:opacity-60"
+                  >
+                    <Heart
+                      aria-hidden="true"
+                      className={`h-[17px] w-[17px]${starred ? " fill-[var(--accent)] text-[var(--accent)]" : ""}`}
+                      strokeWidth={1.75}
+                    />
+                    {formatCompact(card.stars, locale)}
+                  </button>
+                ) : (
+                  <>
+                    <Heart aria-hidden="true" className="h-[17px] w-[17px]" strokeWidth={1.75} />
+                    {formatCompact(card.stars, locale)}
+                  </>
+                )}
               </span>
               <span className="inline-flex items-center gap-1" title={t("detail.forksTitle", { count: formatNumber(card.forks, locale) })}>
                 <GitFork aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.75} />

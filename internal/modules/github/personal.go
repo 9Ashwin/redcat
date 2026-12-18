@@ -8,8 +8,38 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 )
+
+var repoSegmentRe = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+// ValidRepo checks an "owner/name" repository identifier before it is placed
+// into a GitHub API path.
+func ValidRepo(repo string) bool {
+	owner, name, ok := strings.Cut(strings.TrimSpace(repo), "/")
+	if !ok || strings.Contains(name, "/") {
+		return false
+	}
+	if owner == "." || owner == ".." || name == "." || name == ".." {
+		return false
+	}
+	return repoSegmentRe.MatchString(owner) && repoSegmentRe.MatchString(name)
+}
+
+// SetStar stars or unstars a repository for the signed-in GitHub user.
+func (s *Service) SetStar(ctx context.Context, repo string, starred bool) error {
+	repo = strings.TrimSpace(repo)
+	if !ValidRepo(repo) {
+		return fmt.Errorf("invalid repo %q", repo)
+	}
+	method := http.MethodPut
+	if !starred {
+		method = http.MethodDelete
+	}
+	_, err := s.apiRequest(ctx, method, "/user/starred/"+repo, nil, nil)
+	return err
+}
 
 const noAuthMessage = "尚未登录 GitHub：设置 GITHUB_TOKEN，或先运行 gh auth login。"
 
@@ -87,9 +117,15 @@ func (s *Service) apiRequest(ctx context.Context, method, path string, body any,
 	return res.Header, nil
 }
 
-func (s *Service) Profile(ctx context.Context, _ bool) Profile {
+func (s *Service) Profile(ctx context.Context, refresh bool) Profile {
 	if s.authToken() == "" {
 		return Profile{Error: noAuthMessage, AuthSource: "none"}
+	}
+	now := s.now()
+	if !refresh {
+		if cached, ok := s.cachedProfile(now); ok {
+			return cached
+		}
 	}
 	source := s.AuthSource()
 	var viewer struct {
@@ -98,6 +134,9 @@ func (s *Service) Profile(ctx context.Context, _ bool) Profile {
 		AvatarURL string `json:"avatar_url"`
 	}
 	if _, err := s.apiRequest(ctx, http.MethodGet, "/user", nil, &viewer); err != nil {
+		if stale, ok := s.staleProfile(now); ok {
+			return stale
+		}
 		return Profile{Error: friendlyError(err)}
 	}
 	profile := Profile{
@@ -119,6 +158,7 @@ func (s *Service) Profile(ctx context.Context, _ bool) Profile {
 			}
 		}
 	}
+	s.storeProfile(profile, now)
 	return profile
 }
 
