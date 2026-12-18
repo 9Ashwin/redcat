@@ -1,8 +1,11 @@
 .DS_Store
 node_modules/
-dist/
+.mygo/
+web/dist/*
+!web/dist/.gitkeep
 build/
 *.log
 
 .local/
 .idea/
+*.tsbuildinfo

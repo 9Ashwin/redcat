@@ -194,7 +194,7 @@ pages:
 建议的仓内边界：
 
 ```text
-cmd/redcat/       入口
+main.go              入口（MyGo CLI 的根 main 包约定）
 internal/shell/      唯一 import MyGo 的包：窗口 / 菜单 / 托盘 / 深链 / 更新
 internal/host/       配置、本地 API、调度器、缓存、凭据、能力门
 internal/modules/    内置模块（github、rss、…）

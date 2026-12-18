@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@import "@redcat/ui/tokens.css";
+
+/* The design system lives outside the app root; let Tailwind scan it. */
+@source "../../packages/ui/src/**/*.{ts,tsx}";
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  overflow: hidden;
+}
