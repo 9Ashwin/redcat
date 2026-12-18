@@ -45,7 +45,7 @@ import { PersonalView } from "./components/PersonalView"
 import { PosterDetailModal } from "./components/PosterDetailModal"
 import { Sidebar } from "./components/Sidebar"
 import { LocalizedPosterCard } from "./components/LocalizedPosterCard"
-import { fetchPlugins, fetchState, logoutGitHub, mediaSrc, saveState } from "./lib/api"
+import { fetchPlugins, fetchState, logoutGitHub, mediaSrc, openExternal, saveState } from "./lib/api"
 import { applyAccentColor, normalizeAccent } from "./lib/accent"
 import { CHANNELS, LANGUAGES, WINDOWS, windowLabel } from "./lib/filters"
 import { cardCategoryLabel, cardReasonLabel, categoryLabel } from "./lib/display"
@@ -287,7 +287,9 @@ export default function App() {
   }, [focusedIndex])
 
   const openUrl = useCallback((url: string) => {
-    window.open(url, "_blank", "noopener,noreferrer")
+    void openExternal(url).catch(() => {
+      window.open(url, "_blank", "noopener,noreferrer")
+    })
   }, [])
 
   const toggleBookmark = useCallback(
@@ -332,6 +334,15 @@ export default function App() {
       })
       .finally(() => setGithubLoggingOut(false))
   }, [githubLoggingOut, persistState, profile, profileState, t, toast])
+
+  const handleSaveGithubClientId = useCallback(
+    async (value: string) => {
+      const normalized = value.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 80)
+      setGithubClientId(normalized)
+      await persistState({ githubClientId: normalized })
+    },
+    [persistState],
+  )
 
   const handleGithubUseGhCliChange = useCallback(
     (enabled: boolean) => {
@@ -954,10 +965,8 @@ export default function App() {
         <ConnectGitHubDialog
           onClose={handleConnectClose}
           onAuthenticated={handleAuthenticated}
-          onOpenSettings={() => {
-            setConnectOpen(false)
-            setSettingsOpen(true)
-          }}
+          githubClientId={githubClientId}
+          onSaveGithubClientId={handleSaveGithubClientId}
           currentLogin={profile?.authenticated ? profile.login : undefined}
           onUseExisting={() => {
             setConnectOpen(false)

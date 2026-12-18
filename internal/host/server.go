@@ -142,6 +142,7 @@ func New(opts Options) *Server {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.handleHealth)
+	mux.HandleFunc("POST /api/system/open", s.handleOpenExternal)
 	mux.HandleFunc("GET /api/state", s.handleGetState)
 	mux.HandleFunc("PUT /api/state", s.handlePutState)
 	mux.HandleFunc("GET /api/ai/providers", s.handleAIProviders)

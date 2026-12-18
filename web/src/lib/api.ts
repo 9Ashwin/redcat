@@ -49,6 +49,13 @@ export function saveState(state: AppState): Promise<AppState> {
   return request<AppState>("/api/state", { method: "PUT", body: JSON.stringify(state) })
 }
 
+export function openExternal(url: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>("/api/system/open", {
+    method: "POST",
+    body: JSON.stringify({ url }),
+  })
+}
+
 /** Adds the per-launch token to same-origin media URLs (img tags cannot send headers). */
 export function withApiToken(path: string): string {
   if (!apiToken) return path
