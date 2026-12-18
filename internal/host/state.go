@@ -25,8 +25,11 @@ type State struct {
 	AccentColor string `json:"accentColor,omitempty"`
 	// GitHubClientID is the public OAuth App Client ID used for Device Flow.
 	// It is not a secret; blank falls back to REDCAT_GITHUB_CLIENT_ID.
-	GitHubClientID string                     `json:"githubClientId,omitempty"`
-	Bookmarks      map[string]json.RawMessage `json:"bookmarks,omitempty"`
+	GitHubClientID string `json:"githubClientId,omitempty"`
+	// GitHubDisableGhCli suppresses borrowing the local gh CLI token after an
+	// explicit GitHub sign-out. False/absent keeps the default gh fallback.
+	GitHubDisableGhCli bool                       `json:"githubDisableGhCli,omitempty"`
+	Bookmarks          map[string]json.RawMessage `json:"bookmarks,omitempty"`
 }
 
 // DefaultStateDir resolves REDCAT_STATE_DIR, then the OS user config dir.

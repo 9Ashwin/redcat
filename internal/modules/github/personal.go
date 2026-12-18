@@ -89,8 +89,9 @@ func (s *Service) apiRequest(ctx context.Context, method, path string, body any,
 
 func (s *Service) Profile(ctx context.Context, _ bool) Profile {
 	if s.authToken() == "" {
-		return Profile{Error: noAuthMessage}
+		return Profile{Error: noAuthMessage, AuthSource: "none"}
 	}
+	source := s.AuthSource()
 	var viewer struct {
 		Login     string `json:"login"`
 		Name      string `json:"name"`
@@ -101,6 +102,7 @@ func (s *Service) Profile(ctx context.Context, _ bool) Profile {
 	}
 	profile := Profile{
 		Authenticated: true,
+		AuthSource:    source,
 		Login:         strings.TrimSpace(viewer.Login),
 		Name:          strings.TrimSpace(viewer.Name),
 		AvatarURL:     strings.TrimSpace(viewer.AvatarURL),

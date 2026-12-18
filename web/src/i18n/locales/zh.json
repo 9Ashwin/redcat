@@ -625,7 +625,12 @@
     "githubClientId": "OAuth Client ID",
     "githubClientIdPlaceholder": "公开 Client ID；留空用环境变量",
     "githubClientIdHint": "需在 OAuth App 开启 Device Flow；存于本机。",
-    "githubLogout": "退出已保存登录",
-    "githubLogoutDone": "已清除已保存令牌；gh CLI / 环境变量仍可用"
+    "githubLogout": "退出登录",
+    "githubLogoutDone": "已退出 GitHub 登录",
+    "githubSourceEnv": "环境变量",
+    "githubSourceKeychain": "钥匙串",
+    "githubSourceGh": "gh CLI",
+    "githubEnvNote": "令牌来自环境变量，应用内无法退出。",
+    "githubUseGhCli": "使用 gh CLI 自动登录"
   }
 }

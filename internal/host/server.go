@@ -58,6 +58,10 @@ type oauthClientIDSetter interface {
 	SetOAuthClientID(string)
 }
 
+type ghCLIToggle interface {
+	SetUseGhCLI(bool)
+}
+
 type Analyst interface {
 	Readme(context.Context, string, bool) (gh.ReadmeResponse, error)
 	Analyze(context.Context, string, string, bool) (gh.TrendingAnalysis, error)
@@ -117,6 +121,7 @@ func New(opts Options) *Server {
 	}
 	if loaded, err := state.Load(); err == nil {
 		s.applyOAuthClientID(loaded.GitHubClientID)
+		s.applyGhCLI(!loaded.GitHubDisableGhCli)
 	}
 
 	mux := http.NewServeMux()
@@ -273,6 +278,12 @@ func (s *Server) handlePutState(w http.ResponseWriter, r *http.Request) {
 func (s *Server) applyOAuthClientID(clientID string) {
 	if setter, ok := s.auth.(oauthClientIDSetter); ok {
 		setter.SetOAuthClientID(clientID)
+	}
+}
+
+func (s *Server) applyGhCLI(enabled bool) {
+	if setter, ok := s.auth.(ghCLIToggle); ok {
+		setter.SetUseGhCLI(enabled)
 	}
 }
 

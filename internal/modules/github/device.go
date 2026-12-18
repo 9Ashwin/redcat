@@ -188,8 +188,14 @@ func (s *Service) Logout(_ context.Context) error {
 	s.authMu.Lock()
 	s.userToken = ""
 	s.userLoaded = true
+	// An explicit sign-out must actually take effect even when the local gh
+	// CLI still holds a token. The host persists this choice in state.json so
+	// it survives a restart until gh sign-in is re-enabled or Device Flow
+	// signs in again.
+	s.useGhCLI = false
 	s.ghToken = ""
-	s.ghChecked = true
+	s.ghChecked = false
+	s.authSource = ""
 	s.authMu.Unlock()
 
 	err := keyringDelete(keyringService, keyringUser)

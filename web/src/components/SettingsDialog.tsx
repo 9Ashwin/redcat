@@ -3,6 +3,7 @@ import {
   Bot,
   ChevronRight,
   GitBranch,
+  KeyRound,
   Languages,
   LoaderCircle,
   LogOut,
@@ -25,8 +26,11 @@ interface SettingsDialogProps {
   onLocaleChange: (locale: Locale) => void
   accentColor: string
   githubLogin?: string
+  githubAuthSource?: string
   githubClientId: string
   onGithubClientIdChange: (value: string) => void
+  githubDisableGhCli: boolean
+  onGithubUseGhCliChange: (enabled: boolean) => void
   githubLoggingOut?: boolean
   onOpenGitHub: () => void
   onLogoutGitHub: () => void
@@ -103,8 +107,11 @@ export function SettingsDialog({
   onLocaleChange,
   accentColor,
   githubLogin,
+  githubAuthSource,
   githubClientId,
   onGithubClientIdChange,
+  githubDisableGhCli,
+  onGithubUseGhCliChange,
   githubLoggingOut = false,
   onOpenGitHub,
   onLogoutGitHub,
@@ -116,6 +123,14 @@ export function SettingsDialog({
 }: SettingsDialogProps) {
   const { t } = useI18n()
   const accent = normalizeAccent(accentColor) || DEFAULT_ACCENT
+  const githubSourceLabel =
+    githubAuthSource === "env"
+      ? t("settings.githubSourceEnv")
+      : githubAuthSource === "gh"
+        ? t("settings.githubSourceGh")
+        : githubAuthSource === "keychain"
+          ? t("settings.githubSourceKeychain")
+          : ""
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -162,7 +177,7 @@ export function SettingsDialog({
               <Row icon={<GitBranch aria-hidden="true" className="h-4 w-4" />} label={t("settings.githubAccount")} onClick={onOpenGitHub}>
                 <span
                   className={cn(
-                    "inline-flex min-w-0 max-w-[190px] items-center gap-1.5 truncate rounded-full px-2.5 py-0.5 text-[11px]",
+                    "inline-flex min-w-0 max-w-[220px] items-center gap-1.5 truncate rounded-full px-2.5 py-0.5 text-[11px]",
                     githubLogin
                       ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]"
                       : "bg-[var(--bg-subtle)] text-[var(--ink-muted)]",
@@ -175,7 +190,11 @@ export function SettingsDialog({
                       githubLogin ? "bg-[var(--status-success)]" : "bg-[var(--border-strong)]",
                     )}
                   />
-                  <span className="truncate">{githubLogin ? `@${githubLogin}` : t("settings.githubNotConnected")}</span>
+                  <span className="truncate">
+                    {githubLogin
+                      ? `@${githubLogin}${githubSourceLabel ? ` · ${githubSourceLabel}` : ""}`
+                      : t("settings.githubNotConnected")}
+                  </span>
                 </span>
               </Row>
               <div className="px-2 pt-1 pb-2">
@@ -196,8 +215,22 @@ export function SettingsDialog({
                 <p className="mt-1.5 text-[10.5px] leading-relaxed text-[var(--ink-muted)]">
                   {t("settings.githubClientIdHint")}
                 </p>
+                <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-[11.5px] text-[var(--ink-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={!githubDisableGhCli}
+                    onChange={(event) => onGithubUseGhCliChange(event.target.checked)}
+                    className="h-3.5 w-3.5 accent-[var(--accent)]"
+                  />
+                  <span>{t("settings.githubUseGhCli")}</span>
+                </label>
               </div>
-              {githubLogin ? (
+              {githubLogin && githubAuthSource === "env" ? (
+                <p className="flex items-center gap-2 px-2 py-1.5 text-[11px] text-[var(--ink-muted)]">
+                  <KeyRound aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  {t("settings.githubEnvNote")}
+                </p>
+              ) : githubLogin ? (
                 <button
                   type="button"
                   disabled={githubLoggingOut}

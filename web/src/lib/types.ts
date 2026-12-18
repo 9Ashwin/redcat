@@ -52,6 +52,7 @@ export interface DiscoverResponse {
 
 export interface GitHubProfile {
   authenticated: boolean
+  authSource?: "env" | "keychain" | "gh" | "none"
   login?: string
   name?: string
   avatarUrl?: string
@@ -274,5 +275,6 @@ export interface AppState {
   locale?: Locale
   accentColor?: string
   githubClientId?: string
+  githubDisableGhCli?: boolean
   bookmarks?: Record<string, DiscoverCard>
 }

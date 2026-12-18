@@ -51,7 +51,7 @@ import { CHANNELS, LANGUAGES, WINDOWS, windowLabel } from "./lib/filters"
 import { cardCategoryLabel, cardReasonLabel, categoryLabel } from "./lib/display"
 import { formatError, formatServerNote } from "./lib/errors"
 import { formatClock, formatCompact, languageColor } from "./lib/format"
-import type { DiscoverCard, DiscoverMode, DiscoverWindow, PersonalTab, PluginManifest, Primary } from "./lib/types"
+import type { AppState, DiscoverCard, DiscoverMode, DiscoverWindow, PersonalTab, PluginManifest, Primary } from "./lib/types"
 import { useDiscoverFeed, type DiscoverQuery } from "./lib/useDiscover"
 import { useGitHubProfile } from "./lib/useGitHub"
 import { getUrlLocale, useI18n, type TFunction } from "./i18n"
@@ -162,6 +162,7 @@ export default function App() {
   const [plugins, setPlugins] = useState<PluginManifest[]>(DEFAULT_PLUGINS)
   const [accentColor, setAccentColor] = useState("")
   const [githubClientId, setGithubClientId] = useState("")
+  const [githubDisableGhCli, setGithubDisableGhCli] = useState(false)
   const [githubLoggingOut, setGithubLoggingOut] = useState(false)
   const [paletteDialogOpen, setPaletteDialogOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -230,6 +231,7 @@ export default function App() {
         if (state.bookmarks) setBookmarked(state.bookmarks)
         if (state.accentColor) setAccentColor(normalizeAccent(state.accentColor))
         if (state.githubClientId) setGithubClientId(state.githubClientId)
+        if (state.githubDisableGhCli) setGithubDisableGhCli(true)
         setHydrated(true)
       })
       .catch(() => {
@@ -240,10 +242,9 @@ export default function App() {
     }
   }, [setLocale, setTheme])
 
-  useEffect(() => {
-    if (!hydrated) return
-    const timer = window.setTimeout(() => {
-      void saveState({
+  const persistState = useCallback(
+    (overrides: Partial<AppState> = {}) =>
+      saveState({
         theme,
         channel,
         window: windowValue,
@@ -251,13 +252,22 @@ export default function App() {
         locale,
         accentColor,
         githubClientId,
+        githubDisableGhCli,
         bookmarks: bookmarked,
-      }).catch(() => {
+        ...overrides,
+      }),
+    [theme, channel, windowValue, language, locale, accentColor, githubClientId, githubDisableGhCli, bookmarked],
+  )
+
+  useEffect(() => {
+    if (!hydrated) return
+    const timer = window.setTimeout(() => {
+      void persistState().catch(() => {
         // The UI keeps working even if the state file cannot be written.
       })
     }, 250)
     return () => window.clearTimeout(timer)
-  }, [hydrated, theme, channel, windowValue, language, locale, bookmarked, accentColor, githubClientId])
+  }, [hydrated, persistState])
 
   useEffect(() => {
     setSelectedId(null)
@@ -302,9 +312,17 @@ export default function App() {
   }, [profileState])
 
   const handleLogoutGitHub = useCallback(() => {
-    if (githubLoggingOut) return
+    if (githubLoggingOut || !profile?.authenticated) return
+    if (profile.authSource === "env") {
+      toast(t("settings.githubEnvNote"), { tone: "info" })
+      return
+    }
     setGithubLoggingOut(true)
-    logoutGitHub()
+    // An explicit sign-out clears the keychain token AND disables gh CLI
+    // fallback in persisted state, otherwise gh would silently re-authenticate.
+    setGithubDisableGhCli(true)
+    persistState({ githubDisableGhCli: true })
+      .then(() => logoutGitHub())
       .then(() => {
         toast(t("settings.githubLogoutDone"), { tone: "success" })
         profileState.reload()
@@ -313,7 +331,20 @@ export default function App() {
         toast(formatError(err, t), { tone: "danger" })
       })
       .finally(() => setGithubLoggingOut(false))
-  }, [githubLoggingOut, profileState, t, toast])
+  }, [githubLoggingOut, persistState, profile, profileState, t, toast])
+
+  const handleGithubUseGhCliChange = useCallback(
+    (enabled: boolean) => {
+      const disable = !enabled
+      setGithubDisableGhCli(disable)
+      persistState({ githubDisableGhCli: disable })
+        .then(() => profileState.reload())
+        .catch((err: unknown) => {
+          toast(formatError(err, t), { tone: "danger" })
+        })
+    },
+    [persistState, profileState, t, toast],
+  )
 
   const refreshActive = useCallback(() => {
     if (primary === "overview") {
@@ -940,8 +971,11 @@ export default function App() {
           onLocaleChange={setLocale}
           accentColor={accentColor}
           githubLogin={profile?.authenticated ? profile.login : undefined}
+          githubAuthSource={profile?.authSource}
           githubClientId={githubClientId}
           onGithubClientIdChange={setGithubClientId}
+          githubDisableGhCli={githubDisableGhCli}
+          onGithubUseGhCliChange={handleGithubUseGhCliChange}
           githubLoggingOut={githubLoggingOut}
           onOpenGitHub={() => {
             setSettingsOpen(false)

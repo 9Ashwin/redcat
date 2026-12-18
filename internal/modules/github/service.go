@@ -49,6 +49,8 @@ type Service struct {
 	userLoaded  bool
 	ghToken     string
 	ghChecked   bool
+	useGhCLI    bool
+	authSource  string
 	clientID    string
 	envClientID string
 	oauthBase   string
@@ -86,6 +88,7 @@ func New() *Service {
 		clientID:    clientID,
 		envClientID: clientID,
 		oauthBase:   oauthBase,
+		useGhCLI:    true,
 		client:      &http.Client{Timeout: 15 * time.Second},
 		now:         time.Now,
 		cacheTTL:    defaultCacheTTL,
@@ -106,6 +109,7 @@ func (s *Service) authToken() string {
 	s.authMu.Lock()
 	defer s.authMu.Unlock()
 	if s.token != "" {
+		s.authSource = "env"
 		return s.token
 	}
 	if !s.userLoaded {
@@ -115,13 +119,41 @@ func (s *Service) authToken() string {
 		}
 	}
 	if s.userToken != "" {
+		s.authSource = "keychain"
 		return s.userToken
 	}
-	if !s.ghChecked {
-		s.ghChecked = true
-		s.ghToken = readGhToken()
+	if s.useGhCLI {
+		if !s.ghChecked {
+			s.ghChecked = true
+			s.ghToken = readGhToken()
+		}
+		if s.ghToken != "" {
+			s.authSource = "gh"
+			return s.ghToken
+		}
 	}
-	return s.ghToken
+	s.authSource = "none"
+	return ""
+}
+
+// AuthSource reports where the most recent authToken came from:
+// "env", "keychain", "gh", or "none".
+func (s *Service) AuthSource() string {
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if s.authSource == "" {
+		return "none"
+	}
+	return s.authSource
+}
+
+// SetUseGhCLI controls whether the host may borrow the local gh CLI token.
+func (s *Service) SetUseGhCLI(enabled bool) {
+	s.authMu.Lock()
+	s.useGhCLI = enabled
+	s.ghToken = ""
+	s.ghChecked = false
+	s.authMu.Unlock()
 }
 
 func readGhToken() string {

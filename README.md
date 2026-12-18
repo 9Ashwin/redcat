@@ -59,7 +59,7 @@
 - **中英双语**：`zh` / `en` 词表类型化、`{name}` 插值、缺失回退；URL `?lang=zh|en` 可覆盖，持久化到 host state；统一收进侧栏「设置」与命令面板。数字/时间按 locale 使用 `Intl` / 本地化格式，`web/scripts/check-i18n.mjs` 检查 key/占位符一致与硬编码 CJK。
 
 ### GitHub 插件
-- **GitHub 登录设置**（设置 → GitHub）：账号状态行（`@login` / 未登录）、进入 Device Flow 登录弹窗、OAuth Client ID 输入（Device Flow 需要启用该流程的 GitHub OAuth App 公开 Client ID；保存在 `state.json`，留空回退 `REDCAT_GITHUB_CLIENT_ID` / gh CLI）、退出已保存的钥匙串登录。即使已通过 `gh` CLI 自动登录，也可从这里打开 Device Flow；Device Flow 成功后以钥匙串令牌为准。退出只清除已保存令牌，环境变量或 `gh` CLI 仍可用。
+- **GitHub 登录设置**（设置 → GitHub）：账号行显示 `@login · 来源`（钥匙串 / gh CLI / 环境变量）、进入 Device Flow 登录弹窗、OAuth Client ID 输入（Device Flow 需要启用该流程的 GitHub OAuth App 公开 Client ID；保存在 `state.json`，留空回退 `REDCAT_GITHUB_CLIENT_ID`）、「使用 gh CLI 自动登录」开关与「退出登录」。退出登录会清除钥匙串令牌并关闭 `gh` CLI 兜底（持久化到 `state.json`），所以即使本机有 `gh` 登录也会真正退出，之后可直接用 Device Flow 重新登录；环境变量提供的令牌会显示「环境变量」来源并标注应用内不可退出。Device Flow 成功后钥匙串令牌优先。
 - **发现流**：暖纸画布、208px 侧栏、居中胶囊搜索、`24h / 3d / 7d` 时间窗与语言筛选、首页频道下划线、四列瀑布流、图片封面或五套文字海报（薰衣草 / 奶油 / 薄荷 / 天空 / Notes）、爱心 Star 计数、`+N` 胶囊、折角收藏。
 - **详情弹窗**：桌面 `height: min(760px, calc(100dvh - 7.5rem))`，左视觉舞台 + 右 440px 内容列，左上悬浮关闭，固定底栏在 1440×900 与 1280×700 均留在视口内。AI 速读标题/摘要/亮点/标签 + README 纯文本 + 收藏 / 复制链接 / 外开。
 - **个人区**：通知（未读与全部已读）、待审 PR、我的 PR、指派 Issue、仓库；GitHub OAuth Device Flow 登录，token 仅进 host 系统钥匙串，支持 `GITHUB_TOKEN` / `gh auth token` 兜底；可选 `repo` 权限。

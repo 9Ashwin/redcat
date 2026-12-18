@@ -116,6 +116,7 @@ type DiscoverResponse struct {
 // Profile is the signed-in viewer summary shown by the sidebar and settings.
 type Profile struct {
 	Authenticated    bool   `json:"authenticated"`
+	AuthSource       string `json:"authSource,omitempty"`
 	Login            string `json:"login,omitempty"`
 	Name             string `json:"name,omitempty"`
 	AvatarURL        string `json:"avatarUrl,omitempty"`

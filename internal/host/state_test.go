@@ -22,14 +22,15 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 	}
 
 	state := State{
-		Theme:          "dark",
-		Channel:        "AI",
-		Window:         "7d",
-		Language:       "Go",
-		Locale:         "en",
-		AccentColor:    "#4f6ef7",
-		GitHubClientID: "Ov23liExampleClientId",
-		Bookmarks:      map[string]json.RawMessage{"1": json.RawMessage(`{"id":"1","fullName":"a/b"}`)},
+		Theme:              "dark",
+		Channel:            "AI",
+		Window:             "7d",
+		Language:           "Go",
+		Locale:             "en",
+		AccentColor:        "#4f6ef7",
+		GitHubClientID:     "Ov23liExampleClientId",
+		GitHubDisableGhCli: true,
+		Bookmarks:          map[string]json.RawMessage{"1": json.RawMessage(`{"id":"1","fullName":"a/b"}`)},
 	}
 	if err := store.Save(state); err != nil {
 		t.Fatalf("Save: %v", err)
@@ -62,6 +63,9 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 	}
 	if loaded.GitHubClientID != "Ov23liExampleClientId" {
 		t.Errorf("githubClientId = %q", loaded.GitHubClientID)
+	}
+	if !loaded.GitHubDisableGhCli {
+		t.Error("githubDisableGhCli should persist true")
 	}
 	var bookmark struct {
 		ID       string `json:"id"`

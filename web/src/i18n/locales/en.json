@@ -625,7 +625,12 @@
     "githubClientId": "OAuth Client ID",
     "githubClientIdPlaceholder": "Public Client ID; blank uses env",
     "githubClientIdHint": "OAuth App must enable Device Flow; stored locally.",
-    "githubLogout": "Clear saved sign-in",
-    "githubLogoutDone": "Saved token cleared; gh CLI / env still apply"
+    "githubLogout": "Sign out",
+    "githubLogoutDone": "Signed out of GitHub",
+    "githubSourceEnv": "env token",
+    "githubSourceKeychain": "keychain",
+    "githubSourceGh": "gh CLI",
+    "githubEnvNote": "Token comes from the environment; sign out in the shell.",
+    "githubUseGhCli": "Use gh CLI sign-in"
   }
 }

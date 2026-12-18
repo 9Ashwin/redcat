@@ -124,12 +124,44 @@ func TestDeviceFlowPendingThenAuthenticated(t *testing.T) {
 	if got := svc.authToken(); got != "test-access-token" {
 		t.Errorf("authToken = %q", got)
 	}
+	if got := svc.AuthSource(); got != "keychain" {
+		t.Errorf("AuthSource = %q, want keychain", got)
+	}
 
 	if err := svc.Logout(t.Context()); err != nil {
 		t.Fatalf("Logout: %v", err)
 	}
 	if _, found := store[keyringService+"|"+keyringUser]; found {
 		t.Error("keyring token still present after Logout")
+	}
+	if svc.useGhCLI {
+		t.Error("Logout should suppress gh CLI fallback")
+	}
+	if got := svc.authToken(); got != "" {
+		t.Errorf("authToken after Logout = %q, want empty", got)
+	}
+	if got := svc.AuthSource(); got != "none" {
+		t.Errorf("AuthSource after Logout = %q, want none", got)
+	}
+}
+
+func TestAuthSourceEnvSurvivesLogout(t *testing.T) {
+	stubKeyring(t)
+	svc := &Service{token: "env-token", useGhCLI: true}
+	if got := svc.authToken(); got != "env-token" {
+		t.Fatalf("authToken = %q", got)
+	}
+	if got := svc.AuthSource(); got != "env" {
+		t.Fatalf("AuthSource = %q, want env", got)
+	}
+	if err := svc.Logout(t.Context()); err != nil {
+		t.Fatalf("Logout: %v", err)
+	}
+	if got := svc.authToken(); got != "env-token" {
+		t.Fatalf("env authToken after Logout = %q", got)
+	}
+	if got := svc.AuthSource(); got != "env" {
+		t.Fatalf("AuthSource after Logout = %q, want env", got)
 	}
 }
 
