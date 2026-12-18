@@ -2,7 +2,7 @@
   "brand": {
     "name": "redcat",
     "title": "redcat",
-    "tagline": "Browse GitHub"
+    "tagline": "Local-first workspace"
   },
   "common": {
     "close": "Close",
@@ -389,8 +389,19 @@
     "privateAfter": "scope).",
     "privateNote": "When unchecked, only the permissions needed for public data are requested.",
     "getCode": "Get GitHub code",
-    "fallbackNote": "Set the Client ID in Settings → GitHub; gh CLI or GITHUB_TOKEN still works without one",
-    "currentAccount": "Currently signed in as @{login}; a successful Device Flow switches to the keychain token."
+    "fallbackNote": "gh CLI or GITHUB_TOKEN still works as a fallback",
+    "currentAccount": "Currently signed in as @{login}; re-authorizing switches to the keychain token.",
+    "browserTitle": "One-click browser sign-in",
+    "browserIntro": "Opens GitHub in your system browser; click Authorize and redcat signs in automatically.",
+    "browserStart": "Authorize GitHub in browser",
+    "browserWaiting": "Waiting for browser authorization…",
+    "browserReopen": "Reopen authorization page",
+    "browserCancel": "Cancel",
+    "browserUnconfigured": "Add OAuth Client ID and Client Secret in Settings first.",
+    "browserError": "Browser authorization did not complete; try again.",
+    "browserSwitch": "Use code sign-in (Device Flow)",
+    "browserSwitchBack": "Use one-click browser sign-in",
+    "browserNeedsSecret": "Add a Client Secret to enable one-click browser sign-in"
   },
   "ai": {
     "hintApiUrl": "Enter the model API Base URL (OpenAI usually ends in /v1; Gemini ends in /v1beta)",
@@ -531,7 +542,12 @@
       "githubUpstream": "GitHub returned an error. Please try again later.",
       "timeout": "GitHub took too long to respond. Please try again later.",
       "methodNotAllowed": "Only GET is supported",
-      "notFound": "Unknown API"
+      "notFound": "Unknown API",
+      "browserFlowUnconfigured": "Add OAuth Client ID and Client Secret in Settings first.",
+      "browserFlowExpired": "The sign-in session is missing or expired; start again.",
+      "invalidClientSecret": "Invalid OAuth Client Secret format.",
+      "githubSecretSaveFailed": "Could not save the Client Secret; check the system keychain.",
+      "browserAuthUnavailable": "Browser sign-in is not available in this host."
     }
   },
   "host": {
@@ -548,7 +564,10 @@
     "invalidClientId": "The OAuth App Client ID is invalid.",
     "invalidDeviceRequest": "GitHub rejected the device authorization request. Request a new code.",
     "loginFailed": "GitHub sign-in failed.",
-    "loginFailedPrefix": "GitHub sign-in failed"
+    "loginFailedPrefix": "GitHub sign-in failed",
+    "browserCodeExpired": "The authorization code is invalid or expired; try again.",
+    "browserTimedOut": "Authorization timed out; start again.",
+    "invalidClientCredentials": "Invalid OAuth App Client ID or Client Secret."
   },
   "time": {
     "justNow": "just now",
@@ -631,6 +650,14 @@
     "githubSourceKeychain": "keychain",
     "githubSourceGh": "gh CLI",
     "githubEnvNote": "Token comes from the environment; sign out in the shell.",
-    "githubUseGhCli": "Use gh CLI sign-in"
+    "githubUseGhCli": "Use gh CLI sign-in",
+    "githubClientSecret": "OAuth Client Secret",
+    "githubSecretPlaceholder": "Stored only in keychain",
+    "githubSecretSavedPlaceholder": "Saved in keychain; type to replace",
+    "githubSecretSave": "Save",
+    "githubSecretSaved": "Client Secret saved in keychain",
+    "githubSecretCleared": "Client Secret cleared",
+    "githubSecretClearAria": "Clear Client Secret",
+    "githubSecretHint": "Only for one-click browser sign-in; never written to state.json."
   }
 }

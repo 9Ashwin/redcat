@@ -68,7 +68,7 @@
 ## 5. 外壳、导航与头部
 
 - `AppShellLayout`：全高 flex。左侧栏 `--sidebar-width: 208px`，**与画布同为暖纸色 `--bg-canvas`**，右侧发丝分割线；主区 `flex-1` 自己管理滚动。
-- **侧栏**：顶部 redcat 原标（34px）+ `redcat` 19px 粗体 + 「小红猫 · 刷 GitHub」11px；主导航（首页 / 关注 / 最新 / 收藏）与「我的 GitHub」分组（通知 / 待审 PR / 我的 PR / Issue / 账户 / 仓库入口）使用 40px 高胶囊行、18px lucide 描边图标。账户入口显示 `mediaSrc(avatar)` 圆形头像 + 登录名（未登录则显示钥匙图标 +「连接 GitHub」），不再显示「我 · 仓库」文案。分组底部分割线下只保留一个「设置」（Settings 图标）与 `v0.1.0 · 本地优先` 版本行；AI 工具、刷新、主题、语言、配色都收进设置弹窗（`⌘K` 命令面板仍可直接调用）。未读通知红点用 `--accent` 底白字。
+- **侧栏**：顶部 redcat 原标（34px）+ `redcat` 19px 粗体 + 「小红猫 · 本地优先工作台」11px（English：`redcat` / `Local-first workspace`）；主导航（首页 / 关注 / 最新 / 收藏）与「我的 GitHub」分组（通知 / 待审 PR / 我的 PR / Issue / 账户 / 仓库入口）使用 40px 高胶囊行、18px lucide 描边图标。账户入口显示 `mediaSrc(avatar)` 圆形头像 + 登录名（未登录则显示钥匙图标 +「连接 GitHub」），不再显示「我 · 仓库」文案。分组底部分割线下只保留一个「设置」（Settings 图标）与 `v0.1.0 · 本地优先` 版本行；AI 工具、刷新、主题、语言、配色都收进设置弹窗（`⌘K` 命令面板仍可直接调用）。未读通知红点用 `--accent` 底白字。
 - **头部（发现页）**：`DiscoverHeader` 在内容区顶部居中放置 44px 高的白色胶囊搜索框（`SearchField pill`，`max-w-[560px] xl:max-w-[620px]`，⌘K 提示）。右上角不再放账户 chip。非收藏页显示时间窗分段（首页用 `24h 热榜 / 3天 / 7天`，其他页用短标签）与语言下拉（`全部语言`）。首页额外显示频道横排下划线 tab：`推荐 / AI / 效率 / 桌面 / 前端 / 后端 / 工具 / 其他`，激活为 2.5px 深红短线。收藏页隐藏筛选行。
 - **信息流页眉**：一行 12px 辅助信息，左侧为当前上下文说明，右侧显示缓存标记、结果数、更新时间（等宽数字）。
 - **空态 / 骨架 / 错误**：居中的 EmptyState 带图标、标题、说明和单个主要动作；加载时 12 个两行骨架列；错误卡片带重试。列表尾部若还有下一页，用 `IntersectionObserver` 距底 720px 自动触发加载更多；末页显示「共 N 个开源项目」和键盘提示。
@@ -86,6 +86,8 @@
 - **AI 设置引导**：顶部三步引导「① 只发现 → ② 导入并启用 / 填写自定义路径或 API 配置 → ③ 保存」；CLI 徽章区分「已发现 · 待导入」与「已导入并启用」，未导入时不显示为可用。模型 API 卡片提供协议（OpenAI 兼容 / Anthropic Messages / Gemini）、默认 Base URL、来自 `/api/ai/catalog` 的模型 datalist、只写的 API Key 与多行自定义请求头；`agy` 卡片注明经 `agy acp` 无 fs/terminal 权限调用。
 - **设置弹窗与双语**：单一设置弹窗分「外观（主题 / 语言 / 配色方案）/ AI（模型提供商）/ 工作区（刷新当前页面）」三组图标行，底部只留版本与关闭；中英切换在设置与命令面板可用。总览只保留「浏览 GitHub / 打开 AI 日报」两个动作，卡片与插件卡片仅保留必要短句与图标，避免高密度解释文案。截图位于 `docs/screenshots/`，被 `README.md` / `README.en.md` 引用。
 - **GitHub 登录设置**：设置弹窗顶部「GitHub」组——账号行显示 `@login · 来源`（`keychain` 钥匙串 Device Flow / `gh` CLI / `env` 环境变量；点击打开 `ConnectGitHubDialog`）、未登录显示「未登录」、`OAuth Client ID` 输入（公开 Client ID，存 host state `githubClientId`；`github.Service.SetOAuthClientID` 热更新 `AuthOptions` 与 Device Flow，留空回退 `REDCAT_GITHUB_CLIENT_ID`）、「使用 gh CLI 自动登录」开关（反向持久化 `githubDisableGhCli`，`github.Service.SetUseGhCLI` 热更新，关闭后清除 gh token 缓存并重新读取）与「退出登录」。退出登录：先持久化 `githubDisableGhCli:true`，再调用 `/api/github/auth/logout` 删除钥匙串令牌并关闭 gh 兜底，因此本机有 gh CLI 时也能真正退出，之后可直接走 Device Flow；环境变量令牌来源时隐藏退出按钮并显示「令牌来自环境变量，应用内无法退出」。设备流成功后 `finishDeviceLogin` 写钥匙串并优先于 gh。已实测：环境变量来源下账号行显示 `@Ashwin · 环境变量`、退出按钮隐藏、开关持久化 `githubDisableGhCli` 并回读；Go 单测覆盖钥匙串登录→退出后 `authToken==""` / `AuthSource=="none"`、`useGhCLI=false`、环境变量令牌退出后仍为 env。
+- **浏览器一键授权**：Client ID + Client Secret 都配置后，`ConnectGitHubDialog` 默认进入浏览器授权模式（`AuthOptions.browserFlow`）：说明一句、可选 `repo` 勾选、主按钮「在浏览器中授权 GitHub」、底部文本按钮切换「改用验证码登录（Device Flow）」。点击时同步预开 `about:blank` 标签再导航到 host 返回的 `authorizeUrl`（避免被弹窗拦截），等待页显示 spinner、可「重新打开授权页 / 取消」，每秒轮询 `/api/github/auth/browser/status`。host：`POST /api/github/auth/browser/start` 生成 PKCE `S256` + `state` 与 `http://127.0.0.1:<随机端口>/` 回调；GitHub 授权后浏览器回 root `?code&state`，host 根 handler 校验 `state` 后与 GitHub 交换 token（`client_secret` 只由 host 携带、只存系统钥匙串 `github-oauth-client-secret`、不写 `state.json`/不回显），写钥匙串并保存登录；回调页为独立暖纸 HTML 成功/失败页；轮询已测：启动→等待→取消回调→UI 错误并停止轮询。设置页 Secret 为 password 输入 +「保存」/清除图标，仅展示 `hasClientSecret`。
+
 
 ## 7. 动效与无障碍
 

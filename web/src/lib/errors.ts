@@ -25,6 +25,11 @@ const ERROR_CODE_KEYS: Record<string, MessageKey> = {
   invalid_body: "errors.codes.invalidBody",
   invalid_request: "errors.codes.invalidRequest",
   device_flow_unconfigured: "errors.codes.deviceFlowUnconfigured",
+  browser_flow_unconfigured: "errors.codes.browserFlowUnconfigured",
+  browser_flow_expired: "errors.codes.browserFlowExpired",
+  invalid_client_secret: "errors.codes.invalidClientSecret",
+  github_secret_save_failed: "errors.codes.githubSecretSaveFailed",
+  browser_auth_unavailable: "errors.codes.browserAuthUnavailable",
   invalid_device_code: "errors.codes.invalidDeviceCode",
   missing_repo: "errors.codes.missingRepo",
   ai_unavailable: "errors.codes.aiUnavailable",
@@ -60,6 +65,9 @@ const SERVER_MESSAGE_KEYS: Record<string, MessageKey> = {
   "OAuth App Client ID 无效。": "host.invalidClientId",
   "GitHub 设备授权请求无效，请重新获取验证码。": "host.invalidDeviceRequest",
   "GitHub 登录失败。": "host.loginFailed",
+  "授权码无效或已过期，请重试。": "host.browserCodeExpired",
+  "授权超时，请重新开始。": "host.browserTimedOut",
+  "OAuth App Client ID 或 Client Secret 无效。": "host.invalidClientCredentials",
 }
 
 const SERVER_PREFIX_KEYS: Array<[string, MessageKey]> = [

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import {
   Bot,
   ChevronRight,
@@ -12,9 +12,12 @@ import {
   RefreshCw,
   Settings,
   Sun,
+  Trash2,
   X,
 } from "lucide-react"
-import { Button, cn, type Theme } from "@redcat/ui"
+import { Button, IconButton, cn, useToast, type Theme } from "@redcat/ui"
+import { fetchAuthOptions, saveGithubClientSecret } from "../lib/api"
+import { formatError } from "../lib/errors"
 import { useI18n } from "../i18n"
 import { accentInk, DEFAULT_ACCENT, normalizeAccent } from "../lib/accent"
 import type { Locale } from "../lib/types"
@@ -122,7 +125,11 @@ export function SettingsDialog({
   onClose,
 }: SettingsDialogProps) {
   const { t } = useI18n()
+  const { toast } = useToast()
   const accent = normalizeAccent(accentColor) || DEFAULT_ACCENT
+  const [hasSecret, setHasSecret] = useState(false)
+  const [secretDraft, setSecretDraft] = useState("")
+  const [savingSecret, setSavingSecret] = useState(false)
   const githubSourceLabel =
     githubAuthSource === "env"
       ? t("settings.githubSourceEnv")
@@ -139,6 +146,35 @@ export function SettingsDialog({
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [onClose])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchAuthOptions()
+      .then((options) => {
+        if (!cancelled) setHasSecret(Boolean(options.hasClientSecret))
+      })
+      .catch(() => {
+        // The field still works; a failed options read only hides the saved hint.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  async function persistSecret(secret: string) {
+    if (savingSecret) return
+    setSavingSecret(true)
+    try {
+      const options = await saveGithubClientSecret(secret)
+      setHasSecret(Boolean(options.hasClientSecret))
+      setSecretDraft("")
+      toast(secret ? t("settings.githubSecretSaved") : t("settings.githubSecretCleared"), { tone: "success" })
+    } catch (err) {
+      toast(formatError(err, t), { tone: "danger" })
+    } finally {
+      setSavingSecret(false)
+    }
+  }
 
   return (
     <div
@@ -215,6 +251,54 @@ export function SettingsDialog({
                 <p className="mt-1.5 text-[10.5px] leading-relaxed text-[var(--ink-muted)]">
                   {t("settings.githubClientIdHint")}
                 </p>
+                <div className="mt-3">
+                  <label htmlFor="github-client-secret" className="text-[10.5px] font-medium text-[var(--ink-muted)]">
+                    {t("settings.githubClientSecret")}
+                  </label>
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    <input
+                      id="github-client-secret"
+                      type="password"
+                      value={secretDraft}
+                      onChange={(event) => setSecretDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && secretDraft.trim()) void persistSecret(secretDraft.trim())
+                      }}
+                      placeholder={
+                        hasSecret
+                          ? t("settings.githubSecretSavedPlaceholder")
+                          : t("settings.githubSecretPlaceholder")
+                      }
+                      autoComplete="new-password"
+                      spellCheck={false}
+                      className="rc-mono h-9 min-w-0 flex-1 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 text-[12px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                    />
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      loading={savingSecret}
+                      disabled={!secretDraft.trim() || savingSecret}
+                      onClick={() => void persistSecret(secretDraft.trim())}
+                      className="h-9 shrink-0 rounded-[var(--radius-control)] px-3"
+                    >
+                      {t("settings.githubSecretSave")}
+                    </Button>
+                    {hasSecret ? (
+                      <IconButton
+                        label={t("settings.githubSecretClearAria")}
+                        variant="ghost"
+                        disabled={savingSecret}
+                        onClick={() => void persistSecret("")}
+                        className="text-[var(--ink-muted)] hover:text-[var(--status-danger)]"
+                      >
+                        <Trash2 aria-hidden="true" className="h-4 w-4" />
+                      </IconButton>
+                    ) : null}
+                  </div>
+                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-[var(--ink-muted)]">
+                    {t("settings.githubSecretHint")}
+                  </p>
+                </div>
                 <label className="mt-2.5 flex cursor-pointer items-center gap-2 text-[11.5px] text-[var(--ink-secondary)]">
                   <input
                     type="checkbox"

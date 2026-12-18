@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react"
-import { Check, Copy, ExternalLink, KeyRound, LoaderCircle, X } from "lucide-react"
+import { Check, Copy, ExternalLink, Globe, KeyRound, LoaderCircle, X } from "lucide-react"
 import { Button, useToast } from "@redcat/ui"
 import {
   ApiRequestError,
   fetchAuthOptions,
+  pollBrowserFlow,
   pollDeviceFlow,
+  startBrowserFlow,
   startDeviceFlow,
   type AuthOptions,
+  type BrowserFlowStart,
   type DeviceFlow,
 } from "../lib/api"
 import { formatError, localizeServerText } from "../lib/errors"
@@ -20,9 +23,9 @@ interface ConnectGitHubDialogProps {
 }
 
 /**
- * GitHub OAuth Device Flow sign-in. It needs only a public OAuth App Client
- * ID on the host; the access token never reaches the browser. The local gh
- * CLI / GITHUB_TOKEN path stays available when no client ID is configured.
+ * GitHub sign-in dialog. When a locally stored OAuth Client Secret is present
+ * it prefers the browser authorization-code flow (PKCE + loopback callback);
+ * Device Flow remains available as a no-secret fallback.
  */
 export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, currentLogin }: ConnectGitHubDialogProps) {
   const { toast } = useToast()
@@ -30,10 +33,13 @@ export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, c
   const [options, setOptions] = useState<AuthOptions | null>(null)
   const [optionsError, setOptionsError] = useState<unknown>(null)
   const [includePrivate, setIncludePrivate] = useState(false)
+  const [mode, setMode] = useState<"browser" | "device">("browser")
   const [flow, setFlow] = useState<DeviceFlow | null>(null)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [checking, setChecking] = useState(0)
+  const [browserFlow, setBrowserFlow] = useState<BrowserFlowStart | null>(null)
+  const [browserStarting, setBrowserStarting] = useState(false)
 
   const localeRef = useRef(locale)
   useEffect(() => {
@@ -44,7 +50,9 @@ export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, c
     let cancelled = false
     fetchAuthOptions()
       .then((value) => {
-        if (!cancelled) setOptions(value)
+        if (cancelled) return
+        setOptions(value)
+        setMode(value.browserFlow ? "browser" : "device")
       })
       .catch((err: unknown) => {
         if (!cancelled) setOptionsError(err)
@@ -116,7 +124,61 @@ export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, c
     }
   }, [flow, onAuthenticated, toast])
 
-  async function begin() {
+  useEffect(() => {
+    if (!browserFlow) return
+    const state = browserFlow.state
+    let cancelled = false
+    let timer: number | undefined
+    const deadline = Date.now() + Math.max(browserFlow.expiresIn || 600, 60) * 1000
+    const tr: TFunction = (key, params) => translate(localeRef.current, key, params)
+
+    async function poll() {
+      if (cancelled) return
+      if (Date.now() >= deadline) {
+        setError(tr("host.browserTimedOut"))
+        setBrowserFlow(null)
+        return
+      }
+      try {
+        const result = await pollBrowserFlow(state)
+        if (cancelled) return
+        if (result.status === "authenticated") {
+          setBrowserFlow(null)
+          if (result.warning) {
+            toast(localizeServerText(result.warning, tr) ?? result.warning, { tone: "info" })
+          }
+          toast(
+            result.login ? tr("connect.toastConnectedAs", { login: result.login }) : tr("connect.toastConnected"),
+            { tone: "success" },
+          )
+          onAuthenticated()
+          return
+        }
+        if (result.status === "error") {
+          setError(localizeServerText(result.error, tr) ?? result.error ?? tr("connect.browserError"))
+          setBrowserFlow(null)
+          return
+        }
+        timer = window.setTimeout(() => void poll(), 1000)
+      } catch (err) {
+        if (cancelled) return
+        if (err instanceof ApiRequestError && err.code === "browser_flow_expired") {
+          setError(formatError(err, tr))
+          setBrowserFlow(null)
+          return
+        }
+        timer = window.setTimeout(() => void poll(), 1500)
+      }
+    }
+
+    timer = window.setTimeout(() => void poll(), 1000)
+    return () => {
+      cancelled = true
+      if (timer) window.clearTimeout(timer)
+    }
+  }, [browserFlow, onAuthenticated, toast])
+
+  async function beginDevice() {
     setError(null)
     setStarting(true)
     try {
@@ -125,10 +187,41 @@ export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, c
     } catch (err) {
       setError(err)
       if (err instanceof ApiRequestError && err.code === "device_flow_unconfigured") {
-        setOptions({ deviceFlow: false })
+        setOptions((previous) => ({
+          deviceFlow: false,
+          browserFlow: false,
+          hasClientSecret: previous?.hasClientSecret ?? false,
+        }))
       }
     } finally {
       setStarting(false)
+    }
+  }
+
+  async function beginBrowser() {
+    setError(null)
+    setBrowserStarting(true)
+    // Open the tab synchronously inside the click gesture so popup blockers
+    // allow it; it is pointed at GitHub after the host creates the flow.
+    const popup = window.open("about:blank", "_blank")
+    try {
+      const next = await startBrowserFlow(includePrivate)
+      setBrowserFlow(next)
+      if (popup && !popup.closed) {
+        popup.opener = null
+        popup.location.href = next.authorizeUrl
+      } else {
+        window.open(next.authorizeUrl, "_blank", "noopener,noreferrer")
+      }
+    } catch (err) {
+      if (popup && !popup.closed) popup.close()
+      if (err instanceof ApiRequestError && err.code === "browser_flow_unconfigured") {
+        setError(t("connect.browserUnconfigured"))
+      } else {
+        setError(err)
+      }
+    } finally {
+      setBrowserStarting(false)
     }
   }
 
@@ -142,9 +235,10 @@ export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, c
     }
   }
 
-  const unconfigured = options !== null && !options.deviceFlow
+  const unconfigured = options !== null && !options.deviceFlow && !options.browserFlow
   const optionsErrorMessage = optionsError == null ? null : formatError(optionsError, t)
   const errorMessage = error == null ? null : formatError(error, t, "connect.authFailed")
+  const showBrowser = Boolean(options?.browserFlow) && mode === "browser"
 
   return (
     <div
@@ -232,7 +326,70 @@ export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, c
             </>
           ) : null}
 
-          {options?.deviceFlow ? (
+          {options && showBrowser ? (
+            browserFlow ? (
+              <div className="space-y-4">
+                <div className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4">
+                  <div className="flex items-center gap-2 font-medium text-[var(--ink-primary)]">
+                    <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin text-[var(--accent)]" />
+                    {t("connect.browserWaiting")}
+                  </div>
+                  <p className="mt-2 text-[var(--text-xs)] text-[var(--ink-muted)]">{t("connect.browserIntro")}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      trailingIcon={<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />}
+                      onClick={() => window.open(browserFlow.authorizeUrl, "_blank", "noopener,noreferrer")}
+                    >
+                      {t("connect.browserReopen")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setBrowserFlow(null)
+                        setError(null)
+                      }}
+                    >
+                      {t("connect.browserCancel")}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p>{t("connect.browserIntro")}</p>
+                <label className="flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] p-3 text-[var(--text-xs)] leading-relaxed">
+                  <input
+                    type="checkbox"
+                    checked={includePrivate}
+                    onChange={(event) => setIncludePrivate(event.target.checked)}
+                    className="mt-0.5 accent-[var(--accent)]"
+                  />
+                  <span>
+                    {t("connect.privateBefore")} <code className="rc-mono">repo</code> {t("connect.privateAfter")}
+                    <span className="block text-[var(--ink-muted)]">{t("connect.privateNote")}</span>
+                  </span>
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="primary"
+                    loading={browserStarting}
+                    leadingIcon={<Globe aria-hidden="true" className="h-4 w-4" />}
+                    onClick={() => void beginBrowser()}
+                  >
+                    {t("connect.browserStart")}
+                  </Button>
+                  <Button variant="ghost" onClick={onUseExisting}>
+                    {t("connect.useExisting")}
+                  </Button>
+                </div>
+              </div>
+            )
+          ) : null}
+
+          {options?.deviceFlow && !showBrowser ? (
             flow ? (
               <div className="space-y-4">
                 <div className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 text-center">
@@ -294,7 +451,7 @@ export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, c
                     variant="primary"
                     loading={starting}
                     leadingIcon={<KeyRound aria-hidden="true" className="h-4 w-4" />}
-                    onClick={() => void begin()}
+                    onClick={() => void beginDevice()}
                   >
                     {t("connect.getCode")}
                   </Button>
@@ -312,10 +469,24 @@ export function ConnectGitHubDialog({ onClose, onAuthenticated, onUseExisting, c
             </p>
           ) : null}
 
-          {options?.deviceFlow && !flow ? (
+          {options?.browserFlow && options?.deviceFlow && !browserFlow && !flow ? (
+            <button
+              type="button"
+              onClick={() => {
+                setError(null)
+                setFlow(null)
+                setMode(mode === "browser" ? "device" : "browser")
+              }}
+              className="text-[var(--text-xs)] text-[var(--accent)] underline-offset-2 hover:underline"
+            >
+              {mode === "browser" ? t("connect.browserSwitch") : t("connect.browserSwitchBack")}
+            </button>
+          ) : null}
+
+          {options?.deviceFlow && mode === "device" && !flow ? (
             <p className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
-              <Check aria-hidden="true" className="h-3 w-3" />
-              {t("connect.fallbackNote")}
+              <Check aria-hidden="true" className="h-3 w-3 shrink-0" />
+              {options.hasClientSecret ? t("connect.fallbackNote") : t("connect.browserNeedsSecret")}
             </p>
           ) : null}
         </div>

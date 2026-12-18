@@ -59,7 +59,8 @@
 - **中英双语**：`zh` / `en` 词表类型化、`{name}` 插值、缺失回退；URL `?lang=zh|en` 可覆盖，持久化到 host state；统一收进侧栏「设置」与命令面板。数字/时间按 locale 使用 `Intl` / 本地化格式，`web/scripts/check-i18n.mjs` 检查 key/占位符一致与硬编码 CJK。
 
 ### GitHub 插件
-- **GitHub 登录设置**（设置 → GitHub）：账号行显示 `@login · 来源`（钥匙串 / gh CLI / 环境变量）、进入 Device Flow 登录弹窗、OAuth Client ID 输入（Device Flow 需要启用该流程的 GitHub OAuth App 公开 Client ID；保存在 `state.json`，留空回退 `REDCAT_GITHUB_CLIENT_ID`）、「使用 gh CLI 自动登录」开关与「退出登录」。退出登录会清除钥匙串令牌并关闭 `gh` CLI 兜底（持久化到 `state.json`），所以即使本机有 `gh` 登录也会真正退出，之后可直接用 Device Flow 重新登录；环境变量提供的令牌会显示「环境变量」来源并标注应用内不可退出。Device Flow 成功后钥匙串令牌优先。
+- **GitHub 登录设置**（设置 → GitHub）：账号行显示 `@login · 来源`（钥匙串 / gh CLI / 环境变量）、OAuth Client ID（公共标识，可存 `state.json`；留空回退 `REDCAT_GITHUB_CLIENT_ID`）、OAuth Client Secret（**只写，只存系统钥匙串，不写 `state.json`、不回显**）、「使用 gh CLI 自动登录」开关与「退出登录」。退出登录会清除钥匙串令牌并关闭 `gh` 兜底（持久化到 `state.json`），环境变量令牌则标注应用内不可退出。
+- **浏览器一键授权（自用本地模式）**：配好自己 OAuth App 的 Client ID + Client Secret 后，GitHub 登录弹窗默认走 **Authorization Code + PKCE + loopback 回调**——点「在浏览器中授权 GitHub」→ 系统浏览器打开 GitHub 授权页 → 点 **Authorize** → 自动回到 redcat 登录，无需输入验证码。OAuth App 的 **Authorization callback URL** 设为 `http://127.0.0.1/`（host 用随机 loopback 端口，GitHub 允许 loopback 端口不同）；PKCE 用 S256、`state` 防 CSRF，`code` 只在 host 与 GitHub 之间交换，Client Secret 不进授权 URL/页面/state.json。没配 Secret 或 Device Flow 可用时，弹窗提供「改用验证码登录（Device Flow）」切换；本地保存 Secret 适合自用，公开分发仍建议用 Device Flow 或自有 OAuth relay，不建议把公共应用的唯一 Secret 打包分发。
 - **发现流**：暖纸画布、208px 侧栏、居中胶囊搜索、`24h / 3d / 7d` 时间窗与语言筛选、首页频道下划线、四列瀑布流、图片封面或五套文字海报（薰衣草 / 奶油 / 薄荷 / 天空 / Notes）、爱心 Star 计数、`+N` 胶囊、折角收藏。
 - **详情弹窗**：桌面 `height: min(760px, calc(100dvh - 7.5rem))`，左视觉舞台 + 右 440px 内容列，左上悬浮关闭，固定底栏在 1440×900 与 1280×700 均留在视口内。AI 速读标题/摘要/亮点/标签 + README 纯文本 + 收藏 / 复制链接 / 外开。
 - **个人区**：通知（未读与全部已读）、待审 PR、我的 PR、指派 Issue、仓库；GitHub OAuth Device Flow 登录，token 仅进 host 系统钥匙串，支持 `GITHUB_TOKEN` / `gh auth token` 兜底；可选 `repo` 权限。
@@ -170,6 +171,7 @@ docs/                       设计、计划、UI/UX、插件指南与截图
 - GitHub 写操作（Star/Clone/评论等）未开放；详情主按钮是「打开 GitHub」。
 - Windows 安装器仅由 CI 构建，未在 Windows 实机验证；macOS 本地包为 ad-hoc 签名。
 - `agy` 只用无 fs/terminal 能力的一次性 ACP 会话做只读分析；复杂工具型 Agent 会话不在本版范围。
+- 浏览器一键授权当前走本地 OAuth App + 本地钥匙串保存 Client Secret（自用）；未用真实 GitHub Client Secret 走完整线上同意页，只通过 Go 单测的 mock OAuth/API 与本地 host 的 loopback 回调、取消分支、轮询状态端到端验证；公开分发需改用 relay / 后端保密或 Device Flow。
 
 ## 参与与许可
 

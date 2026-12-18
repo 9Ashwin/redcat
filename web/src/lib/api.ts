@@ -184,6 +184,21 @@ export function fetchRepos(refresh = false): Promise<ReposResponse> {
 
 export interface AuthOptions {
   deviceFlow: boolean
+  browserFlow: boolean
+  hasClientSecret: boolean
+}
+
+export interface BrowserFlowStart {
+  state: string
+  authorizeUrl: string
+  expiresIn: number
+}
+
+export interface BrowserFlowPoll {
+  status: "pending" | "authenticated" | "error"
+  login?: string
+  error?: string
+  warning?: string
 }
 
 export interface DeviceFlow {
@@ -205,6 +220,24 @@ export interface DevicePoll {
 
 export function fetchAuthOptions(): Promise<AuthOptions> {
   return request<AuthOptions>("/api/github/auth/options")
+}
+
+export function saveGithubClientSecret(clientSecret: string): Promise<AuthOptions> {
+  return request<AuthOptions>("/api/github/auth/client-secret", {
+    method: "PUT",
+    body: JSON.stringify({ clientSecret }),
+  })
+}
+
+export function startBrowserFlow(includePrivate: boolean): Promise<BrowserFlowStart> {
+  return request<BrowserFlowStart>("/api/github/auth/browser/start", {
+    method: "POST",
+    body: JSON.stringify({ includePrivate }),
+  })
+}
+
+export function pollBrowserFlow(state: string): Promise<BrowserFlowPoll> {
+  return request<BrowserFlowPoll>(`/api/github/auth/browser/status?state=${encodeURIComponent(state)}`)
 }
 
 export function startDeviceFlow(includePrivate: boolean): Promise<DeviceFlow> {

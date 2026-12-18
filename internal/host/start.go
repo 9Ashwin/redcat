@@ -86,17 +86,18 @@ func Start(opts StartOptions) (*Running, error) {
 	}
 
 	server := New(Options{
-		Github:   opts.Github,
-		Personal: opts.Personal,
-		Media:    opts.Media,
-		Auth:     opts.Auth,
-		Analyst:  opts.Analyst,
-		AI:       opts.AI,
-		Digest:   opts.Digest,
-		Catalog:  opts.Catalog,
-		State:    opts.State,
-		Static:   opts.Static,
-		Token:    opts.Token,
+		Github:       opts.Github,
+		Personal:     opts.Personal,
+		Media:        opts.Media,
+		Auth:         opts.Auth,
+		Analyst:      opts.Analyst,
+		AI:           opts.AI,
+		Digest:       opts.Digest,
+		Catalog:      opts.Catalog,
+		State:        opts.State,
+		Static:       opts.Static,
+		Token:        opts.Token,
+		CallbackBase: "http://" + ln.Addr().String(),
 	})
 	httpServer := &http.Server{
 		Handler:           server.Handler(),

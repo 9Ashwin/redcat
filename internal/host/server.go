@@ -8,10 +8,13 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"html"
 	"io/fs"
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"strconv"
 	"strings"
@@ -62,6 +65,15 @@ type ghCLIToggle interface {
 	SetUseGhCLI(bool)
 }
 
+// browserOAuth is implemented by the real GitHub service; lightweight test
+// authenticators may omit it and receive 501 from browser-flow endpoints.
+type browserOAuth interface {
+	SetOAuthClientSecret(string) error
+	StartBrowserFlow(context.Context, bool, string) (gh.BrowserFlowStart, error)
+	CompleteBrowserFlow(context.Context, string, string, string) (gh.BrowserFlowPoll, error)
+	PollBrowserFlow(string) (gh.BrowserFlowPoll, error)
+}
+
 type Analyst interface {
 	Readme(context.Context, string, bool) (gh.ReadmeResponse, error)
 	Analyze(context.Context, string, string, bool) (gh.TrendingAnalysis, error)
@@ -79,21 +91,25 @@ type Options struct {
 	State    *StateStore
 	Static   fs.FS
 	Token    string
+	// CallbackBase is the loopback origin (http://127.0.0.1:<port>) used as
+	// redirect_uri for the browser authorization-code flow.
+	CallbackBase string
 }
 
 type Server struct {
-	github   Discoverer
-	personal Personal
-	media    MediaFetcher
-	auth     Authenticator
-	analyst  Analyst
-	ai       *ai.Manager
-	digest   *digest.Service
-	catalog  *modelcatalog.Service
-	state    *StateStore
-	static   fs.FS
-	token    string
-	h        http.Handler
+	github       Discoverer
+	personal     Personal
+	media        MediaFetcher
+	auth         Authenticator
+	analyst      Analyst
+	ai           *ai.Manager
+	digest       *digest.Service
+	catalog      *modelcatalog.Service
+	state        *StateStore
+	static       fs.FS
+	token        string
+	callbackBase string
+	h            http.Handler
 }
 
 func New(opts Options) *Server {
@@ -117,7 +133,7 @@ func New(opts Options) *Server {
 	}
 	s := &Server{
 		github: opts.Github, personal: opts.Personal, media: media, auth: opts.Auth,
-		analyst: analyst, ai: aiManager, digest: opts.Digest, catalog: opts.Catalog, state: state, static: opts.Static, token: opts.Token,
+		analyst: analyst, ai: aiManager, digest: opts.Digest, catalog: opts.Catalog, state: state, static: opts.Static, token: opts.Token, callbackBase: strings.TrimRight(opts.CallbackBase, "/"),
 	}
 	if loaded, err := state.Load(); err == nil {
 		s.applyOAuthClientID(loaded.GitHubClientID)
@@ -180,6 +196,9 @@ func (s *Server) registerGitHubPluginRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/github/issues", s.handleIssues)
 	mux.HandleFunc("GET /api/github/repos", s.handleRepos)
 	mux.HandleFunc("GET /api/github/auth/options", s.handleAuthOptions)
+	mux.HandleFunc("PUT /api/github/auth/client-secret", s.handleAuthClientSecret)
+	mux.HandleFunc("POST /api/github/auth/browser/start", s.handleAuthBrowserStart)
+	mux.HandleFunc("GET /api/github/auth/browser/status", s.handleAuthBrowserStatus)
 	mux.HandleFunc("POST /api/github/auth/device", s.handleAuthDevice)
 	mux.HandleFunc("POST /api/github/auth/device/poll", s.handleAuthDevicePoll)
 	mux.HandleFunc("POST /api/github/auth/logout", s.handleAuthLogout)
@@ -194,7 +213,27 @@ func (s *Server) registerDigestPluginRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/plugins/digest/archive", s.handleDigestArchive)
 }
 
-func (s *Server) Handler() http.Handler { return s.h }
+func (s *Server) Handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// GitHub redirects the system browser to the loopback root with ?code
+		// &state (or ?error&state). Handle those top-level navigations before
+		// the SPA catch-all without applying the per-launch API token gate.
+		if r.Method == http.MethodGet && r.URL.Path == "/" && isBrowserOAuthCallback(r.URL.Query()) {
+			if !loopbackHost(r.Host) {
+				http.Error(w, "loopback only", http.StatusForbidden)
+				return
+			}
+			s.handleBrowserOAuthCallback(w, r)
+			return
+		}
+		s.h.ServeHTTP(w, r)
+	})
+}
+
+func isBrowserOAuthCallback(query url.Values) bool {
+	return strings.TrimSpace(query.Get("state")) != "" &&
+		(strings.TrimSpace(query.Get("code")) != "" || strings.TrimSpace(query.Get("error")) != "")
+}
 
 func (s *Server) withCommon(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -504,6 +543,178 @@ func (s *Server) handleAuthOptions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.auth.AuthOptions())
+}
+
+func (s *Server) browserAuthReady(w http.ResponseWriter) (browserOAuth, bool) {
+	if !s.authReady(w) {
+		return nil, false
+	}
+	browser, ok := s.auth.(browserOAuth)
+	if !ok {
+		writeError(w, http.StatusNotImplemented, "browser_auth_unavailable", "当前 GitHub 登录服务不支持浏览器授权。")
+		return nil, false
+	}
+	return browser, true
+}
+
+func validClientSecret(secret string) bool {
+	if len(secret) > 256 {
+		return false
+	}
+	for i := 0; i < len(secret); i++ {
+		if secret[i] <= 0x20 || secret[i] >= 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Server) handleAuthClientSecret(w http.ResponseWriter, r *http.Request) {
+	browser, ok := s.browserAuthReady(w)
+	if !ok {
+		return
+	}
+	var body struct {
+		ClientSecret string `json:"clientSecret"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_body", "请求体不是有效的 JSON")
+		return
+	}
+	secret := strings.TrimSpace(body.ClientSecret)
+	if !validClientSecret(secret) {
+		writeError(w, http.StatusBadRequest, "invalid_client_secret", "OAuth Client Secret 格式不正确。")
+		return
+	}
+	if err := browser.SetOAuthClientSecret(secret); err != nil {
+		writeError(w, http.StatusInternalServerError, "github_secret_save_failed", "保存 GitHub Client Secret 失败，请检查系统钥匙串。")
+		return
+	}
+	writeJSON(w, http.StatusOK, s.auth.AuthOptions())
+}
+
+func (s *Server) oauthCallbackBase(r *http.Request) string {
+	if s.callbackBase != "" {
+		return s.callbackBase
+	}
+	if loopbackHost(r.Host) {
+		return "http://" + r.Host
+	}
+	return ""
+}
+
+func (s *Server) handleAuthBrowserStart(w http.ResponseWriter, r *http.Request) {
+	browser, ok := s.browserAuthReady(w)
+	if !ok {
+		return
+	}
+	var body struct {
+		IncludePrivate bool `json:"includePrivate"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_body", "请求体不是有效的 JSON")
+		return
+	}
+	base := s.oauthCallbackBase(r)
+	if base == "" {
+		writeError(w, http.StatusInternalServerError, "browser_auth_unavailable", "无法确定 GitHub 授权回调地址。")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	flow, err := browser.StartBrowserFlow(ctx, body.IncludePrivate, base)
+	if err != nil {
+		if errors.Is(err, gh.ErrBrowserFlowUnavailable) {
+			writeError(w, http.StatusConflict, "browser_flow_unconfigured", "请先在设置填写 OAuth Client ID 与 Client Secret。")
+			return
+		}
+		writeGitHubError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, flow)
+}
+
+func (s *Server) handleAuthBrowserStatus(w http.ResponseWriter, r *http.Request) {
+	browser, ok := s.browserAuthReady(w)
+	if !ok {
+		return
+	}
+	state := strings.TrimSpace(r.URL.Query().Get("state"))
+	if state == "" {
+		writeError(w, http.StatusBadRequest, "invalid_state", "缺少授权 state")
+		return
+	}
+	result, err := browser.PollBrowserFlow(state)
+	if err != nil {
+		if errors.Is(err, gh.ErrBrowserFlowState) {
+			writeError(w, http.StatusNotFound, "browser_flow_expired", "授权会话不存在或已过期，请重新开始。")
+			return
+		}
+		writeGitHubError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleBrowserOAuthCallback(w http.ResponseWriter, r *http.Request) {
+	browser, ok := s.auth.(browserOAuth)
+	if !ok {
+		writeBrowserCallbackPage(w, http.StatusNotImplemented, false, "无法完成 GitHub 登录", "当前服务不支持浏览器授权，请回到 redcat 重试。")
+		return
+	}
+	query := r.URL.Query()
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	result, err := browser.CompleteBrowserFlow(ctx, query.Get("state"), query.Get("code"), query.Get("error"))
+	if err != nil {
+		writeBrowserCallbackPage(w, http.StatusBadRequest, false, "登录会话已失效", "请回到 redcat 重新发起浏览器授权。")
+		return
+	}
+	switch result.Status {
+	case "authenticated":
+		who := "GitHub"
+		if result.Login != "" {
+			who = "GitHub @" + result.Login
+		}
+		message := fmt.Sprintf("已通过 %s 授权。可以关闭此页面并返回 redcat。", who)
+		if result.Warning != "" {
+			message += " " + result.Warning
+		}
+		writeBrowserCallbackPage(w, http.StatusOK, true, "GitHub 登录完成", message)
+	case "error":
+		message := result.Error
+		if message == "" {
+			message = "GitHub 授权失败，请回到 redcat 重试。"
+		}
+		writeBrowserCallbackPage(w, http.StatusBadRequest, false, "GitHub 登录未完成", message+" 可以关闭此页面并返回 redcat。")
+	default:
+		writeBrowserCallbackPage(w, http.StatusAccepted, false, "正在等待 GitHub 授权", "请回到 redcat 等待授权完成。")
+	}
+}
+
+func writeBrowserCallbackPage(w http.ResponseWriter, status int, success bool, title, message string) {
+	icon := "!"
+	color := "#ed0242"
+	bg := "#fff7f8"
+	if success {
+		icon = "✓"
+		color = "#15803d"
+		bg = "#f3faf5"
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+	w.WriteHeader(status)
+	_, _ = fmt.Fprintf(w, `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>redcat · %s</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f5f1;color:#1c1b19;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(92vw,420px);padding:32px 28px;border:1px solid #e7e5e1;border-radius:20px;background:#fff;box-shadow:0 18px 50px rgba(28,27,25,.08);text-align:center}
+.mark{width:44px;height:44px;margin:0 auto 16px;border-radius:50%%;display:grid;place-items:center;background:%s;color:%s;font-size:22px;font-weight:700}
+h1{margin:0 0 8px;font-size:19px;letter-spacing:-.01em}p{margin:0;color:#5a5752;font-size:13.5px}.back{margin-top:20px;font-size:11.5px;color:#8a8780}
+</style></head><body><main><div class="mark">%s</div><h1>%s</h1><p>%s</p><div class="back">redcat · 小红猫</div></main></body></html>`,
+		html.EscapeString(title), bg, color, icon, html.EscapeString(title), html.EscapeString(message))
 }
 
 func (s *Server) handleAuthDevice(w http.ResponseWriter, r *http.Request) {

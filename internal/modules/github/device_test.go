@@ -166,6 +166,7 @@ func TestAuthSourceEnvSurvivesLogout(t *testing.T) {
 }
 
 func TestDeviceFlowUnconfigured(t *testing.T) {
+	stubKeyring(t)
 	svc := &Service{}
 	if _, err := svc.StartDeviceFlow(t.Context(), false); !errors.Is(err, ErrDeviceFlowUnconfigured) {
 		t.Fatalf("StartDeviceFlow err = %v", err)

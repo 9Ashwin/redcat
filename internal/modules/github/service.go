@@ -55,6 +55,13 @@ type Service struct {
 	envClientID string
 	oauthBase   string
 
+	secretMu     sync.Mutex
+	clientSecret string
+	secretLoaded bool
+
+	browserMu    sync.Mutex
+	browserFlows map[string]*browserFlow
+
 	mu     sync.Mutex
 	cache  map[string]cacheEntry
 	covers *coverResolver

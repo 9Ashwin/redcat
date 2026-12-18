@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	keyringService = "app.redcat.desktop"
-	keyringUser    = "github-oauth-token"
+	keyringService          = "app.redcat.desktop"
+	keyringUser             = "github-oauth-token"
+	keyringClientSecretUser = "github-oauth-client-secret"
 )
 
 // These are package variables so tests can substitute an in-memory keychain.
@@ -29,7 +30,9 @@ var (
 var ErrDeviceFlowUnconfigured = errors.New("github device flow is not configured")
 
 type AuthOptions struct {
-	DeviceFlow bool `json:"deviceFlow"`
+	DeviceFlow      bool `json:"deviceFlow"`
+	BrowserFlow     bool `json:"browserFlow"`
+	HasClientSecret bool `json:"hasClientSecret"`
 }
 
 type DeviceCode struct {
@@ -50,7 +53,13 @@ type DevicePoll struct {
 }
 
 func (s *Service) AuthOptions() AuthOptions {
-	return AuthOptions{DeviceFlow: s.oauthClientID() != ""}
+	device := s.oauthClientID() != ""
+	hasSecret := s.hasOAuthClientSecret()
+	return AuthOptions{
+		DeviceFlow:      device,
+		BrowserFlow:     device && hasSecret,
+		HasClientSecret: hasSecret,
+	}
 }
 
 // SetOAuthClientID lets the host apply the public OAuth App Client ID saved in

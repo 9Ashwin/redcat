@@ -2,7 +2,7 @@
   "brand": {
     "name": "小红猫",
     "title": "redcat · 小红猫",
-    "tagline": "刷 GitHub"
+    "tagline": "本地优先工作台"
   },
   "common": {
     "close": "关闭",
@@ -389,8 +389,19 @@
     "privateAfter": "权限）。",
     "privateNote": "不勾选时只请求公开数据所需的权限。",
     "getCode": "获取 GitHub 验证码",
-    "fallbackNote": "Client ID 可在 设置 → GitHub 填写；不配置时仍可用 gh CLI 或 GITHUB_TOKEN",
-    "currentAccount": "当前已登录 @{login}；Device Flow 成功后会改用钥匙串令牌。"
+    "fallbackNote": "也支持 gh CLI 或 GITHUB_TOKEN 兜底",
+    "currentAccount": "当前已登录 @{login}；重新授权后会以钥匙串令牌为准。",
+    "browserTitle": "浏览器一键授权",
+    "browserIntro": "在系统浏览器打开 GitHub，点 Authorize 后自动回到 redcat。",
+    "browserStart": "在浏览器中授权 GitHub",
+    "browserWaiting": "等待浏览器中完成授权…",
+    "browserReopen": "重新打开授权页",
+    "browserCancel": "取消",
+    "browserUnconfigured": "请先在设置填写 OAuth Client ID 与 Client Secret。",
+    "browserError": "浏览器授权未完成，请重试。",
+    "browserSwitch": "改用验证码登录（Device Flow）",
+    "browserSwitchBack": "改用浏览器一键授权",
+    "browserNeedsSecret": "填写 Client Secret 后可用浏览器一键授权"
   },
   "ai": {
     "hintApiUrl": "填写模型 API 的 Base URL（OpenAI 通常以 /v1 结尾；Gemini 以 /v1beta 结尾）",
@@ -531,7 +542,12 @@
       "githubUpstream": "GitHub 返回错误，请稍后重试。",
       "timeout": "GitHub 响应太慢，请稍后重试",
       "methodNotAllowed": "仅支持 GET",
-      "notFound": "未知 API"
+      "notFound": "未知 API",
+      "browserFlowUnconfigured": "请先在设置填写 OAuth Client ID 与 Client Secret。",
+      "browserFlowExpired": "授权会话不存在或已过期，请重新开始。",
+      "invalidClientSecret": "OAuth Client Secret 格式不正确。",
+      "githubSecretSaveFailed": "保存 Client Secret 失败，请检查系统钥匙串。",
+      "browserAuthUnavailable": "当前登录服务不支持浏览器授权。"
     }
   },
   "host": {
@@ -548,7 +564,10 @@
     "invalidClientId": "OAuth App Client ID 无效。",
     "invalidDeviceRequest": "GitHub 设备授权请求无效，请重新获取验证码。",
     "loginFailed": "GitHub 登录失败。",
-    "loginFailedPrefix": "GitHub 登录失败"
+    "loginFailedPrefix": "GitHub 登录失败",
+    "browserCodeExpired": "授权码无效或已过期，请重试。",
+    "browserTimedOut": "授权超时，请重新开始。",
+    "invalidClientCredentials": "OAuth App Client ID 或 Client Secret 无效。"
   },
   "time": {
     "justNow": "刚刚",
@@ -631,6 +650,14 @@
     "githubSourceKeychain": "钥匙串",
     "githubSourceGh": "gh CLI",
     "githubEnvNote": "令牌来自环境变量，应用内无法退出。",
-    "githubUseGhCli": "使用 gh CLI 自动登录"
+    "githubUseGhCli": "使用 gh CLI 自动登录",
+    "githubClientSecret": "OAuth Client Secret",
+    "githubSecretPlaceholder": "只存系统钥匙串",
+    "githubSecretSavedPlaceholder": "已存入钥匙串；输入可替换",
+    "githubSecretSave": "保存",
+    "githubSecretSaved": "Client Secret 已存入钥匙串",
+    "githubSecretCleared": "已清除 Client Secret",
+    "githubSecretClearAria": "清除 Client Secret",
+    "githubSecretHint": "仅用于浏览器一键授权，不写入 state.json。"
   }
 }
