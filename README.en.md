@@ -97,6 +97,15 @@ pnpm exec mygo build -platform darwin/universal     # macOS build/darwin-univers
 pnpm exec mygo build -platform windows/amd64        # needs NSIS; Windows artifacts are primarily built in CI
 ```
 
+After building on macOS, install it into `/Applications` and point LaunchServices at the installed copy:
+
+```sh
+chmod +x scripts/install-macos.sh
+make install-macos            # or ./scripts/install-macos.sh --open
+```
+
+The DMG includes an `Applications` shortcut; drag `redcat.app` there before opening. Running directly from the read-only DMG and then clicking a stale icon after ejecting the volume produces “The application redcat can no longer be opened”; use `make install-macos` or drag to Applications instead.
+
 ## Configuration
 
 | Variable | Purpose |

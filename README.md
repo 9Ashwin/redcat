@@ -97,6 +97,15 @@ pnpm exec mygo build -platform darwin/universal     # macOS build/darwin-univers
 pnpm exec mygo build -platform windows/amd64        # 需要 NSIS；Windows 产物主要由 CI 构建
 ```
 
+macOS 已打包后安装到 `/Applications`（并把 LaunchServices 指向安装后的真实路径）：
+
+```sh
+chmod +x scripts/install-macos.sh
+make install-macos            # 或 ./scripts/install-macos.sh --open
+```
+
+DMG 里已经带 `Applications` 快捷方式；请把 `redcat.app` 拖进 Applications 后再打开。直接从只读 DMG 里运行、弹出磁盘后再点旧图标会提示「应用程序 redcat 已不能再打开」；用 `make install-macos` 或拖入 Applications 即可避免。
+
 ## 配置
 
 | 变量 | 作用 |

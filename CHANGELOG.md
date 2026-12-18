@@ -22,6 +22,7 @@ Not yet tagged/released. Preview notes only:
 - Workspace shell: top-level plugin switcher (Overview / GitHub / AI Digest), Overview dashboard, GitHub-only secondary navigation, `⌘1` shortcut, and discovery-only AI provider onboarding (explicit Import & enable).
 - Custom color schemes: six presets plus any `#rrggbb`, automatic contrasting ink, persisted in host state `accentColor`; default Editorial Red `#ed0242` shared across light/dark buttons, underlines, badges and bookmark corners.
 - Unified Settings dialog in the shell: sidebar footer keeps only Settings and the version; theme, language, color scheme, model providers, and refresh live inside concise icon rows. Overview copy was shortened and reduced to two primary actions.
+- macOS installer helper `scripts/install-macos.sh` / `make install-macos`: installs the built app with `ditto` into `/Applications` (fallback `~/Applications`), clears local quarantine, and re-registers LaunchServices so Finder/Spotlight launch the installed bundle instead of a mounted-DMG copy.
 - English contributor/agent docs (`AGENTS.md`, `CONTRIBUTING.md`, `docs/plugin-authoring.md`, `.agents/skills/{redcat-plugin,redcat-ui,redcat-ai-provider}`), `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `MAINTAINERS.md`, `CLAUDE.md`, Copilot instructions, issue/PR templates, Dependabot, and refreshed README screenshots (including an open GitHub detail dialog and English overview).
 
 ## [0.1.0] — 2026-12-18

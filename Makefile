@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: install dev dev-web build-web typecheck lint lint-js lint-go test-go fmt fmt-check go-build check serve
+.PHONY: install install-macos dev dev-web build-web typecheck lint lint-js lint-go test-go fmt fmt-check go-build check serve
 
 install:
 	pnpm install
@@ -40,6 +40,9 @@ go-build: build-web
 
 check: typecheck lint build-web fmt-check test-go go-build
 	@echo "redcat check: ok"
+
+install-macos:
+	./scripts/install-macos.sh
 
 serve: build-web
 	go run ./cmd/redcat --serve
