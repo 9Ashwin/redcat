@@ -11,10 +11,14 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"time"
 )
 
-func invoke(ctx context.Context, provider ProviderView, prompt string) (string, string, error) {
-	tctx, cancel := context.WithTimeout(ctx, invokeTimeout)
+func invokeWithTimeout(ctx context.Context, timeout time.Duration, provider ProviderView, prompt string) (string, string, error) {
+	if timeout <= 0 {
+		timeout = invokeTimeout
+	}
+	tctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if provider.Kind == "api" {
 		return invokeAPI(tctx, provider, prompt)

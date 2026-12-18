@@ -1,11 +1,15 @@
 package github
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/9Ashwin/redcat/internal/modules/ai"
 )
 
 func TestReadmeCachesAndHandlesMissing(t *testing.T) {
@@ -137,5 +141,39 @@ func TestParseAnalysis(t *testing.T) {
 	}
 	if _, err := parseAnalysis("acme/tool", "not json"); err == nil {
 		t.Error("expected parse error")
+	}
+}
+
+type failingGenerator struct{ err error }
+
+func (g failingGenerator) Generate(context.Context, ai.Request) (ai.Result, error) {
+	return ai.Result{}, g.err
+}
+
+func TestAnalyzeRecordsDegradedReasonAndRetriesDegradedCache(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/repos/acme/demo/readme" {
+			_, _ = w.Write([]byte("# Demo\n\nCLI tool.\n"))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer api.Close()
+	now := time.Now()
+	svc := &Service{apiBase: api.URL, client: api.Client(), now: func() time.Time { return now }, ai: failingGenerator{err: errors.New("Claude Code：AI CLI 响应超时")}}
+	first, err := svc.Analyze(t.Context(), "acme/demo", "A fast CLI tool", false)
+	if err != nil {
+		t.Fatalf("Analyze: %v", err)
+	}
+	if first.Engine != "heuristic" || !first.Degraded || !strings.Contains(first.DegradedReason, "Claude Code") {
+		t.Fatalf("analysis = %+v", first)
+	}
+	now = now.Add(3 * time.Minute)
+	retried, err := svc.Analyze(t.Context(), "acme/demo", "A fast CLI tool", false)
+	if err != nil {
+		t.Fatalf("Analyze retry: %v", err)
+	}
+	if retried.Cached {
+		t.Errorf("degraded analysis should expire after short TTL, got cached")
 	}
 }

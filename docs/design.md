@@ -286,7 +286,7 @@ docs/
 `packages/ui`（包名 `@redcat/ui`）是和 `web/` 同一 pnpm workspace 的 React 19 + Tailwind v4 包，负责「长什么样、排版和交互手感」；**不负责数据**。设计原则是语义 token + 纯展示组件，这里只服务信息流风格的工作台。
 
 - **硬边界**：不 import API client、路由或领域 store；不出现 `/api/*`；不 `fetch`、不读写 `localStorage`、不订阅 SSE。只接收 props、发回调。数据获取、排序、查询组装、模块和状态都在 `web/`。
-- **视觉与 UI/UX 基调**（详表见 [docs/ui-ux.md](ui-ux.md)）：整体视觉直接从叠层红卡片猫标生长——**暖纸白底（`#F7F6F3`）/ 深岩炭底（`#0F1012`）+ 纯净卡片面 + 克制朱红强调（`#F23E34` / `#FF5247`）+ 12px/8px 利落几何圆角 + 右下折角收藏微隐喻**。大面积界面保持中性平静，避免整屏泛红与装饰噪音；卡片以 1px 细描边与稳定 16px 网格立住层次，详情走右侧滑入抽屉不丢浏览上下文。
+- **视觉与 UI/UX 基调**（详表见 [docs/ui-ux.md](ui-ux.md)）：整体视觉直接从亮红猫脸标志生长——**暖纸白底（`#F7F6F3`）/ 深岩炭底（`#0F1012`）+ 纯净卡片面 + 克制深红强调（统一为图标红 `#FF2347`，文本链接用深红 `#D11433`）+ 12px/8px 利落几何圆角 + 右下折角收藏微隐喻**。大面积界面保持中性平静，避免整屏泛红与装饰噪音；卡片以 1px 细描边与稳定 16px 网格立住层次，详情走右侧滑入抽屉不丢浏览上下文。
 - **包内四层**：
   - `tokens.css` — 语义 token 的唯一真源：surface / ink / border、accent（redcat 的红）、语义状态色、radius、motion、类型与间距。默认 light + `data-theme="dark"`；组件里不许写死色值。
   - 基础组件 — Button / IconButton、Input、SearchField、Badge / Tag、Tabs、Switch、Tooltip、Popover、Dialog / ConfirmModal、Toast、Skeleton、EmptyState、ScrollArea 等。
@@ -325,5 +325,5 @@ docs/
 - **GitHub 的主 logo 叫 Invertocat**（官方 SVG 的 viewBox 为 98×96）：一个近圆的实心盘（黑底版是黑盘），用负形切出一只白猫的尖耳、圆脸、肩线，以及左下方一根卷起的尾巴。官方 [Brand Toolkit · Logo](https://brand.github.com/foundations/logo) 说它和 wordmark 只应使用白、黑（少数情况灰/绿），不得改色、改形、加效果。
 - 更关键的是同一页的 Do-not 清单直接写了 **「Do not use any GitHub logo as the icon or logo for your … project」** 和 **「Do not modify the permitted GitHub logos」**；法务段说明 GITHUB、INVERTOCAT、OCTOCAT 是注册商标，OCTOCAT 设计受版权保护，未经书面许可不得改编或使用。**所以不能把它微调、改色成「小红猫」的图标。** 本仓库不收录任何 GitHub logo 文件，也不以它为设计底稿。
 - **Git 的 logo 是另一个东西**：[git-scm.com/community/logos](https://git-scm.com/community/logos)。作者 Jason Long，[CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/)；图形是旋转 45° 的圆角橙色菱形，里面是一条三节点分支（顶上一个节点，分成向右和向下两路），**不是猫**。该许可允许改写和商用（需署名）；我们只借「分支的节点和连线」这个抽象概念做自己的图形，不直接使用 Git 官方 logo。
-- **redcat 的 mark** 已定稿落盘于 [`assets/logo/`](../assets/logo/)：三层叠放的朱红圆角卡片（前卡带猫耳与右下折角，后卡为深绯红，透明负形缝分隔），完全原创，未参考或描摹 GitHub Invertocat / Octocat 或 Git 官方 logo。全项目 UI/UX 视觉基调以此标为真源，见 [docs/ui-ux.md](ui-ux.md)。
+- **redcat 的 mark** 已定稿落盘于 [`assets/logo/`](../assets/logo/)：亮红 `#FF2347` 圆角方形内白色线描猫脸与 `redcat>_` 终端字标，完全原创，未参考或描摹 GitHub Invertocat / Octocat 或 Git 官方 logo。全项目 UI/UX 视觉基调以此标为真源，见 [docs/ui-ux.md](ui-ux.md)。
 - 提到 GitHub 时只用普通文字链接；不用它的 logo 做应用图标、社交头像、装饰或「合作」暗示。README 注明 **Not affiliated with GitHub, Inc.**。

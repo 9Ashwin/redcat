@@ -4,7 +4,7 @@
 
 ## 1. 气质
 
-**暖纸底上的编辑流（Warm Paper & Editorial Feed）**：白色内容面、暖米色画布与侧栏、深红强调色、圆角媒体、柔和的手写感荧光笔标题。redcat 自己的 logo 仍是品牌锚点，不出现 GitHub logo 或第三方产品名。
+**暖纸底上的编辑流（Warm Paper & Editorial Feed）**：白色内容面、暖米色画布与侧栏、深红强调色、圆角媒体、柔和的手感荧光笔标题。redcat 自己的 logo（亮红圆角方形 + 白色猫脸与 `redcat>_` 字标）仍是品牌锚点，不出现 GitHub logo 或第三方产品名。
 
 - 信息流是主角：封面 / 文字海报占视觉面积，标题最多两行，作者与爱心计数退到 12px 辅助层。
 - 深红 `--accent` 只用于主按钮、当前激活下划线、关键红点和收藏态，不铺满导航或卡片底色。
@@ -22,15 +22,15 @@
 | `--bg-inset` | `#f5f5f5` | 详情左侧视觉舞台的留白底色（中性浅灰） |
 | `--border-subtle` / `--border-strong` | `#e7e5e1` / `#d6d3cd` | 发丝分割线 / 悬停与聚焦描边 |
 | `--ink-primary` / `--ink-secondary` / `--ink-muted` | `#1c1b19` / `#5a5752` / `#8a8680` | 标题 / 正文摘要 / 辅助信息 |
-| `--accent` / `--accent-strong` / `--accent-soft` | `#ed0242` / `#ed0242` / `rgba(237,2,66,.10)` | 与参考实现一致的 Editorial Red（`oklch(0.60 0.24 19)` → sRGB `#ed0242`）：主按钮、激活下划线、未读角标、折角收藏同色；深色也保持同一红色，不用偏橙/粉的替换色 |
-| `--link` | `#5566c9` | 话题标签、README 错误重试等文本链接（区别于主按钮） |
-| `--status-success` / `--status-warning` / `--status-danger` | `#1f8a4c` / `#b86b00` / `#c81822` | 同步通过 / 限流提示 / 错误 |
+| `--accent` / `--accent-strong` / `--accent-soft` | `#ff2347` / `#ff2347` / `rgba(255,35,71,.10)` | 图标红（与 `assets/logo` 新标一致的亮红 `#FF2347`）：主按钮、激活下划线、未读角标、折角收藏同色；深色也保持同一红色 |
+| `--link` | `#d11433` | 话题标签、README 错误重试等文本链接；图标红的深色无障碍变体（白底对比度 5.4:1） |
+| `--status-success` / `--status-warning` / `--status-danger` | `#1f8a4c` / `#b86b00` / `#b9102c` | 同步通过 / 限流提示 / 错误（错误红同属图标红色系） |
 | `--overlay` | `rgba(0,0,0,.36)` | 弹窗遮罩 |
 | `--shadow-panel` | `0 2px 8px rgba(0,0,0,.08), 0 32px 80px -24px rgba(0,0,0,.2)` | 详情与设置弹窗 |
 
 ### Dark
 
-`--bg-canvas #101114`、`--bg-surface #17181c`、`--bg-subtle #1f2127`、`--bg-inset #131417`、`--bg-elevated #24262e`；`--ink-primary #f2f1ee`、`--ink-secondary #a3a09a`、`--ink-muted #6e6c67`；`--accent #ed0242`、`--accent-strong #ed0242`、`--accent-soft rgba(237,2,66,.18)`、`--link #9aadff`。`prefers-color-scheme: dark` 且未显式选择主题时使用同一套暗色。
+`--bg-canvas #101114`、`--bg-surface #17181c`、`--bg-subtle #1f2127`、`--bg-inset #131417`、`--bg-elevated #24262e`；`--ink-primary #f2f1ee`、`--ink-secondary #a3a09a`、`--ink-muted #6e6c67`；`--accent #ff2347`、`--accent-strong #ff2347`、`--accent-soft rgba(255,35,71,.18)`、`--link #ff8a9a`、`--status-danger #ff6b7f`。`prefers-color-scheme: dark` 且未显式选择主题时使用同一套暗色。
 
 ### 媒体上文字与胶囊
 
@@ -82,12 +82,14 @@
 ## 7. 0.2 工作台壳子与配色补充
 
 - **顶层是工作台**：左侧栏顶部「工作台」分组固定列出总览、GitHub 插件、AI 日报插件；GitHub 的首页/关注/最新/收藏与「我的 GitHub」二级导航仅在 GitHub 插件激活时显示。默认启动进入总览；总览包含连接状态、未读数、收藏数、模型提供商可用数 / 首选 / 已发现列表、今日 AI 日报摘要、工作区插件卡片与常用入口。插件页通过 `/api/plugins` manifest 的 `primary` 进入。
-- **Editorial Red 与整套色板轮转**：默认强调色为 `#ed0242`（`oklch(0.60 0.24 19)` 的 sRGB 解析，浅/深色同一值），主按钮、激活下划线、未读角标、折角收藏、AI 日报重点标记都使用它。设置 →「配色方案」（命令面板也可打开）：6 个预设（绯红（默认）、靛蓝、天青、青柠、琥珀、紫藤）+ 任意 `#rrggbb`；选择非默认色时 `accent.ts` 的 `buildAccentScheme` 按所选色相派生整套色板：`--bg-canvas` / `--bg-surface` / `--bg-subtle` / `--bg-inset` / `--bg-elevated`、`--border-subtle` / `--border-strong`、`--ink-primary` / `--ink-secondary` / `--ink-muted`、`--link`，以及 `--poster-tint-*` / `--poster-ink-*` / `--poster-highlight-*`（五套海报与高亮按默认色到所选色的色相偏移轮转）；`--accent` / `--accent-strong` 保留精确所选色，`--accent-soft` 按主题透明度混色，`--ink-on-accent` 按亮度自动取深/浅，浅色与深色各生成一套明度。值写入 host state `accentColor`，切换浅/深色时重新派生；恢复默认会移除全部内联覆写，回到 tokens.css 暖纸色。圆角与排版不变。
+- **图标红与整套色板轮转**：默认强调色为 `#ff2347`（与新标同色，浅/深色同一值），主按钮、激活下划线、未读角标、折角收藏、AI 日报重点标记都使用它；文本链接用同色系深红 `#d11433`（暗色 `#ff8a9a`），错误红 `#b9102c`，避免蓝色链接与红色按钮混用。设置 →「配色方案」（命令面板也可打开）：6 个预设（图标红（默认）、靛蓝、天青、青柠、琥珀、紫藤）+ 任意 `#rrggbb`；选择非默认色时 `accent.ts` 的 `buildAccentScheme` 按所选色相派生整套色板：`--bg-canvas` / `--bg-surface` / `--bg-subtle` / `--bg-inset` / `--bg-elevated`、`--border-subtle` / `--border-strong`、`--ink-primary` / `--ink-secondary` / `--ink-muted`、`--link`，以及 `--poster-tint-*` / `--poster-ink-*` / `--poster-highlight-*`（五套海报与高亮按默认色到所选色的色相偏移轮转）；`--accent` / `--accent-strong` 保留精确所选色，`--accent-soft` 按主题透明度混色，`--ink-on-accent` 按亮度自动取深/浅，浅色与深色各生成一套明度。值写入 host state `accentColor`，切换浅/深色时重新派生；恢复默认会移除全部内联覆写，回到 tokens.css 暖纸 + 图标红。圆角与排版不变。
 - **AI 设置引导**：顶部三步引导「① 只发现 → ② 导入并启用 / 填写自定义路径或 API 配置 → ③ 保存」；CLI 徽章区分「已发现 · 待导入」与「已导入并启用」，未导入时不显示为可用。模型 API 卡片提供协议（OpenAI 兼容 / Anthropic Messages / Gemini）、默认 Base URL、来自 `/api/ai/catalog` 的模型 datalist、只写的 API Key 与多行自定义请求头；`agy` 卡片注明经 `agy acp` 无 fs/terminal 权限调用。
 - **设置弹窗与双语**：单一设置弹窗分「外观（主题 / 语言 / 配色方案）/ AI（模型提供商）/ 工作区（刷新当前页面）」三组图标行，底部只留版本与关闭；中英切换在设置与命令面板可用。总览只保留「浏览 GitHub / 打开 AI 日报」两个动作，卡片与插件卡片仅保留必要短句与图标，避免高密度解释文案。截图位于 `docs/screenshots/`，被 `README.md` / `README.en.md` 引用。
 - **GitHub 登录设置**：设置弹窗顶部「GitHub」组——账号行显示 `@login · 来源`（`keychain` 钥匙串 Device Flow / `gh` CLI / `env` 环境变量；点击打开 `ConnectGitHubDialog`）、未登录显示「未登录」、`OAuth Client ID` 输入（公开 Client ID，存 host state `githubClientId`；`github.Service.SetOAuthClientID` 热更新 `AuthOptions` 与 Device Flow，留空回退 `REDCAT_GITHUB_CLIENT_ID`）与「退出登录」；本地 `gh` 登录自动检测并使用（不再提供手动勾选开关，路径兜底 `/opt/homebrew/bin` 等目录）。退出登录：先持久化 `githubDisableGhCli:true`，再调用 `/api/github/auth/logout` 删除钥匙串令牌并关闭 gh 兜底，因此本机有 gh CLI 时也能真正退出，之后可直接走 Device Flow；环境变量令牌来源时隐藏退出按钮并显示「令牌来自环境变量，应用内无法退出」。设备流成功后 `finishDeviceLogin` 写钥匙串并优先于 gh。已实测：环境变量来源下账号行显示 `@Ashwin · 环境变量`、退出按钮隐藏、开关持久化 `githubDisableGhCli` 并回读；Go 单测覆盖钥匙串登录→退出后 `authToken==""` / `AuthSource=="none"`、`useGhCLI=false`、环境变量令牌退出后仍为 env。
 - **弹窗内 3 步向导（默认 Device Flow）**：未配置 Client ID 时 `ConnectGitHubDialog` 显示「首次连接只需 3 步」——①「在 GitHub 创建 OAuth App」按钮（host `POST /api/system/open` 调系统浏览器），列出带复制图标的 `Application name / Homepage URL / Redirect URI` 和「勾 Enable Device Flow；取消 Expire user access tokens」；② 粘贴 Client ID 后主按钮「保存并获取验证码」保存 Client ID 并直接进入 Device Flow（`获取 GitHub 验证码`），无需 Client Secret；「浏览器一键授权（可选）」折叠项才显示 Client Secret 输入与「保存并用浏览器授权」，保存后切到浏览器授权模式。已有 Client ID（含已存 Secret）时打开弹窗默认仍为验证码登录，可在底部切到浏览器一键授权；Device Flow-only 状态可切回向导配置 Secret。实测：空配置 → 填 Client ID → 保存并获取验证码 → 进入「获取 GitHub 验证码」；以及填 Client ID+Secret → 保存并用浏览器授权 → 切到「在浏览器中授权 GitHub」，state 不含 Secret。
 - **浏览器一键授权**：Client ID + Client Secret 都配置后，`ConnectGitHubDialog` 默认进入浏览器授权模式（`AuthOptions.browserFlow`）：说明一句、可选 `repo` 勾选、主按钮「在浏览器中授权 GitHub」、底部文本按钮切换「改用验证码登录（Device Flow）」。点击时同步预开 `about:blank` 标签再导航到 host 返回的 `authorizeUrl`（避免被弹窗拦截），等待页显示 spinner、可「重新打开授权页 / 取消」，每秒轮询 `/api/github/auth/browser/status`。host：`POST /api/github/auth/browser/start` 生成 PKCE `S256` + `state` 与 `http://127.0.0.1:<随机端口>/` 回调；GitHub 授权后浏览器回 root `?code&state`，host 根 handler 校验 `state` 后与 GitHub 交换 token（`client_secret` 只由 host 携带、只存系统钥匙串 `github-oauth-client-secret`、不写 `state.json`/不回显），写钥匙串并保存登录；回调页为独立暖纸 HTML 成功/失败页；轮询已测：启动→等待→取消回调→UI 错误并停止轮询。设置页 Secret 为 password 输入 +「保存」/清除图标，仅展示 `hasClientSecret`。
+
+- **AI 日报视图**：主区左侧内嵌 220px 期号归档（按月折叠、当前激活左红条、`今天` 徽标），顶部工具条含上一期/下一期、当前标题、`N 条信源`、降级徽标、关键词搜索、`晨报视图 / 原文` 分段与刷新（窄屏用日期下拉代替归档栏）；下方为本周主题 chips。晨报卡片依次为元信息/标题/摘要/标签/降级横幅/生成提示折叠、`今日核心信号`（编号 + 加粗 lead + 正文 + 引用块式「可借鉴」）、`精选项目与论文`（来源筛选胶囊 + 两列卡片 + GitHub 项目 Star 爱心）、`分领域动态`（分组面板）、`原始信息源索引` 与底栏（规则/模型引擎说明 + 重新生成/回到今日）。原文视图用安全 React Markdown 渲染（标题、有序/无序列表、引用、表格、链接、粗体、行内代码），不开 `dangerouslySetInnerHTML`。截图 `docs/screenshots/digest.png`。
 
 
 ## 7. 动效与无障碍

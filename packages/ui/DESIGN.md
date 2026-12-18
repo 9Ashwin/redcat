@@ -17,7 +17,7 @@ never data fetching, routing, i18n catalogs, credentials or domain logic.
    white cards and a coral-red action accent; dark mode is true charcoal with
    the same accent family. Cards lead with editorial covers/posters; metadata
    stays in a quiet 11–12px layer.
-3. **One accent, semantic statuses.** Coral (`--accent #ed0242`) is reserved for
+3. **One accent, semantic statuses.** Icon red (`--accent #ff2347`) is reserved for
    primary actions, active underlines, key dots and bookmarked corners. Never
    fill navigation or card surfaces with it. Success/warning/danger tokens are
    for status only.

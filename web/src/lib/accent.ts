@@ -1,6 +1,6 @@
 import type { Theme } from "@redcat/ui"
 
-export const DEFAULT_ACCENT = "#ed0242"
+export const DEFAULT_ACCENT = "#ff2347"
 
 export const ACCENT_PRESETS = [
   { color: DEFAULT_ACCENT, labelKey: "palette.presetEditorial" },
@@ -13,7 +13,7 @@ export const ACCENT_PRESETS = [
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 
-/** Empty/invalid values mean "use the default Editorial Red from tokens.css". */
+/** Empty/invalid values mean "use the default Icon Red from tokens.css". */
 export function normalizeAccent(value: string | null | undefined): string {
   const text = value?.trim() ?? ""
   return HEX_COLOR.test(text) ? text.toLowerCase() : ""
@@ -63,7 +63,7 @@ function hsl(hue: number, sat: number, light: number, alpha?: number): string {
   return alpha === undefined ? `hsl(${h} ${s}% ${l}%)` : `hsl(${h} ${s}% ${l}% / ${alpha})`
 }
 
-/** Readable foreground for an arbitrary accent swatch (white for Editorial Red). */
+/** Readable foreground for an arbitrary accent swatch (white for Icon Red). */
 export function accentInk(value: string | null | undefined): string {
   const [r, g, b] = parseHex(value ?? "")
   const luma = (r * 299 + g * 587 + b * 114) / 1000
@@ -132,7 +132,7 @@ export type AccentScheme = Record<(typeof SCHEME_KEYS)[number], string>
  * Build a complete semantic palette for a custom accent. The chosen accent is
  * kept exact; surfaces, borders, ink, links, poster sheets and highlighter
  * marks are regenerated for the active theme. The default accent is not passed
- * here so Editorial Red keeps the hand-tuned warm-paper tokens in tokens.css.
+ * here so Icon Red keeps the hand-tuned warm-paper tokens in tokens.css.
  */
 export function buildAccentScheme(accentValue: string, theme: Theme): AccentScheme | null {
   const accent = normalizeAccent(accentValue)
@@ -206,7 +206,7 @@ export function buildAccentScheme(accentValue: string, theme: Theme): AccentSche
 
 /**
  * Apply (or clear) complete custom palette overrides on top of tokens.css.
- * Passing no accent removes every inline token so the default Editorial Red
+ * Passing no accent removes every inline token so the default Icon Red
  * light/dark palette returns exactly as designed.
  */
 export function applyAccentColor(value: string | null | undefined, theme: Theme = "light"): void {

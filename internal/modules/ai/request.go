@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Request is the small, feature-agnostic contract used by custom workbench
@@ -18,6 +19,8 @@ type Request struct {
 	Locale string
 	Task   string
 	JSON   bool
+	// Timeout optionally overrides the default per-call provider timeout.
+	Timeout time.Duration
 }
 
 // Generator is the narrow interface a feature needs to call AI. Plugins and

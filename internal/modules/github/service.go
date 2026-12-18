@@ -160,6 +160,12 @@ func (s *Service) authToken() string {
 	return ""
 }
 
+// Token returns the host-side GitHub token for trusted in-process modules.
+// It must never be exposed through an HTTP route or logged.
+func (s *Service) Token() string {
+	return s.authToken()
+}
+
 // AuthSource reports where the most recent authToken came from:
 // "env", "keychain", "gh", or "none".
 func (s *Service) AuthSource() string {

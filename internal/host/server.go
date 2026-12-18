@@ -769,7 +769,7 @@ func (s *Server) handleBrowserOAuthCallback(w http.ResponseWriter, r *http.Reque
 
 func writeBrowserCallbackPage(w http.ResponseWriter, status int, success bool, title, message string) {
 	icon := "!"
-	color := "#ed0242"
+	color := "#ff2347"
 	bg := "#fff7f8"
 	if success {
 		icon = "✓"
@@ -887,7 +887,7 @@ func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	description := r.URL.Query().Get("description")
-	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 300*time.Second)
 	defer cancel()
 	response, err := s.analyst.Analyze(ctx, repo, description, refreshRequested(r))
 	if err != nil {
@@ -1023,7 +1023,7 @@ func (s *Server) handleDigestRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_digest_request", "请求体不是有效的 JSON")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 300*time.Second)
 	defer cancel()
 	value, err := s.digest.Run(ctx, strings.TrimSpace(body.Date), body.Force)
 	if err != nil {

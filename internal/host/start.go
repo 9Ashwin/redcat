@@ -73,7 +73,10 @@ func Start(opts StartOptions) (*Running, error) {
 		opts.State = NewStateStore(DefaultStateDir())
 	}
 	if opts.Digest == nil {
-		opts.Digest = digest.NewService(opts.Github, opts.AI, filepath.Join(DefaultStateDir(), "plugins", "digest"))
+		opts.Digest = digest.NewService(opts.AI, filepath.Join(DefaultStateDir(), "plugins", "digest"))
+		if tokener, ok := opts.Github.(interface{ Token() string }); ok {
+			opts.Digest.SetGitHubToken(tokener.Token)
+		}
 	}
 	if opts.Catalog == nil {
 		opts.Catalog = modelcatalog.NewService(filepath.Join(DefaultStateDir(), "cache"))

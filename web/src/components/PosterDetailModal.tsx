@@ -295,7 +295,11 @@ function DetailSheet({
                   {analysis.engine === "heuristic" ? (
                     <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--ink-muted)]">
                       <span>
-                        {analysis.degraded ? t("detail.heuristicDegraded") : t("detail.heuristic")}
+                        {analysis.degradedReason
+                          ? t("detail.heuristicFailed", { reason: analysis.degradedReason })
+                          : analysis.degraded
+                            ? t("detail.heuristicDegraded")
+                            : t("detail.heuristic")}
                       </span>
                       {onOpenAISettings ? (
                         <button

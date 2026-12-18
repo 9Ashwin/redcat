@@ -264,7 +264,7 @@ func (m *Manager) Generate(ctx context.Context, req Request) (Result, error) {
 		if ctx.Err() != nil {
 			return Result{}, ctx.Err()
 		}
-		text, model, err := invoke(ctx, provider, prompt)
+		text, model, err := invokeWithTimeout(ctx, req.Timeout, provider, prompt)
 		if err != nil {
 			lastErr = err
 			continue

@@ -12,29 +12,31 @@ import (
 )
 
 const (
-	analysisVersion = 1
-	analysisTTL     = 6 * time.Hour
+	analysisVersion     = 2
+	analysisTTL         = 6 * time.Hour
+	degradedAnalysisTTL = 2 * time.Minute
 )
 
 // TrendingAnalysis is the lightweight, cached read of one repository shown in
 // the detail modal. Provider failures fall back to deterministic heuristics.
 type TrendingAnalysis struct {
-	Repo        string   `json:"repo"`
-	HookTitle   string   `json:"hookTitle,omitempty"`
-	Summary     string   `json:"summary"`
-	Intro       string   `json:"intro,omitempty"`
-	Features    []string `json:"features,omitempty"`
-	Category    string   `json:"category"`
-	Tags        []string `json:"tags,omitempty"`
-	Stack       []string `json:"stack,omitempty"`
-	Audience    string   `json:"audience,omitempty"`
-	Caution     string   `json:"caution,omitempty"`
-	Engine      string   `json:"engine"`
-	Model       string   `json:"model,omitempty"`
-	Degraded    bool     `json:"degraded,omitzero"`
-	Cached      bool     `json:"cached,omitzero"`
-	GeneratedAt string   `json:"generatedAt"`
-	Version     int      `json:"version"`
+	Repo           string   `json:"repo"`
+	HookTitle      string   `json:"hookTitle,omitempty"`
+	Summary        string   `json:"summary"`
+	Intro          string   `json:"intro,omitempty"`
+	Features       []string `json:"features,omitempty"`
+	Category       string   `json:"category"`
+	Tags           []string `json:"tags,omitempty"`
+	Stack          []string `json:"stack,omitempty"`
+	Audience       string   `json:"audience,omitempty"`
+	Caution        string   `json:"caution,omitempty"`
+	Engine         string   `json:"engine"`
+	Model          string   `json:"model,omitempty"`
+	Degraded       bool     `json:"degraded,omitzero"`
+	DegradedReason string   `json:"degradedReason,omitempty"`
+	Cached         bool     `json:"cached,omitzero"`
+	GeneratedAt    string   `json:"generatedAt"`
+	Version        int      `json:"version"`
 }
 
 type analysisCacheEntry struct {
@@ -54,11 +56,17 @@ func (s *Service) Analyze(ctx context.Context, fullName, description string, ref
 	if !refresh {
 		s.analysisMu.Lock()
 		s.loadAnalysisDiskLocked()
-		if entry, found := s.analysisCache[key]; found && s.now().Sub(entry.at) < analysisTTL {
-			value := entry.value
-			value.Cached = true
-			s.analysisMu.Unlock()
-			return value, nil
+		if entry, found := s.analysisCache[key]; found {
+			ttl := analysisTTL
+			if entry.value.Degraded && entry.value.Engine == "heuristic" {
+				ttl = degradedAnalysisTTL
+			}
+			if s.now().Sub(entry.at) < ttl {
+				value := entry.value
+				value.Cached = true
+				s.analysisMu.Unlock()
+				return value, nil
+			}
 		}
 		s.analysisMu.Unlock()
 	}
@@ -71,7 +79,12 @@ func (s *Service) Analyze(ctx context.Context, fullName, description string, ref
 	result := heuristicAnalysis(fullName, description, readmeText)
 	if s.ai != nil && s.isAIEnabled() {
 		prompt := analysisPrompt(fullName, description, readmeText)
-		if response, err := s.ai.Generate(ctx, ai.Request{Prompt: prompt, Task: "github.analysis"}); err == nil {
+		response, err := s.ai.Generate(ctx, ai.Request{
+			Prompt:  prompt,
+			Task:    "github.analysis",
+			Timeout: 120 * time.Second,
+		})
+		if err == nil {
 			if parsed, parseErr := parseAnalysis(fullName, response.Text); parseErr == nil {
 				parsed.Engine = response.Provider
 				parsed.Model = response.Model
@@ -81,9 +94,13 @@ func (s *Service) Analyze(ctx context.Context, fullName, description string, ref
 				result = parsed
 			} else {
 				result.Degraded = true
+				result.DegradedReason = parseErr.Error()
 			}
 		} else {
 			result.Degraded = true
+			if !errors.Is(err, ai.ErrNoProvider) {
+				result.DegradedReason = truncateRunes(err.Error(), 180)
+			}
 		}
 	}
 

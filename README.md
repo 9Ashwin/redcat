@@ -35,7 +35,7 @@
 | AI 日报插件 | 工作台英文界面 |
 | :---: | :---: |
 | <a href="docs/screenshots/digest.png"><img src="docs/screenshots/digest.png" alt="AI 日报插件：今日标题、摘要、标签与精选项目卡片" width="100%" /></a> | <a href="docs/screenshots/overview-en.png"><img src="docs/screenshots/overview-en.png" alt="redcat workspace overview in English" width="100%" /></a> |
-| 每日从 GitHub 新项目里选候选，首选模型不可用时退回规则榜单；按日期存档、历史切换 | 中文 / English 即时切换，标题、空态、错误、日期数字与 aria 文案全部切换 |
+| 多源聚合 GitHub / Hacker News / arXiv / AI 博客，模型评审后生成核心信号、精选项目与分领域动态；支持期号归档、本周主题、来源/关键词筛选与原文视图 | 中文 / English 即时切换，标题、空态、错误、日期数字与 aria 文案全部切换 |
 
 | 整套色板轮转：靛蓝总览 | 轮转后的详情弹窗（Notes 海报 + 主按钮） |
 | :---: | :---: |
@@ -55,8 +55,8 @@
 - **一切入口从工作台开始**：左侧顶层是「工作台」插件切换器（总览 / GitHub / AI 日报），选中 GitHub 才显示 GitHub 的首页、关注、最新、收藏与个人区二级导航；AI 日报只显示自己的页面。
 - **设置入口**：侧栏底部只保留一个「设置」与版本号；主题（浅色/深色）、语言（中文/EN）、配色方案、模型提供商、GitHub AI 开关、检查更新 / 一键更新与「刷新当前页面」都在设置弹窗里，`⌘K` 命令面板仍可直接调用。
 - **总览面板**：账号连接状态、未读通知与收藏数、模型提供商可用数 / 首选 / 已发现列表、今日 AI 日报摘要、工作区插件卡片、常用入口；`⌘1` / `Ctrl+1` 或命令面板可回到总览，刷新会同时刷新各数据源。
-- **默认配色 Editorial Red `#ed0242`**（暖纸浅色底 + 白色内容面 + 深色同级），与参考视觉完全一致；折角收藏、未读角标、激活下划线、主按钮和 AI 日报重点标记统一使用同一红色。支持 **自定义配色**（设置 → 配色方案：6 个预设 + 任意 `#rrggbb` 颜色，自动计算按钮上的深浅文字），保存在 host `state.json`，重启保持，随时恢复默认。
-- **整套色板轮转**：选非默认配色时，不只换主强调色——暖纸画布、卡片表面、边框、主/次/弱文字、链接、五套文字海报（Notes 等）和荧光笔高亮都按所选色相重新派生，浅色与深色分别生成合适明度；圆角与排版不变。默认绯红不派生，保留原暖纸 tokens。颜色保存在 host `state.json`，重启保持，恢复默认会清除所有内联覆写。
+- **默认配色图标红 `#ff2347`**（与新标同色；暖纸浅色底 + 白色内容面 + 深色同级），折角收藏、未读角标、激活下划线、主按钮和 AI 日报重点标记统一使用同一红色；话题/链接文字使用同色系深红 `#d11433`（暗色 `#ff8a9a`），错误提示同属红色系。支持 **自定义配色**（设置 → 配色方案：6 个预设 + 任意 `#rrggbb` 颜色，自动计算按钮上的深浅文字），保存在 host `state.json`，重启保持，随时恢复默认。
+- **整套色板轮转**：选非默认配色时，不只换主强调色——暖纸画布、卡片表面、边框、主/次/弱文字、链接、五套文字海报（Notes 等）和荧光笔高亮都按所选色相重新派生，浅色与深色分别生成合适明度；圆角与排版不变。默认图标红不派生，保留原暖纸 tokens。颜色保存在 host `state.json`，重启保持，恢复默认会清除所有内联覆写。
 - **中英双语**：`zh` / `en` 词表类型化、`{name}` 插值、缺失回退；URL `?lang=zh|en` 可覆盖，持久化到 host state；统一收进侧栏「设置」与命令面板。数字/时间按 locale 使用 `Intl` / 本地化格式，`web/scripts/check-i18n.mjs` 检查 key/占位符一致与硬编码 CJK。
 
 ### GitHub 插件
@@ -64,16 +64,18 @@
 - **登录方式**：默认用 **验证码登录（Device Flow）**——首次连接弹窗内给出「3 步向导」：一键打开 GitHub 创建 OAuth App 页，列出可复制的 `Application name / Homepage URL / Redirect URI` 和「勾 Enable Device Flow；取消 Expire user access tokens」；粘贴 **Client ID** → 「保存并获取验证码」→ GitHub 输入验证码即登录。**不需要 Client Secret**。
 - **浏览器一键授权（可选，自用本地模式）**：在向导里展开「浏览器一键授权（可选）」，填入自己 OAuth App 的 **Client Secret**（只写，只存系统钥匙串，不写 `state.json`、不回显）并保存后，登录弹窗可切换到「在浏览器中授权 GitHub」——点按钮 → 系统浏览器 GitHub 授权页 → 点 **Authorize** → 自动回到 redcat。OAuth App 的 Redirect URI 设为 `http://127.0.0.1/`（host 用随机 loopback 端口，GitHub 允许 loopback 端口不同）；Authorization Code + PKCE(S256) + `state` 防重放。公开分发仍建议默认 Device Flow 或自有 OAuth relay，不建议把公共应用的唯一 Secret 打包分发。
 - **发现流**：暖纸画布、208px 侧栏、居中胶囊搜索、`24h / 3d / 7d` 时间窗与语言筛选、首页频道下划线、四列瀑布流、图片封面或五套文字海报（薰衣草 / 奶油 / 薄荷 / 天空 / Notes）、可点击的爱心 Star 按钮（真实 Star / 取消 Star，点亮变红）、`+N` 胶囊、折角收藏。发现流 / README / AI 速读 / profile 均有本机持久缓存（`DefaultStateDir()/cache/github/`，15 分钟新鲜期 + 过期先显示再后台刷新 + 失败回退），重启后首屏直接读缓存不再每次拉取。
-- **GitHub AI 开关**（设置 → AI）：可关闭 GitHub 插件的大模型功能；关闭后详情页只显示本地规则速读，不调用模型，AI 日报不受影响。
+- **GitHub AI 开关**（设置 → AI）：可关闭 GitHub 插件的大模型功能；关闭后详情页只显示本地规则速读，不调用模型，AI 日报不受影响。模型调用失败时详情页会显示实际失败原因并允许重试，失败回退仅缓存 2 分钟。
 - **详情弹窗**：桌面 `height: min(760px, calc(100dvh - 7.5rem))`，左视觉舞台 + 右 440px 内容列，左上悬浮关闭，固定底栏在 1440×900 与 1280×700 均留在视口内。AI 速读标题/摘要/亮点/标签 + README 纯文本 + 收藏 / 复制链接 / 外开。
 - **个人区**：通知（未读与全部已读）、待审 PR、我的 PR、指派 Issue、仓库；GitHub OAuth Device Flow 登录，token 仅进 host 系统钥匙串，支持 `GITHUB_TOKEN` / `gh auth token` 兜底；可选 `repo` 权限。
 - **本地优先**：主题、频道、时间窗、语言、locale、收藏、自定义强调色、AI 配置保存在 host `state.json` / `ai-providers.json`（原子写、`0600`）；页面不把业务状态放 localStorage。
 
 ### AI 日报插件
 - 作为第一方功能插件注册 manifest 与路由，出现在工作台插件切换器、总览与命令面板，路由 `/api/plugins/digest*`。
-- 从过去 24 小时 GitHub 发现候选中生成中文日报：标题、摘要、开场、4–8 条精选（短标题 + 推荐语 + 理由）、标签；AI 失败时降级为规则榜单并标注。
-- 按日期存档到 `DefaultStateDir()/plugins/digest/digests/<date>.json`，支持历史日报、重新生成与「今日精选」；当前 `agy`（Antigravity ACP）已实测生成。
-- 参考 Whale 日报补齐：**本周主题**（聚合近 7 天标签与收录日期，点击跳转对应期号）、**本期关键词筛选**、精选卡片可点击 **Star**、规则降级原因展示与保存模型配置后的自动重建。
+- **多源并发聚合**（参考 Whale 日报流水线）：GitHub 搜索（热门/新仓库，复用 host 只读 GitHub 凭据避免匿名 403）、Hacker News（Algolia）、Hugging Face Daily Papers、arXiv、Simon Willison / HF Blog / OpenAI News / Latent Space Atom/RSS；默认窗口 HN 48h、GitHub 7d、arXiv 72h、博客 72h，单源失败只记 warning 不阻塞。
+- **跨日去重与规则排序**：从近 7 天存档与 `plugins/digest/memory.json` 构建已推荐索引与 GitHub Star 快照（计算增速），按来源权重、关键词、时效、增速打分；候选不足时自动放宽去重并提示。
+- **模型评审 + 综合撰写**：先让模型从候选中按约束筛选 10–14 条（≥5 来源、单源 ≤4、GitHub ≤50%，评审失败自动回退规则选择），再撰写结构化简报：`今日核心信号`（含「可借鉴」）、`值得关注的项目与论文`、`分领域动态`、`原始信息源索引`；项目与链接只接受候选池内的真实 URL，模型异常/超时/无 provider 时生成确定性降级日报并记录原因。
+- **视图**：左侧按期号归档（按月折叠、上一期/下一期）、本周主题标签（点击跳到收录该主题的最新一期）、本期关键词筛选、来源筛选（全部 / GitHub / Hacker News / arXiv / 博客）、GitHub 项目卡片可点击 **Star**、晨报视图 / 原文（安全 Markdown 渲染，无 HTML 注入）切换、生成提示与规则降级横幅；保存模型配置后自动重建规则降级日报。
+- 按日期原子存档（`0600`）到 `DefaultStateDir()/plugins/digest/digests/<date>.json`（含结构化字段与 Markdown 正文；旧版 highlights 存档读取时自动兼容），当前 Claude Code 与 `agy`（Antigravity ACP）已实测生成。
 - **检查更新与一键更新**（设置 → 工作区）：启动后静默检查 + 手动检查 GitHub Releases（支持预览版），展示版本与更新说明；macOS 一键下载 DMG、校验 `SHA256SUMS.txt` 后原子替换并重启（与 Firefly 相同的备份 / 回滚 / 清隔离流程），非安装版或 Windows 提示前往发布页。
 
 ### 通用 AI 模块（不只给 GitHub 用）
@@ -173,7 +175,7 @@ docs/                       设计、计划、UI/UX、插件指南与截图
 ## 已知边界
 
 - 外部进程插件 runtime、动态前端插件加载与完整“一切皆插件”仍属 0.3 计划；当前内置插件走 manifest + 路由注册，页面仍在 `web/src` 编译。
-- 通用 AI 模块支持 `Locale` 提示，但 GitHub README 速览与 AI 日报当前使用中文 host 提示词；英文界面下这两处 AI 生成内容可能仍为中文（heuristic 枚举已做英文显示映射）。UI 壳、标签、空态、错误与设置都已双语。
+- 通用 AI 模块支持 `Locale` 与单次 `Timeout` 覆盖，但 GitHub README 速览与 AI 日报当前使用中文 host 提示词；英文界面下这两处 AI 生成内容可能仍为中文（heuristic 枚举已做英文显示映射）。UI 壳、标签、空态、错误与设置都已双语。
 - README 展示清理后的纯文本，不执行 README HTML / 远程图片；完整 Markdown 渲染仍在后续。
 - GitHub 写操作（Star/Clone/评论等）未开放；详情主按钮是「打开 GitHub」。
 - Windows 安装器仅由 CI 构建，未在 Windows 实机验证；macOS 本地包为 ad-hoc 签名。

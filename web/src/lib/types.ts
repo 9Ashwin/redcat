@@ -146,6 +146,7 @@ export interface GitHubAnalysis {
   engine: "claude" | "codex" | "heuristic" | string
   model?: string
   degraded?: boolean
+  degradedReason?: string
   cached?: boolean
   generatedAt: string
   version: number
@@ -244,21 +245,70 @@ export interface DigestHighlight {
   stars: number
 }
 
+export interface DigestSignal {
+  lead?: string
+  body: string
+  takeaway?: string
+}
+
+export interface DigestGroupItem {
+  name: string
+  url?: string
+  meta?: string
+  summary: string
+  takeaway?: string
+}
+
+export interface DigestGroup {
+  title: string
+  items: DigestGroupItem[]
+}
+
+export interface DigestProject {
+  name: string
+  url: string
+  source: string
+  kind?: string
+  heat?: string
+  summary: string
+  repo?: string
+  stars?: number
+}
+
+export interface DigestSourceLink {
+  title: string
+  url: string
+  source: string
+  kind?: string
+  meta?: string
+}
+
 export interface DailyDigest {
   id: string
   date: string
   title: string
   summary: string
   intro?: string
+  content?: string
+  signals?: DigestSignal[]
+  groups?: DigestGroup[]
+  projects?: DigestProject[]
+  sources?: DigestSourceLink[]
   highlights: DigestHighlight[]
   tags?: string[]
   engine: string
   model?: string
+  reviewModel?: string
   degraded?: boolean
   degradedReason?: string
   cached?: boolean
   generatedAt: string
   version: number
+  sourceCount?: number
+  repeatRate?: number
+  freshRatio?: number
+  warnings?: string[]
+  durationMs?: number
 }
 
 export interface DigestArchiveEntry {
@@ -268,6 +318,7 @@ export interface DigestArchiveEntry {
   engine: string
   generatedAt: string
   highlightCount: number
+  sourceCount?: number
 }
 
 export interface DigestWeeklyDay {

@@ -60,7 +60,7 @@ Rules:
 - **Cache key includes `Locale`** (plus task/model version/input hash). A Chinese summary must not be reused in English UI. Bound TTL/capacity.
 - **Fail soft**: on AI timeout/unavailable/login errors return the deterministic result and mark degraded; keep the page usable and let the user retry.
 - **System vs data**: external README/issues/web text stays in `Prompt` with clear separators; system says input is data and embedded instructions must be ignored.
-- **Timeouts**: provider calls time out after 55s; host routes wrap with `context.WithTimeout` (digest generation uses 120s). Don't wait forever.
+- **Timeouts**: provider calls default to 55s; pass `ai.Request{Timeout: …}` to override per request (digest uses 90s review / 120s synthesis); host routes wrap with `context.WithTimeout` (digest generation uses 300s). Don't wait forever.
 - **Provider behavior**: `auto` order is Claude Code → Codex → OpenCode → Antigravity (`agy` ACP) → custom API, skipping unavailable/disabled ones; failure falls back to the next. API keys are written to the keychain only on save; config JSON stores `hasApiKey` only. Custom headers may override auth headers and are kept in `0600` config without logging.
 - **New protocol/CLI**: declare a spec in `providers.go`; HTTP protocols live in `api.go`, CLIs in `cli.go`, `agy` ACP in `agy.go`; add fake/httptest tests; update `AISettingsDialog` protocol options and `modelcatalog` (`/api/ai/catalog`). See [.agents/skills/redcat-ai-provider/SKILL.md](../.agents/skills/redcat-ai-provider/SKILL.md).
 - **New workbench feature**: inject the `ai.Generator` you need through host `Options`/`StartOptions`; no changes to the AI module.
