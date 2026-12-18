@@ -7,10 +7,15 @@ Semantic Versioning once 1.0 is reached. Dates use the maintainer's local time
 
 ## [Unreleased]
 
-Preview notes for changes after the stable 0.2.0 release; pushes to `main` publish `v0.2.<run_number>` pre-releases.
+Preview notes for changes after the stable 0.2.1 release; pushes to `main` publish `v0.2.<run_number>` pre-releases.
+
+## [0.2.1] — 2026-12-19
+
+Published assets: macOS universal DMG (Apple Silicon + Intel), Windows amd64/arm64 installers, `SHA256SUMS.txt`.
 
 ### Added
 
+- Zero-config GitHub login: redcat now ships with a built-in public GitHub OAuth App Client ID for Device Flow (`Ov23liguxDeygeQUH00l`, no Client Secret embedded). Opening "Connect GitHub" goes straight to the 8-character device code flow and auto-copies the code to the clipboard, while `REDCAT_GITHUB_CLIENT_ID` and Settings → GitHub still allow overriding it.
 - GitHub streaming & progressive rendering: added `GET /api/github/discover/stream` and `GET /api/github/analysis/stream` SSE endpoints plus `ai.Streamer` (OpenAI / Anthropic / Gemini SSE and `agy` ACP chunk streaming). Discover feeds now render cards immediately when GitHub search responds and upgrade README covers in place as they resolve; Following mode streams repository cards incrementally; the detail dialog progressively renders `hookTitle`, `summary`, `intro` and `features` as model tokens arrive; `Profile()` now fetches `/user` and `/notifications` in parallel.
 - Model API settings are now provider-first using models.dev: pick a model provider (searchable list, e.g. Anthropic, OpenAI, Google, DeepSeek, OpenRouter…) and redcat fills the protocol, Base URL and API-key env hint, then lists that provider's models (deprecated/non-chat/embedding models filtered). A custom option keeps manual protocol/Base URL entry. The selected provider ID is persisted as `catalogSource`.
 - Heart/star controls on GitHub feed cards, the detail dialog and AI Digest highlights now toggle the real GitHub star for the signed-in user (`POST /api/github/star` → `PUT`/`DELETE /user/starred/{owner}/{repo}`) and turn accent red while starred; unauthenticated clicks open the GitHub sign-in dialog.
