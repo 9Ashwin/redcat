@@ -5,7 +5,7 @@ export default defineConfig({
   slug: "redcat",
   main: "./cmd/redcat",
   identifier: "app.redcat.desktop",
-  version: "0.1.0",
+  version: "0.2.0",
   copyright: "© 2026 redcat contributors",
   license: "MIT",
   devUrl: "http://127.0.0.1:5173",

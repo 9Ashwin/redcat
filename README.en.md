@@ -12,7 +12,7 @@
   <p><a href="README.md">简体中文</a> · English</p>
 </div>
 
-> Status: `v0.1.0` is published ([Release](https://github.com/9Ashwin/redcat/releases/tag/v0.1.0): macOS DMG, Windows amd64/arm64 installers, `SHA256SUMS.txt`). `main` is the unreleased 0.2 preview: workspace overview, plugin switcher, AI Digest, multi-protocol model APIs / OpenCode / agy, models.dev catalog, zh/en i18n, custom color schemes, and the `cmd/redcat` entry. Local macOS builds are ad-hoc signed; Windows installers are CI-built and not yet exercised on Windows hardware.
+> Status: the latest stable release is [`v0.1.0`](https://github.com/9Ashwin/redcat/releases/tag/v0.1.0); `main` is the 0.2 preview (workspace overview, plugin switcher, AI Digest, multi-protocol model APIs / OpenCode / agy, models.dev catalog, zh/en i18n, custom schemes, GitHub sign-in wizard, `cmd/redcat`). Every push to `main` automatically builds and publishes a **pre-release** `v0.2.<run_number>` (macOS DMG + Windows amd64/arm64 installers + `SHA256SUMS.txt`); stable `v*` tags keep the stable Latest path. Local macOS builds are ad-hoc signed; Windows installers are CI-built and not yet exercised on Windows hardware.
 
 ## Screenshots
 
@@ -159,9 +159,11 @@ docs/                       design, plan, UI/UX, plugin authoring and screenshot
 ## CI & Release
 
 - `.github/workflows/ci.yml`: installs with `pnpm install --frozen-lockfile`, runs typecheck, ESLint + i18n check, golangci-lint, web build, gofmt check, Go tests and the host build on push/PR to `main`.
-- `.github/workflows/release.yml`: on `v*` tags (or manual `workflow_dispatch`) builds the macOS universal DMG and Windows amd64/arm64 installers, flattens artifacts, generates `SHA256SUMS.txt` and creates/updates the GitHub Release.
-- `v0.1.0` is published with verified checksums; the 0.2 preview on `main` has no new tag yet. Configure Apple Developer ID notarization and Windows code-signing certificates before a stable public distribution.
-- Before releasing, keep `mygo.config.ts` / `package.json` versions aligned with the tag.
+- `.github/workflows/release.yml`:
+  - **push `main` / manual `workflow_dispatch`**: `scripts/release-version.mjs` derives `v0.2.<run>` from the `package.json` major.minor (`0.2.0`) plus the workflow run number (numeric-only semver, safe for DMG names and Windows NSIS version resources), builds the macOS universal DMG and Windows amd64/arm64 installers, flattens artifacts, generates `SHA256SUMS.txt`, and creates a **pre-release** GitHub Release with those assets (without taking over Latest).
+  - **push `v*` tags**: requires the tag (minus `v`) to equal the `package.json` version, builds the same assets, and publishes the stable Latest release.
+  - For a stable release, align `package.json`, `web/package.json`, `packages/ui/package.json` and `mygo.config.ts` versions and push the tag; locally test with `pnpm exec mygo build -platform darwin/universal -version 0.2.77`.
+- `v0.1.0` is published with verified checksums; preview builds appear as pre-releases on Releases. Configure Apple Developer ID notarization and Windows code-signing certificates before a stable public distribution.
 
 ## Known limits
 

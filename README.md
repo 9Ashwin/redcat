@@ -12,7 +12,7 @@
   <p><a href="README.en.md">English</a> · 简体中文</p>
 </div>
 
-> 状态：`v0.1.0` 已发布（[Release](https://github.com/9Ashwin/redcat/releases/tag/v0.1.0)：macOS DMG、Windows amd64/arm64 安装器、`SHA256SUMS.txt`）。`main` 为 0.2 预览：工作台总览、插件切换、AI 日报、多协议模型 API / OpenCode / agy、models.dev 目录、中英 i18n、自定义配色、`cmd/redcat` 入口等，尚未发新 tag。macOS 本地构建为 ad-hoc 签名；Windows 安装器由 CI 构建，尚未在 Windows 实机验证。
+> 状态：最新正式版仍是 [`v0.1.0`](https://github.com/9Ashwin/redcat/releases/tag/v0.1.0)；`main` 为 0.2 预览（工作台总览、插件切换、AI 日报、多协议模型 API / OpenCode / agy、models.dev 目录、中英 i18n、自定义配色、GitHub 登录向导、`cmd/redcat` 入口等）。每次 push `main` 会自动构建并发布 `v0.2.<run_number>` **pre-release**（macOS DMG + Windows amd64/arm64 安装器 + `SHA256SUMS.txt`）；正式 tag 仍按 `v*` 发布并设为 Latest。macOS 本地构建为 ad-hoc 签名；Windows 安装器由 CI 构建，尚未在 Windows 实机验证。
 
 ## 界面预览
 
@@ -160,9 +160,11 @@ docs/                       设计、计划、UI/UX、插件指南与截图
 ## CI 与 Release
 
 - `.github/workflows/ci.yml`：push/PR 到 `main` 执行 `pnpm install --frozen-lockfile`、typecheck、ESLint + i18n 检查、golangci-lint、web build、gofmt 检查、Go 单测与 host build。
-- `.github/workflows/release.yml`：推送 `v*` tag（或手动 `workflow_dispatch`）构建 macOS universal DMG 与 Windows amd64/arm64 安装器，扁平化产物后生成 `SHA256SUMS.txt` 并创建/更新 GitHub Release。
-- `v0.1.0` 已发布并验证资产校验和；当前 `main` 的 0.2 预览尚未打新 tag。正式分发前仍应配置 Apple Developer ID 公证与 Windows 代码签名证书。
-- Release 前确认 `mygo.config.ts` / `package.json` 版本与 tag 一致。
+- `.github/workflows/release.yml`：
+  - **push `main` / 手动 `workflow_dispatch`**：`scripts/release-version.mjs` 用 `package.json` 的 major.minor（当前 `0.2.0`）+ workflow run number 生成 `v0.2.<run>`（纯数字 semver，兼容 DMG 文件名与 Windows NSIS 版本资源），构建 macOS universal DMG 与 Windows amd64/arm64 安装器，扁平化产物后生成 `SHA256SUMS.txt`，自动创建一个 **pre-release** Release 并上传资产（不抢正式版的 Latest）。
+  - **push `v*` tag**：要求 tag（去掉 `v`）与 `package.json`/`mygo.config.ts` 版本一致，构建相同资产并发布为正式 Latest Release。
+  - 发布前（若需正式版）把 `package.json`、`web/package.json`、`packages/ui/package.json`、`mygo.config.ts` 版本对齐并打 tag；本地自测可用 `pnpm exec mygo build -platform darwin/universal -version 0.2.77`。
+- `v0.1.0` 已发布并验证资产校验和；`main` 上每次 push 的预览版以 pre-release 形式出现在 Releases。正式分发前仍应配置 Apple Developer ID 公证与 Windows 代码签名证书。
 
 ## 已知边界
 

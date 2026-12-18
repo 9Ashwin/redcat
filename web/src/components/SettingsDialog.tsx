@@ -405,7 +405,7 @@ export function SettingsDialog({
         </div>
 
         <footer className="flex shrink-0 items-center justify-between border-t border-[var(--border-subtle)] px-5 py-3">
-          <span className="font-mono text-[10.5px] text-[var(--ink-muted)]">v0.1.0 · local-first</span>
+          <span className="font-mono text-[10.5px] text-[var(--ink-muted)]">v0.2.0 · local-first</span>
           <Button size="sm" variant="ghost" onClick={onClose} className="rounded-full">
             {t("common.close")}
           </Button>
