@@ -1,6 +1,10 @@
-# 大红书 · Dahongshu
+<p align="center">
+  <img src="assets/logo/mark-256.png" alt="RedCat 小红猫" width="120" />
+</p>
 
-**一个可插件化的桌面 GitHub 工作台。先把「刷 GitHub」做到最好，再让每个人把它改成自己的工作台。**
+<h1 align="center">RedCat · 小红猫</h1>
+
+<p align="center"><strong>一个可插件化的桌面 GitHub 工作台。先把「刷 GitHub」做到最好，再让每个人把它改成自己的工作台。</strong></p>
 
 > 状态：设计阶段，还没有可运行代码。设计与调研见 [docs/design.md](docs/design.md)。
 
@@ -26,3 +30,7 @@
 ## License
 
 [MIT](LICENSE)
+
+---
+
+RedCat is not affiliated with GitHub, Inc. GitHub, Invertocat and Octocat are trademarks of GitHub, Inc. The RedCat mark is original artwork — see [assets/logo](assets/logo/).

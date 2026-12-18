@@ -1,4 +1,4 @@
-# 大红书（Dahongshu）设计：可插件化的桌面 GitHub 工作台
+# RedCat（小红猫）设计：可插件化的桌面 GitHub 工作台
 
 > 2026-12-18 · 设计草案 v0.1
 >
@@ -28,8 +28,8 @@
 
 ## 1. 名字与定位
 
-- 中文名：**大红书**；英文与仓库名：**Dahongshu**（`dahongshu`）。仓库：[9Ashwin/dahongshu](https://github.com/9Ashwin/dahongshu)。
-- `dahongshu` 在 GitHub 上没有重名的大项目；直白的 `feeddeck` / `feedboard` 已被占用。自带的中文记忆点比一个通用英文词更适合这个产品。与小红书没有关联，只借了红色卡片流的阅读气质。
+- 中文名：**小红猫**；英文与仓库名：**RedCat**（`redcat`）。仓库：[9Ashwin/redcat](https://github.com/9Ashwin/redcat)。
+- 英文名 **RedCat** 是「小红猫」的直译（红 + 猫），中文昵称继续叫小红猫。这个名字并非唯一：npm 有 `redcat@10`，GitHub 上有 `aels/redcat`（328★ 的 AI red-team 项目）、RedCat PHP 框架、`vhukze/RedCat`（小红书 LSPosed 模块）等同名项目，搜索辨识度差是已知代价；`9Ashwin/redcat` 仓库本身可用，靠副标题与清晰的 README 区分。与小红书、GitHub 官方均无关联。
 - 英文定位：**A plugin-extensible desktop workbench for browsing GitHub.**
 - GitHub 是第一个、也是 0.x 的主打数据源，但**不是应用本体**：host 只认 Page / Block / Item / Source 这些原语，GitHub 的全部逻辑在 `internal/modules/github`。
 
@@ -194,7 +194,7 @@ pages:
 建议的仓内边界：
 
 ```text
-cmd/dahongshu/       入口
+cmd/redcat/       入口
 internal/shell/      唯一 import MyGo 的包：窗口 / 菜单 / 托盘 / 深链 / 更新
 internal/host/       配置、本地 API、调度器、缓存、凭据、能力门
 internal/modules/    内置模块（github、rss、…）
@@ -290,3 +290,11 @@ docs/
   - Orca：[repo @ 6b58a840](https://github.com/stablyai/orca/tree/6b58a840) · `docs/reference/plugin-manifest.md` · `plugin-authoring.md` · `plugin-host-api.md` · `plugin-catalog.md` · `plugin-isolated-frames.md` · `plugin-declarative-ui.md`
   - Cordis：[repo](https://github.com/cordiverse/cordis) · [Cordis primer](https://deepseek-harness.github.io/deepseek-harness/reference/cordis-primer)
   - Go plugin 的警告：[pkg.go.dev/plugin](https://pkg.go.dev/plugin) · MCP stdio transport：[spec](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
+
+## 8. 名字与标识：GitHub 的 Invertocat 不能改来用
+
+- **GitHub 的主 logo 叫 Invertocat**（官方 SVG 的 viewBox 为 98×96）：一个近圆的实心盘（黑底版是黑盘），用负形切出一只白猫的尖耳、圆脸、肩线，以及左下方一根卷起的尾巴。官方 [Brand Toolkit · Logo](https://brand.github.com/foundations/logo) 说它和 wordmark 只应使用白、黑（少数情况灰/绿），不得改色、改形、加效果。
+- 更关键的是同一页的 Do-not 清单直接写了 **「Do not use any GitHub logo as the icon or logo for your … project」** 和 **「Do not modify the permitted GitHub logos」**；法务段说明 GITHUB、INVERTOCAT、OCTOCAT 是注册商标，OCTOCAT 设计受版权保护，未经书面许可不得改编或使用。**所以不能把它微调、改色成「小红猫」的图标。** 本仓库不收录任何 GitHub logo 文件，也不以它为设计底稿。
+- **Git 的 logo 是另一个东西**：[git-scm.com/community/logos](https://git-scm.com/community/logos)。作者 Jason Long，[CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/)；图形是旋转 45° 的圆角橙色菱形，里面是一条三节点分支（顶上一个节点，分成向右和向下两路），**不是猫**。该许可允许改写和商用（需署名）；我们只借「分支的节点和连线」这个抽象概念做自己的图形，不直接使用 Git 官方 logo。
+- **小红猫的 mark** 是为本项目原创设计的（详见 [assets/logo/](../assets/logo/)）：黑色猫头剪影 + 三节点分支胡须，可带一个很小的朱红点。生成方式、prompt 和版权说明都在该目录。
+- 提到 GitHub 时只用普通文字链接；不用它的 logo 做应用图标、社交头像、装饰或「合作」暗示。README 注明 **Not affiliated with GitHub, Inc.**。
