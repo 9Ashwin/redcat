@@ -9,6 +9,7 @@ import {
   GitPullRequest,
   KeyRound,
   Moon,
+  Newspaper,
   RefreshCw,
   Search,
   SearchX,
@@ -32,14 +33,15 @@ import {
 import { CommandPalette, type PaletteCommand } from "./components/CommandPalette"
 import { AISettingsDialog } from "./components/AISettingsDialog"
 import { ConnectGitHubDialog } from "./components/ConnectGitHubDialog"
+import { DigestView } from "./components/DigestView"
 import { DiscoverHeader, type DiscoverTab } from "./components/DiscoverHeader"
 import { PersonalView } from "./components/PersonalView"
 import { PosterDetailModal } from "./components/PosterDetailModal"
 import { Sidebar } from "./components/Sidebar"
-import { fetchState, mediaSrc, saveState } from "./lib/api"
+import { fetchPlugins, fetchState, mediaSrc, saveState } from "./lib/api"
 import { CHANNELS, LANGUAGES, WINDOWS, windowLabel } from "./lib/filters"
 import { formatClock, formatCompact, languageColor } from "./lib/format"
-import type { DiscoverCard, DiscoverMode, DiscoverWindow, PersonalTab, Primary } from "./lib/types"
+import type { DiscoverCard, DiscoverMode, DiscoverWindow, PersonalTab, PluginManifest, Primary } from "./lib/types"
 import { useDiscoverFeed, type DiscoverQuery } from "./lib/useDiscover"
 import { useGitHubProfile } from "./lib/useGitHub"
 
@@ -90,6 +92,28 @@ function PosterSkeleton({ index }: { index: number }) {
 
 const FEED_PRIMARIES: Primary[] = ["home", "following", "latest"]
 const PERSONAL_PRIMARIES: Primary[] = ["notifications", "review", "authored", "issues", "repos"]
+const DEFAULT_PLUGINS: PluginManifest[] = [
+  {
+    id: "github",
+    name: "GitHub",
+    description: "GitHub 发现流、个人区与 AI 速读。",
+    version: "0.1.0",
+    kind: "source",
+    primary: "home",
+    icon: "github",
+    builtIn: true,
+  },
+  {
+    id: "ai-digest",
+    name: "AI 日报",
+    description: "每日 AI 整理的 GitHub 发现日报。",
+    version: "0.1.0",
+    kind: "feature",
+    primary: "digest",
+    icon: "newspaper",
+    builtIn: true,
+  },
+]
 
 function isPersonalPrimary(primary: Primary): primary is PersonalTab {
   return PERSONAL_PRIMARIES.includes(primary)
@@ -113,6 +137,8 @@ export default function App() {
   const [connectOpen, setConnectOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [personalNonce, setPersonalNonce] = useState(0)
+  const [digestNonce, setDigestNonce] = useState(0)
+  const [plugins, setPlugins] = useState<PluginManifest[]>(DEFAULT_PLUGINS)
 
   const searchInputRef = useRef<HTMLInputElement>(null)
   const loadMoreRef = useRef<HTMLDivElement | null>(null)
@@ -139,6 +165,20 @@ export default function App() {
   )
   const selectedCard = selectedId ? (visibleCards.find((card) => card.id === selectedId) ?? null) : null
   const selectedBookmarked = selectedCard ? Boolean(bookmarked[selectedCard.id]) : false
+
+  useEffect(() => {
+    let cancelled = false
+    fetchPlugins()
+      .then((response) => {
+        if (!cancelled && response.plugins && response.plugins.length > 0) setPlugins(response.plugins)
+      })
+      .catch(() => {
+        // Built-in defaults keep the shell usable while the host starts up.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchInput.trim()), 320)
@@ -233,6 +273,10 @@ export default function App() {
     if (primary === "saved") {
       setPrimary("home")
       feed.reload()
+      return
+    }
+    if (primary === "digest") {
+      setDigestNonce((value) => value + 1)
       return
     }
     setPersonalNonce((value) => value + 1)
@@ -334,6 +378,13 @@ export default function App() {
         icon: <Bot aria-hidden="true" className="h-4 w-4" />,
         keywords: "ai claude codex cli readme 分析 配置 工具",
         run: () => setAiOpen(true),
+      },
+      {
+        id: "ai-digest",
+        label: "AI 日报 · 插件",
+        icon: <Newspaper aria-hidden="true" className="h-4 w-4" />,
+        keywords: "digest daily ai 日报 晨报 插件",
+        run: () => setPrimary("digest"),
       },
       {
         id: "home",
@@ -721,10 +772,17 @@ export default function App() {
             onRefresh={sidebarRefresh}
             refreshing={refreshing}
             onOpenAI={() => setAiOpen(true)}
+            plugins={plugins}
           />
         }
       >
-        {personalTab ? (
+        {primary === "digest" ? (
+          <DigestView
+            refreshNonce={digestNonce}
+            onOpenUrl={openUrl}
+            onOpenSettings={() => setAiOpen(true)}
+          />
+        ) : personalTab ? (
           <PersonalView
             key={`${personalTab}-${personalNonce}`}
             tab={personalTab}

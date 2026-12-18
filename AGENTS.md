@@ -19,10 +19,10 @@ pnpm lint                 # ESLint（web/src + packages/ui/src）
 pnpm lint:go              # golangci-lint run ./...（需要 v2.16.0+）
 pnpm build:web            # 构建 web/dist
 go test ./...             # Go host / GitHub module
-go build -o .local/redcat .   # 原生壳（入口是根 main.go，MyGo CLI 约定）
+go build -o .local/redcat ./cmd/redcat   # 原生壳（入口 cmd/redcat；mygo.config.ts main 指向它）
 pnpm dev                  # MyGo dev：Vite 5173 + host 7788 + 窗口
 pnpm dev:web              # 只起 Vite
-go run . --serve          # 只起 host，不打开 MyGo 窗口（调试用）；会打印 token URL
+go run ./cmd/redcat --serve   # 只起 host，不打开 MyGo 窗口（调试用）；会打印 token URL
 make lint                 # pnpm lint + golangci-lint
 make check                # typecheck + lint + build:web + gofmt + go test + go build 一次的收口
 ```
@@ -32,7 +32,7 @@ make check                # typecheck + lint + build:web + gofmt + go test + go 
 - 版式：`AppShellLayout` 的暖纸色 sidebar（208px、与画布同底色）+ 主区；发现页无顶栏，`DiscoverHeader` 负责居中胶囊搜索、时间窗 / 语言、首页频道下划线 tab；四列瀑布 `gap:20px`；详情是独立双栏弹窗（左侧 flex-1 舞台 + 右侧 440px，`max-h-[760px]`，上下保留安全留白，关闭按钮固定左上），不再使用旧 DetailDrawer。
 - 卡片：图片封面或 `PosterCover` 文字海报（不再把默认 GitHub OG 白卡放进信息流）；作者行 + **Heart 爱心**计数；右上 `+N` 胶囊与折角收藏；侧栏账户入口显示头像 + 登录名，不使用「我 · 仓库」文案。
 - 详情：AI README 速读 + README 纯文本清理；`PosterDetailModal` 内容是只滚动区域，左舞台用 `--bg-inset`，右列白底、`--accent` 主按钮、`--link` 话题标签；弹窗不得贴住视口底部。
-- 入口在仓库根 `main.go`（MyGo CLI 以根包构建）；host 根包为 `internal/host`，只有 `internal/shell` 能 import MyGo。
+- 入口在 `cmd/redcat/main.go`（`mygo.config.ts` 的 `main: "./cmd/redcat"`）；host 根包为 `internal/host`，只有 `internal/shell` 能 import MyGo。
 - 字号 / 圆角 / 间距 / 颜色一律读 `@redcat/ui/tokens.css` 的语义变量（`--bg-*`、`--ink-*`、`--accent*`、`--radius-*`）。
 - Light 优先、Dark 同级；`prefers-reduced-motion` 必须生效；数值用 `tabular-nums`。
 - 收藏的「折角」是品牌签名细节：已收藏卡片显示深红折角，未收藏只在 hover / focus 露轮廓；点折角不触发打开卡片。

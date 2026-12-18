@@ -10,21 +10,36 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/zalando/go-keyring"
 )
 
 const (
-	ProviderClaude = "claude"
-	ProviderCodex  = "codex"
+	ProviderClaude   = "claude"
+	ProviderCodex    = "codex"
+	ProviderOpenCode = "opencode"
+	ProviderAPI      = "api"
 
 	PreferredAuto = "auto"
 
 	invokeTimeout = 55 * time.Second
+	secretService = "app.redcat.desktop"
+	secretPrefix  = "api-key:"
+)
+
+// keyring helpers are variables so tests can use an in-memory secret store.
+var (
+	keyringGet = keyring.Get
+	keyringSet = keyring.Set
 )
 
 type providerSpec struct {
@@ -32,6 +47,7 @@ type providerSpec struct {
 	label       string
 	description string
 	binary      string
+	kind        string
 }
 
 var specs = []providerSpec{
@@ -40,21 +56,39 @@ var specs = []providerSpec{
 		label:       "Claude Code",
 		description: "本机已登录的 Claude Code CLI（claude -p）。",
 		binary:      "claude",
+		kind:        "cli",
 	},
 	{
 		id:          ProviderCodex,
 		label:       "Codex CLI",
 		description: "本机已登录的 Codex CLI（codex exec）。",
 		binary:      "codex",
+		kind:        "cli",
+	},
+	{
+		id:          ProviderOpenCode,
+		label:       "OpenCode",
+		description: "本机 OpenCode CLI（opencode run），沿用 opencode.json 里的 provider、模型与 headers。",
+		binary:      "opencode",
+		kind:        "cli",
+	},
+	{
+		id:          ProviderAPI,
+		label:       "OpenAI 兼容 API",
+		description: "直连 OpenAI 兼容 Chat Completions 接口；可填 Base URL、模型、API Key 与自定义请求头。",
+		kind:        "api",
 	},
 }
 
 // ProviderConfig is what the user chose for one provider. Enabled defaults to
 // true when no saved entry exists, so newly detected CLIs are auto-imported.
 type ProviderConfig struct {
-	Enabled bool   `json:"enabled"`
-	Binary  string `json:"binary,omitempty"`
-	Model   string `json:"model,omitempty"`
+	Enabled   bool              `json:"enabled"`
+	Binary    string            `json:"binary,omitempty"`
+	Model     string            `json:"model,omitempty"`
+	BaseURL   string            `json:"baseUrl,omitempty"`
+	Headers   map[string]string `json:"headers,omitempty"`
+	HasAPIKey bool              `json:"hasApiKey,omitempty"`
 }
 
 type Config struct {
@@ -63,17 +97,21 @@ type Config struct {
 }
 
 type ProviderView struct {
-	ID          string `json:"id"`
-	Label       string `json:"label"`
-	Description string `json:"description"`
-	Detected    bool   `json:"detected"`
-	Available   bool   `json:"available"`
-	Enabled     bool   `json:"enabled"`
-	Binary      string `json:"binary,omitempty"`
-	Override    string `json:"binaryOverride,omitempty"`
-	Version     string `json:"version,omitempty"`
-	Model       string `json:"model,omitempty"`
-	Source      string `json:"source"`
+	ID          string            `json:"id"`
+	Label       string            `json:"label"`
+	Description string            `json:"description"`
+	Kind        string            `json:"kind"`
+	Detected    bool              `json:"detected"`
+	Available   bool              `json:"available"`
+	Enabled     bool              `json:"enabled"`
+	Binary      string            `json:"binary,omitempty"`
+	Override    string            `json:"binaryOverride,omitempty"`
+	Version     string            `json:"version,omitempty"`
+	Model       string            `json:"model,omitempty"`
+	Source      string            `json:"source"`
+	BaseURL     string            `json:"baseUrl,omitempty"`
+	Headers     map[string]string `json:"headers,omitempty"`
+	HasAPIKey   bool              `json:"hasApiKey,omitempty"`
 }
 
 type ProvidersResponse struct {
@@ -82,10 +120,13 @@ type ProvidersResponse struct {
 }
 
 type ProviderUpdate struct {
-	ID      string `json:"id"`
-	Enabled bool   `json:"enabled"`
-	Binary  string `json:"binary,omitempty"`
-	Model   string `json:"model,omitempty"`
+	ID      string            `json:"id"`
+	Enabled bool              `json:"enabled"`
+	Binary  string            `json:"binary,omitempty"`
+	Model   string            `json:"model,omitempty"`
+	BaseURL string            `json:"baseUrl,omitempty"`
+	Headers map[string]string `json:"headers,omitempty"`
+	APIKey  string            `json:"apiKey,omitempty"`
 }
 
 type UpdateRequest struct {
@@ -178,7 +219,7 @@ func (m *Manager) saveLocked() error {
 
 func validPreferred(value string) bool {
 	switch value {
-	case "", PreferredAuto, ProviderClaude, ProviderCodex:
+	case "", PreferredAuto, ProviderClaude, ProviderCodex, ProviderOpenCode, ProviderAPI:
 		return true
 	default:
 		return false
@@ -204,6 +245,26 @@ func (m *Manager) Discover(ctx context.Context) ProvidersResponse {
 		if saved {
 			enabled = pref.Enabled
 		}
+		if spec.kind == "api" {
+			baseURL := strings.TrimSpace(pref.BaseURL)
+			model := strings.TrimSpace(pref.Model)
+			detected := baseURL != "" && model != ""
+			resp.Providers = append(resp.Providers, ProviderView{
+				ID:          spec.id,
+				Label:       spec.label,
+				Description: spec.description,
+				Kind:        "api",
+				Detected:    detected,
+				Available:   detected && pref.HasAPIKey && enabled,
+				Enabled:     enabled,
+				Model:       model,
+				BaseURL:     baseURL,
+				Headers:     copyHeaders(pref.Headers),
+				HasAPIKey:   pref.HasAPIKey,
+				Source:      "custom",
+			})
+			continue
+		}
 		binary, detected, source := resolveBinary(spec, pref.Binary)
 		version := ""
 		if detected {
@@ -215,6 +276,7 @@ func (m *Manager) Discover(ctx context.Context) ProvidersResponse {
 			ID:          spec.id,
 			Label:       spec.label,
 			Description: spec.description,
+			Kind:        "cli",
 			Detected:    detected,
 			Available:   detected && enabled,
 			Enabled:     enabled,
@@ -252,9 +314,42 @@ func (m *Manager) Update(ctx context.Context, req UpdateRequest) (ProvidersRespo
 		}
 		binary := strings.TrimSpace(update.Binary)
 		model := strings.TrimSpace(update.Model)
-		if len(binary) > 512 || len(model) > 120 || strings.ContainsAny(binary+model, "\r\n") {
+		baseURL := strings.TrimRight(strings.TrimSpace(update.BaseURL), "/")
+		headers, headerErr := normalizeHeaders(update.Headers)
+		if len(binary) > 512 || len(model) > 120 || len(baseURL) > 512 || strings.ContainsAny(binary+model+baseURL, "\r\n") {
 			m.mu.Unlock()
 			return ProvidersResponse{}, errors.New("AI 工具路径或模型名过长或包含非法字符")
+		}
+		if headerErr != nil {
+			m.mu.Unlock()
+			return ProvidersResponse{}, headerErr
+		}
+		if update.ID == ProviderAPI {
+			if baseURL != "" && !strings.HasPrefix(baseURL, "https://") && !strings.HasPrefix(baseURL, "http://") {
+				m.mu.Unlock()
+				return ProvidersResponse{}, errors.New("API Base URL 需以 https:// 或 http:// 开头")
+			}
+			previous := m.cfg.Providers[update.ID]
+			hasKey := previous.HasAPIKey
+			if apiKey := strings.TrimSpace(update.APIKey); apiKey != "" {
+				if len(apiKey) > 4096 || strings.ContainsAny(apiKey, "\r\n") {
+					m.mu.Unlock()
+					return ProvidersResponse{}, errors.New("API Key 格式不正确")
+				}
+				if err := keyringSet(secretService, secretPrefix+ProviderAPI, apiKey); err != nil {
+					m.mu.Unlock()
+					return ProvidersResponse{}, errors.New("保存 API Key 到系统钥匙串失败")
+				}
+				hasKey = true
+			}
+			m.cfg.Providers[update.ID] = ProviderConfig{
+				Enabled:   update.Enabled,
+				Model:     model,
+				BaseURL:   baseURL,
+				Headers:   headers,
+				HasAPIKey: hasKey,
+			}
+			continue
 		}
 		m.cfg.Providers[update.ID] = ProviderConfig{
 			Enabled: update.Enabled,
@@ -377,10 +472,126 @@ func probeVersion(ctx context.Context, binary string) string {
 func invoke(ctx context.Context, provider ProviderView, prompt string) (string, string, error) {
 	tctx, cancel := context.WithTimeout(ctx, invokeTimeout)
 	defer cancel()
+	if provider.Kind == "api" {
+		return invokeAPI(tctx, provider, prompt)
+	}
 	if provider.ID == ProviderClaude {
 		return invokeClaude(tctx, provider, prompt)
 	}
+	if provider.ID == ProviderOpenCode {
+		return invokeOpenCode(tctx, provider, prompt)
+	}
 	return invokeCodex(tctx, provider, prompt)
+}
+
+var ansiEscapeRe = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
+
+func invokeOpenCode(ctx context.Context, provider ProviderView, prompt string) (string, string, error) {
+	workDir, err := os.MkdirTemp("", "redcat-opencode-*")
+	if err != nil {
+		return "", "", err
+	}
+	defer func() { _ = os.RemoveAll(workDir) }()
+	args := []string{"run"}
+	if strings.TrimSpace(provider.Model) != "" {
+		args = append(args, "--model", strings.TrimSpace(provider.Model))
+	}
+	args = append(args, prompt)
+	cmd := exec.CommandContext(ctx, provider.Binary, args...)
+	cmd.Dir = workDir
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return "", "", classifyInvokeError(ctx, "OpenCode", stderr.String()+stdout.String(), err)
+	}
+	text := strings.TrimSpace(ansiEscapeRe.ReplaceAllString(stdout.String(), ""))
+	if text == "" {
+		return "", "", errors.New("opencode CLI 返回了空结果")
+	}
+	model := provider.Model
+	if model == "" {
+		model = "opencode"
+	}
+	return text, model, nil
+}
+
+var apiHTTPClient = &http.Client{Timeout: 65 * time.Second}
+
+func invokeAPI(ctx context.Context, provider ProviderView, prompt string) (string, string, error) {
+	baseURL := strings.TrimRight(strings.TrimSpace(provider.BaseURL), "/")
+	if baseURL == "" || strings.TrimSpace(provider.Model) == "" {
+		return "", "", errors.New("API provider 缺少 Base URL 或模型")
+	}
+	endpoint := baseURL
+	if !strings.HasSuffix(endpoint, "/chat/completions") {
+		endpoint += "/chat/completions"
+	}
+	secret, err := keyringGet(secretService, secretPrefix+provider.ID)
+	if err != nil || strings.TrimSpace(secret) == "" {
+		return "", "", fmt.Errorf("API provider：%w（请先在设置中保存 API Key）", ErrAuth)
+	}
+	payload := struct {
+		Model    string `json:"model"`
+		Messages []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		} `json:"messages"`
+	}{
+		Model: provider.Model,
+		Messages: []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		}{{Role: "user", Content: prompt}},
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return "", "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(secret))
+	for name, value := range provider.Headers {
+		req.Header.Set(name, value)
+	}
+	res, err := apiHTTPClient.Do(req)
+	if err != nil {
+		return "", "", fmt.Errorf("API provider 请求失败: %w", err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 2<<20))
+	if err != nil {
+		return "", "", fmt.Errorf("API provider 读取响应失败: %w", err)
+	}
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
+			return "", "", fmt.Errorf("API provider：%w（HTTP %d）", ErrAuth, res.StatusCode)
+		}
+		return "", "", fmt.Errorf("API provider 返回 HTTP %d", res.StatusCode)
+	}
+	var response struct {
+		Model   string `json:"model"`
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(raw, &response); err != nil {
+		return "", "", errors.New("API provider 返回的不是有效 JSON")
+	}
+	if len(response.Choices) == 0 || strings.TrimSpace(response.Choices[0].Message.Content) == "" {
+		return "", "", errors.New("API provider 没有返回可用内容")
+	}
+	model := response.Model
+	if strings.TrimSpace(model) == "" {
+		model = provider.Model
+	}
+	return response.Choices[0].Message.Content, model, nil
 }
 
 func invokeClaude(ctx context.Context, provider ProviderView, prompt string) (string, string, error) {
@@ -480,4 +691,40 @@ func classifyInvokeError(ctx context.Context, label, output string, err error) e
 		}
 	}
 	return fmt.Errorf("%s 调用失败", label)
+}
+
+var headerNameRe = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
+
+func copyHeaders(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	maps.Copy(out, in)
+	return out
+}
+
+func normalizeHeaders(in map[string]string) (map[string]string, error) {
+	if len(in) == 0 {
+		return nil, nil
+	}
+	if len(in) > 20 {
+		return nil, errors.New("自定义请求头最多 20 个")
+	}
+	out := make(map[string]string, len(in))
+	for name, value := range in {
+		name = strings.TrimSpace(name)
+		value = strings.TrimSpace(value)
+		if name == "" {
+			continue
+		}
+		if !headerNameRe.MatchString(name) || len(name) > 64 || len(value) > 1024 || strings.ContainsAny(value, "\r\n") {
+			return nil, errors.New("自定义请求头名称或值不合法")
+		}
+		out[http.CanonicalHeaderKey(name)] = value
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, nil
 }

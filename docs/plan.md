@@ -44,6 +44,14 @@
 
 ## 后续（0.2+）
 
+### 0.2 预览（`main` 分支，尚未发版）
+
+- 入口迁到 `cmd/redcat/main.go`，MyGo 配置改为 `main: "./cmd/redcat"`；`make check` 与 `pnpm exec mygo build -platform darwin/universal` 已验证。
+- Host 增加内置插件注册：`hostPlugins()` 注册 `github`（source）与 `ai-digest`（feature）两个 manifest 及各自路由；`/api/plugins` 返回列表。GitHub 与 AI 日报已走同一注册入口，但前端 GitHub 页面本身仍由核心 UI 渲染，尚未做到动态页面 loader 的“一切皆插件”。
+- 新增 AI 日报插件（`internal/plugins/digest` + `DigestView`）：过去 24h 候选 → AI 生成标题 / 摘要 / 4–8 条精选 / 标签；失败退回规则榜单；按日期原子存档与历史列表；侧栏「插件」与命令面板入口。
+- 模型提供商扩展：`opencode` CLI（`opencode run --model …`，沿用 opencode.json 的 provider/headers）、OpenAI 兼容 API（Base URL、模型、自定义请求头、API Key 存系统钥匙串，不回传/不落配置文件）；设置页可配置，支持首选与回退；Go 单测覆盖 API Key/headers/digest。
+- 尚未落地 / 未验证：上述 0.2 预览只通过单测、类型检查、lint 与 MyGo 构建，尚未重新做浏览器/真机点按验收；`agy`（Antigravity）需要 ACP client（`agy acp`）而不能用一次性 CLI 文本方式硬接；models.dev 模型目录、DESIGN.md 包结构、以及「一切皆插件」的动态前端 loader / 外部插件加载仍是下一阶段工作。
+
 - 外部数据源插件 runtime（manifest、supervisor、JSON-RPC、能力同意）；规范草案已在 `spec/v1/`。
 - 把更多数据源（RSS、博客、书签）接到统一 Item 模型；可配置工作台页面。
 - SSE 失效信号、流式 AI 速读、README 完整 Markdown 渲染与图片代理。

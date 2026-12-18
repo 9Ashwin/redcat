@@ -1,6 +1,7 @@
 import type {
   AIProviderUpdate,
   AIProvidersResponse,
+  DailyDigest,
   DiscoverCard,
   DiscoverMode,
   DiscoverResponse,
@@ -8,8 +9,10 @@ import type {
   GitHubProfile,
   GitHubAnalysis,
   GitHubReadme,
+  DigestArchiveEntry,
   IssuesResponse,
   NotificationsResponse,
+  PluginManifest,
   PullsResponse,
   ReposResponse,
 } from "./types"
@@ -258,4 +261,24 @@ export function saveAIProviders(
     method: "PUT",
     body: JSON.stringify({ preferred, providers }),
   })
+}
+
+export function fetchPlugins(): Promise<{ plugins: PluginManifest[] }> {
+  return request<{ plugins: PluginManifest[] }>("/api/plugins")
+}
+
+export function fetchDigest(date?: string, signal?: AbortSignal): Promise<{ date: string; exists: boolean; digest: DailyDigest | null }> {
+  const query = date ? `?date=${encodeURIComponent(date)}` : ""
+  return request<{ date: string; exists: boolean; digest: DailyDigest | null }>(`/api/plugins/digest${query}`, { signal })
+}
+
+export function runDigest(force = false, date?: string): Promise<DailyDigest> {
+  return request<DailyDigest>("/api/plugins/digest/run", {
+    method: "POST",
+    body: JSON.stringify({ force, date: date ?? "" }),
+  })
+}
+
+export function fetchDigestArchive(): Promise<{ items: DigestArchiveEntry[] }> {
+  return request<{ items: DigestArchiveEntry[] }>("/api/plugins/digest/archive")
 }

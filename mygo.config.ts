@@ -3,6 +3,7 @@ import { defineConfig } from "mygo-cli"
 export default defineConfig({
   name: "redcat",
   slug: "redcat",
+  main: "./cmd/redcat",
   identifier: "app.redcat.desktop",
   version: "0.1.0",
   copyright: "© 2026 redcat contributors",

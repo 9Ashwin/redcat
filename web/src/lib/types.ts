@@ -1,7 +1,7 @@
 export type DiscoverWindow = "24h" | "3d" | "7d"
 export type DiscoverMode = "home" | "latest" | "following"
 
-export type Primary = "home" | "following" | "latest" | "saved" | "notifications" | "review" | "authored" | "issues" | "repos"
+export type Primary = "home" | "following" | "latest" | "saved" | "notifications" | "review" | "authored" | "issues" | "repos" | "digest"
 export type PersonalTab = "notifications" | "review" | "authored" | "issues" | "repos"
 
 export interface DiscoverCard {
@@ -152,6 +152,7 @@ export interface AIProvider {
   id: "claude" | "codex" | string
   label: string
   description: string
+  kind?: "cli" | "api" | string
   detected: boolean
   available: boolean
   enabled: boolean
@@ -159,6 +160,9 @@ export interface AIProvider {
   binaryOverride?: string
   version?: string
   model?: string
+  baseUrl?: string
+  headers?: Record<string, string>
+  hasApiKey?: boolean
   source: "auto" | "custom" | string
 }
 
@@ -172,4 +176,55 @@ export interface AIProviderUpdate {
   enabled: boolean
   binary?: string
   model?: string
+  baseUrl?: string
+  headers?: Record<string, string>
+  apiKey?: string
+}
+
+export interface PluginManifest {
+  id: string
+  name: string
+  description: string
+  version: string
+  kind: string
+  primary: string
+  icon: string
+  builtIn: boolean
+}
+
+export interface DigestHighlight {
+  repo: string
+  fullName: string
+  hookTitle?: string
+  summary: string
+  reason?: string
+  language?: string
+  category?: string
+  url: string
+  stars: number
+}
+
+export interface DailyDigest {
+  id: string
+  date: string
+  title: string
+  summary: string
+  intro?: string
+  highlights: DigestHighlight[]
+  tags?: string[]
+  engine: string
+  model?: string
+  degraded?: boolean
+  cached?: boolean
+  generatedAt: string
+  version: number
+}
+
+export interface DigestArchiveEntry {
+  date: string
+  title: string
+  summary: string
+  engine: string
+  generatedAt: string
+  highlightCount: number
 }

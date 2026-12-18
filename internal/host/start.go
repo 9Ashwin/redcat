@@ -17,6 +17,7 @@ import (
 
 	"github.com/9Ashwin/redcat/internal/modules/aicli"
 	gh "github.com/9Ashwin/redcat/internal/modules/github"
+	"github.com/9Ashwin/redcat/internal/plugins/digest"
 )
 
 type StartOptions struct {
@@ -29,6 +30,7 @@ type StartOptions struct {
 	Auth     Authenticator
 	Analyst  Analyst
 	AI       *aicli.Manager
+	Digest   *digest.Service
 	State    *StateStore
 }
 
@@ -65,6 +67,9 @@ func Start(opts StartOptions) (*Running, error) {
 	if opts.State == nil {
 		opts.State = NewStateStore(DefaultStateDir())
 	}
+	if opts.Digest == nil {
+		opts.Digest = digest.NewService(opts.Github, opts.AI, filepath.Join(DefaultStateDir(), "plugins", "digest"))
+	}
 	addr := opts.Addr
 	if addr == "" {
 		addr = "127.0.0.1:0"
@@ -82,6 +87,7 @@ func Start(opts StartOptions) (*Running, error) {
 		Auth:     opts.Auth,
 		Analyst:  opts.Analyst,
 		AI:       opts.AI,
+		Digest:   opts.Digest,
 		State:    opts.State,
 		Static:   opts.Static,
 		Token:    opts.Token,

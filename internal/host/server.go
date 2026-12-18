@@ -19,6 +19,9 @@ import (
 
 	"github.com/9Ashwin/redcat/internal/modules/aicli"
 	gh "github.com/9Ashwin/redcat/internal/modules/github"
+	"github.com/9Ashwin/redcat/internal/plugins"
+	"github.com/9Ashwin/redcat/internal/plugins/digest"
+	ghplugin "github.com/9Ashwin/redcat/internal/plugins/github"
 )
 
 const Version = "0.1.0"
@@ -60,6 +63,7 @@ type Options struct {
 	Auth     Authenticator
 	Analyst  Analyst
 	AI       *aicli.Manager
+	Digest   *digest.Service
 	State    *StateStore
 	Static   fs.FS
 	Token    string
@@ -72,6 +76,7 @@ type Server struct {
 	auth     Authenticator
 	analyst  Analyst
 	ai       *aicli.Manager
+	digest   *digest.Service
 	state    *StateStore
 	static   fs.FS
 	token    string
@@ -99,13 +104,54 @@ func New(opts Options) *Server {
 	}
 	s := &Server{
 		github: opts.Github, personal: opts.Personal, media: media, auth: opts.Auth,
-		analyst: analyst, ai: ai, state: state, static: opts.Static, token: opts.Token,
+		analyst: analyst, ai: ai, digest: opts.Digest, state: state, static: opts.Static, token: opts.Token,
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/state", s.handleGetState)
 	mux.HandleFunc("PUT /api/state", s.handlePutState)
+	mux.HandleFunc("GET /api/ai/providers", s.handleAIProviders)
+	mux.HandleFunc("PUT /api/ai/providers", s.handleAIProvidersUpdate)
+	mux.HandleFunc("GET /api/plugins", s.handlePlugins)
+	mux.HandleFunc("/", s.handleStatic)
+	s.installPlugins(mux)
+
+	s.h = s.withCommon(mux)
+	return s
+}
+
+// hostPlugin is a built-in plugin registration. Adding a manifest plus its
+// route registrar is all it takes to mount another first-party feature.
+type hostPlugin struct {
+	manifest plugins.Manifest
+	routes   func(*http.ServeMux)
+}
+
+func (s *Server) hostPlugins() []hostPlugin {
+	return []hostPlugin{
+		{manifest: ghplugin.Manifest, routes: s.registerGitHubPluginRoutes},
+		{manifest: digest.Manifest, routes: s.registerDigestPluginRoutes},
+	}
+}
+
+func (s *Server) installPlugins(mux *http.ServeMux) {
+	for _, plugin := range s.hostPlugins() {
+		plugin.routes(mux)
+	}
+}
+
+func (s *Server) pluginManifests() []plugins.Manifest {
+	registered := s.hostPlugins()
+	manifests := make([]plugins.Manifest, 0, len(registered))
+	for _, plugin := range registered {
+		manifests = append(manifests, plugin.manifest)
+	}
+	return manifests
+}
+
+// registerGitHubPluginRoutes mounts the first-party GitHub source plugin.
+func (s *Server) registerGitHubPluginRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/github/discover", s.handleDiscover)
 	mux.HandleFunc("GET /api/github/media", s.handleMedia)
 	mux.HandleFunc("GET /api/github/profile", s.handleProfile)
@@ -121,12 +167,13 @@ func New(opts Options) *Server {
 	mux.HandleFunc("POST /api/github/auth/logout", s.handleAuthLogout)
 	mux.HandleFunc("GET /api/github/readme", s.handleReadme)
 	mux.HandleFunc("GET /api/github/analysis", s.handleAnalysis)
-	mux.HandleFunc("GET /api/ai/providers", s.handleAIProviders)
-	mux.HandleFunc("PUT /api/ai/providers", s.handleAIProvidersUpdate)
-	mux.HandleFunc("/", s.handleStatic)
+}
 
-	s.h = s.withCommon(mux)
-	return s
+// registerDigestPluginRoutes mounts the built-in AI daily digest feature plugin.
+func (s *Server) registerDigestPluginRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/plugins/digest", s.handleDigestGet)
+	mux.HandleFunc("POST /api/plugins/digest/run", s.handleDigestRun)
+	mux.HandleFunc("GET /api/plugins/digest/archive", s.handleDigestArchive)
 }
 
 func (s *Server) Handler() http.Handler { return s.h }
@@ -561,6 +608,77 @@ func (s *Server) handleAIProvidersUpdate(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusOK, response)
+}
+
+func (s *Server) handlePlugins(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"plugins": s.pluginManifests(),
+	})
+}
+
+func (s *Server) handleDigestGet(w http.ResponseWriter, r *http.Request) {
+	if s.digest == nil {
+		writeError(w, http.StatusServiceUnavailable, "digest_unavailable", "AI 日报插件未初始化")
+		return
+	}
+	date := strings.TrimSpace(r.URL.Query().Get("date"))
+	if date == "" {
+		date = s.digest.Today()
+	}
+	value, ok, err := s.digest.Load(date)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_digest_date", err.Error())
+		return
+	}
+	var digestPtr *digest.Digest
+	if ok {
+		digestPtr = &value
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"date":   date,
+		"exists": ok,
+		"digest": digestPtr,
+	})
+}
+
+func (s *Server) handleDigestRun(w http.ResponseWriter, r *http.Request) {
+	if s.digest == nil {
+		writeError(w, http.StatusServiceUnavailable, "digest_unavailable", "AI 日报插件未初始化")
+		return
+	}
+	var body struct {
+		Date  string `json:"date"`
+		Force bool   `json:"force"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_digest_request", "请求体不是有效的 JSON")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
+	defer cancel()
+	value, err := s.digest.Run(ctx, strings.TrimSpace(body.Date), body.Force)
+	if err != nil {
+		if _, ok := errors.AsType[*gh.APIError](err); ok {
+			writeGitHubError(w, err)
+			return
+		}
+		writeError(w, http.StatusBadGateway, "digest_failed", "生成 AI 日报失败："+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, value)
+}
+
+func (s *Server) handleDigestArchive(w http.ResponseWriter, _ *http.Request) {
+	if s.digest == nil {
+		writeError(w, http.StatusServiceUnavailable, "digest_unavailable", "AI 日报插件未初始化")
+		return
+	}
+	entries, err := s.digest.Archive()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "digest_archive_failed", "读取 AI 日报存档失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": entries})
 }
 
 func writeGitHubError(w http.ResponseWriter, err error) {

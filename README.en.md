@@ -44,9 +44,9 @@ Production build and browser debugging:
 
 ```sh
 pnpm build:web
-go build -o .local/redcat .
+go build -o .local/redcat ./cmd/redcat
 .local/redcat             # desktop window (embedded SPA, random loopback port, one-time token)
-go run . --serve          # host only; prints the tokenized URL
+go run ./cmd/redcat --serve   # host only; prints the tokenized URL
 ```
 
 Local desktop packages:
@@ -97,11 +97,12 @@ make check               # typecheck + lint + build:web + fmt-check + go test + 
 ESLint lives in `eslint.config.js`; Go lint lives in `.golangci.yml` (standard defaults plus bodyclose, errorlint, misspell, modernize, noctx, unconvert and usestdlibvars). `make lint` expects `golangci-lint` v2.16.0 or newer on the machine.
 
 ```text
-main.go                     MyGo native shell entry point
+cmd/redcat/main.go          MyGo native shell entry point (mygo.config.ts main points here)
 internal/host/              loopback API, auth gate, media/state routes, lifecycle
 internal/shell/             the only package importing mygo
 internal/modules/github/    discovery, personal views, Device Flow, media proxy, covers, README, AI analysis
 internal/modules/aicli/     Claude Code / Codex CLI discovery, persisted config and invocation
+internal/plugins/           built-in plugin manifests/registry: github and ai-digest
 web/                        React 19 + Vite SPA
 packages/ui/                semantic tokens and presentational components
 docs/                       design, plan, UI/UX, screenshots

@@ -9,6 +9,7 @@ import {
   GitPullRequest,
   KeyRound,
   Moon,
+  Newspaper,
   RefreshCw,
   Sparkles,
   Sun,
@@ -16,7 +17,7 @@ import {
 } from "lucide-react"
 import { cn, type Theme } from "@redcat/ui"
 import { mediaSrc } from "../lib/api"
-import type { GitHubProfile, Primary } from "../lib/types"
+import type { GitHubProfile, PluginManifest, Primary } from "../lib/types"
 import { brandMarkLarge, brandMarkOnDark } from "../brand"
 
 export interface SidebarProps {
@@ -31,6 +32,7 @@ export interface SidebarProps {
   onRefresh: () => void
   refreshing?: boolean
   onOpenAI: () => void
+  plugins?: PluginManifest[]
 }
 
 interface NavRowProps {
@@ -132,6 +134,7 @@ export function Sidebar({
   onRefresh,
   refreshing = false,
   onOpenAI,
+  plugins = [],
 }: SidebarProps) {
   const discoverActive = primary === "home" || primary === "following" || primary === "latest" || primary === "saved"
 
@@ -214,6 +217,23 @@ export function Sidebar({
             onClick={onProfileClick}
           />
         </div>
+
+        {plugins.length > 0 ? (
+          <>
+            <p className="px-4 pt-5 pb-1.5 text-[11px] font-medium tracking-[0.12em] text-[var(--ink-muted)]">插件</p>
+            <div className="space-y-1">
+              {plugins.filter((plugin) => plugin.id !== "github").map((plugin) => (
+                <NavRow
+                  key={plugin.id}
+                  active={primary === plugin.primary}
+                  icon={plugin.icon === "newspaper" ? <Newspaper {...iconProps} /> : <Sparkles {...iconProps} />}
+                  label={plugin.name}
+                  onClick={() => onPrimaryChange(plugin.primary as Primary)}
+                />
+              ))}
+            </div>
+          </>
+        ) : null}
       </nav>
 
       <div className="mt-3 shrink-0 space-y-1 border-t border-[var(--border-subtle)] pt-3">
@@ -232,7 +252,7 @@ export function Sidebar({
           className="rc-transition flex h-9 w-full items-center gap-3 rounded-full px-4 text-left text-[var(--text-sm)] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-60"
         >
           <RefreshCw aria-hidden="true" className={cn("h-[15px] w-[15px]", refreshing && "animate-spin")} strokeWidth={1.75} />
-          <span>{discoverActive ? "刷新推荐" : "刷新 GitHub"}</span>
+          <span>{primary === "digest" ? "刷新日报" : discoverActive ? "刷新推荐" : "刷新 GitHub"}</span>
         </button>
         <button
           type="button"

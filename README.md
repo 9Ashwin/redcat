@@ -44,9 +44,9 @@ pnpm dev                 # MyGo dev：Vite + 本地 host + 桌面窗口
 
 ```sh
 pnpm build:web
-go build -o .local/redcat .
+go build -o .local/redcat ./cmd/redcat
 .local/redcat             # 桌面窗口（内嵌 SPA + 随机 loopback 端口 + 一次性 token）
-go run . --serve          # 只跑本地 host，打印带 token 的地址
+go run ./cmd/redcat --serve   # 只跑本地 host，打印带 token 的地址
 ```
 
 开发桌面安装包：
@@ -98,11 +98,12 @@ make check               # typecheck + lint + build:web + fmt-check + go test + 
 前端 ESLint 配置在 `eslint.config.js`，Go lint 配置在 `.golangci.yml`（默认标准集合，加上 bodyclose、errorlint、misspell、modernize、noctx、unconvert、usestdlibvars）。`make lint` 需要本机已安装 `golangci-lint` v2.16.0 或更新版本。
 
 ```text
-main.go                     MyGo 原生壳入口
+cmd/redcat/main.go          MyGo 原生壳入口（mygo.config.ts 的 main 指向这里）
 internal/host/              loopback API、认证门、媒体/状态/上传路由、host 生命周期
 internal/shell/             唯一导入 mygo 的桌面壳代码
 internal/modules/github/    发现流、个人视图、Device Flow、媒体代理、封面解析、README、AI 分析
 internal/modules/aicli/     Claude Code / Codex CLI 发现、配置持久化与调用
+internal/plugins/           内置插件 manifest/registry：github 与 ai-digest
 web/                        React 19 + Vite SPA
 packages/ui/                tokens 与纯展示组件（卡片、海报、布局、搜索框、按钮）
 docs/                       设计、计划、UI/UX 与截图
