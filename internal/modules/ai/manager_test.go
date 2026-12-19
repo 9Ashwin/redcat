@@ -12,11 +12,21 @@ import (
 
 func writeFakeCLI(t *testing.T, dir, name, body string) string {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("POSIX shell fixture; Windows uses the native CLI fixture")
-	}
 	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+	raw := []byte("#!/bin/sh\n" + body)
+	if runtime.GOOS == "windows" {
+		path += ".exe"
+		exe, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err = os.ReadFile(exe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("REDCAT_TEST_CLI", "1")
+	}
+	if err := os.WriteFile(path, raw, 0o755); err != nil {
 		t.Fatalf("write fake CLI: %v", err)
 	}
 	return path
