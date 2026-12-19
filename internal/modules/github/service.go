@@ -226,8 +226,8 @@ func resolveGhBinary() string {
 		filepath.Join("/opt/homebrew/bin", "gh"),
 		filepath.Join("/usr/local/bin", "gh"),
 	} {
-		if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
-			return candidate
+		if path, err := exec.LookPath(candidate); err == nil {
+			return path
 		}
 	}
 	return ""

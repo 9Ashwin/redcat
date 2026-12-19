@@ -12,6 +12,7 @@ Semantic Versioning once 1.0 is reached. Dates use the maintainer's local time
 ### Fixed
 
 - Keep AI CLI calls and version probes in the background on Windows so they do not open a terminal window.
+- Recognize Windows executable extensions when looking for AI and GitHub CLIs outside PATH.
 - Keep the sidebar, Settings and update checks aligned with the packaged version.
 - Show the release-page download path on Windows, where in-app installation is unavailable.
 

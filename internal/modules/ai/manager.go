@@ -326,8 +326,7 @@ func resolveBinary(spec providerSpec, override string) (binary string, detected 
 		return "", false, "auto"
 	}
 	for _, dir := range fallbackBinDirs(home) {
-		candidate := filepath.Join(dir, spec.binary)
-		if isExecutableFile(candidate) {
+		if candidate := lookPath(filepath.Join(dir, spec.binary)); candidate != "" {
 			return candidate, true, "auto"
 		}
 	}
@@ -347,12 +346,6 @@ var fallbackBinDirs = func(home string) []string {
 }
 
 func resolveOverride(value string) string {
-	if strings.ContainsAny(value, `/\`) {
-		if isExecutableFile(value) {
-			return value
-		}
-		return ""
-	}
 	return lookPath(value)
 }
 
@@ -362,14 +355,6 @@ func lookPath(name string) string {
 		return ""
 	}
 	return path
-}
-
-func isExecutableFile(path string) bool {
-	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
-		return false
-	}
-	return info.Mode()&0o111 != 0
 }
 
 func probeVersion(ctx context.Context, binary string) string {
