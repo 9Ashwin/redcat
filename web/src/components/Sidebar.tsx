@@ -19,6 +19,7 @@ import { mediaSrc } from "../lib/api"
 import type { GitHubProfile, PluginManifest, Primary } from "../lib/types"
 import { brandMarkLarge, brandMarkOnDark } from "../brand"
 import { useI18n, type TFunction } from "../i18n"
+import { version } from "../../../package.json"
 
 export interface SidebarProps {
   primary: Primary
@@ -275,7 +276,7 @@ export function Sidebar({
           <Settings aria-hidden="true" className="h-[15px] w-[15px]" strokeWidth={1.75} />
           <span>{t("sidebar.settings")}</span>
         </button>
-        <div className="px-4 pt-1 font-mono text-[10.5px] text-[var(--ink-muted)]">{t("sidebar.localFirst")}</div>
+        <div className="px-4 pt-1 font-mono text-[10.5px] text-[var(--ink-muted)]">{t("sidebar.localFirst", { version })}</div>
       </div>
     </div>
   )

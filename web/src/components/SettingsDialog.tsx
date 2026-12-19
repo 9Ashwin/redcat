@@ -22,6 +22,7 @@ import { formatError } from "../lib/errors"
 import { useI18n } from "../i18n"
 import { accentInk, DEFAULT_ACCENT, normalizeAccent } from "../lib/accent"
 import type { Locale, UpdateState } from "../lib/types"
+import { version } from "../../../package.json"
 
 interface SettingsDialogProps {
   theme: Theme
@@ -434,7 +435,7 @@ export function SettingsDialog({
                   <div className="min-w-0">
                     <div className="text-[13px] text-[var(--ink-primary)]">{t("settings.updateTitle")}</div>
                     <div className="truncate font-mono text-[10.5px] text-[var(--ink-muted)]">
-                      v{updateState?.currentVersion ?? "0.2.0"} · {updateStatusLabel}
+                      v{updateState?.currentVersion ?? version} · {updateStatusLabel}
                     </div>
                   </div>
                 </div>
@@ -460,7 +461,7 @@ export function SettingsDialog({
                         </span>
                       ) : null}
                     </span>
-                    <Button
+                    {updateState?.canApply ? <Button
                       size="sm"
                       variant="primary"
                       loading={updateBusy}
@@ -469,7 +470,7 @@ export function SettingsDialog({
                       className="rounded-full"
                     >
                       {t("settings.updateApply", { version: updateState?.latestVersion ?? "" })}
-                    </Button>
+                    </Button> : null}
                   </div>
                   {updateState?.notes ? (
                     <p className="rc-scroll max-h-20 overflow-y-auto whitespace-pre-line text-[10.5px] leading-relaxed text-[var(--ink-muted)]">
@@ -478,7 +479,7 @@ export function SettingsDialog({
                   ) : null}
                   {updateState?.message ? <p className="text-[var(--status-danger)]">{updateState.message}</p> : null}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[var(--ink-muted)]">
-                    <span>{t("settings.updateVerifyNote")}</span>
+                    {updateState?.canApply ? <span>{t("settings.updateVerifyNote")}</span> : null}
                     {updateState?.releaseUrl ? (
                       <button
                         type="button"
@@ -521,7 +522,7 @@ export function SettingsDialog({
 
         <footer className="flex shrink-0 items-center justify-between border-t border-[var(--border-subtle)] px-5 py-3">
           <span className="font-mono text-[10.5px] text-[var(--ink-muted)]">
-            v{updateState?.currentVersion ?? "0.2.0"} · local-first
+            v{updateState?.currentVersion ?? version} · local-first
           </span>
           <Button size="sm" variant="ghost" onClick={onClose} className="rounded-full">
             {t("common.close")}

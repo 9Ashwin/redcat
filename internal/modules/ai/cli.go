@@ -62,6 +62,7 @@ func invokeOpenCode(ctx context.Context, provider ProviderView, prompt string) (
 	}
 	args = append(args, prompt)
 	cmd := exec.CommandContext(ctx, provider.Binary, args...)
+	hideCLIConsole(cmd)
 	cmd.Dir = workDir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -91,6 +92,7 @@ func invokeClaude(ctx context.Context, provider ProviderView, prompt string) (st
 		args = append(args, "--model", provider.Model)
 	}
 	cmd := exec.CommandContext(ctx, provider.Binary, args...)
+	hideCLIConsole(cmd)
 	cmd.Dir = workDir
 	cmd.Stdin = strings.NewReader(prompt)
 	var stdout, stderr bytes.Buffer
@@ -143,6 +145,7 @@ func invokeCodex(ctx context.Context, provider ProviderView, prompt string) (str
 	}
 	args = append(args, "-")
 	cmd := exec.CommandContext(ctx, provider.Binary, args...)
+	hideCLIConsole(cmd)
 	cmd.Dir = workDir
 	cmd.Stdin = strings.NewReader(prompt)
 	cmd.Stdout = io.Discard

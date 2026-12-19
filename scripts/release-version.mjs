@@ -10,6 +10,11 @@ import { appendFileSync, readFileSync } from "node:fs"
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8"))
 const base = String(pkg.version || "")
+const host = readFileSync("internal/host/server.go", "utf8")
+if (host.match(/^const Version = "([^"]+)"$/m)?.[1] !== base) {
+  console.error(`Go host version does not match package.json version ${base}`)
+  process.exit(1)
+}
 const baseMatch = /^(\d+)\.(\d+)\.(\d+)$/.exec(base)
 if (!baseMatch) {
   console.error(`package.json version must be X.Y.Z, got ${JSON.stringify(base)}`)

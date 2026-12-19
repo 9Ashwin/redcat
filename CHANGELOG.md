@@ -7,7 +7,13 @@ Semantic Versioning once 1.0 is reached. Dates use the maintainer's local time
 
 ## [Unreleased]
 
-Preview notes for changes after the stable 0.2.1 release; pushes to `main` publish `v0.2.<run_number>` pre-releases.
+## [0.2.2] — 2026-12-19
+
+### Fixed
+
+- Keep AI CLI calls and version probes in the background on Windows so they do not open a terminal window.
+- Keep the sidebar, Settings and update checks aligned with the packaged version.
+- Show the release-page download path on Windows, where in-app installation is unavailable.
 
 ## [0.2.1] — 2026-12-19
 

@@ -374,6 +374,7 @@ func isExecutableFile(path string) bool {
 
 func probeVersion(ctx context.Context, binary string) string {
 	cmd := exec.CommandContext(ctx, binary, "--version")
+	hideCLIConsole(cmd)
 	out, err := cmd.Output()
 	if err != nil {
 		return ""

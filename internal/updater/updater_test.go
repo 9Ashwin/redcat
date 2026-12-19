@@ -75,6 +75,9 @@ func TestCheckSelectsNewestReleaseAndAsset(t *testing.T) {
 	if !strings.HasSuffix(state.AssetURL, "redcat-0.2.5.dmg") || !strings.HasSuffix(state.ChecksumURL, "SHA256SUMS.txt") {
 		t.Errorf("asset = %q checksum = %q", state.AssetURL, state.ChecksumURL)
 	}
+	if !state.CanApply {
+		t.Error("macOS should offer in-app installation")
+	}
 	if state.ReleaseTitle != "redcat v0.2.5" || state.Notes != "notes" {
 		t.Errorf("release meta = %+v", state)
 	}
@@ -93,6 +96,9 @@ func TestCheckSelectsNewestReleaseAndAsset(t *testing.T) {
 	}
 	if !strings.HasSuffix(winState.AssetURL, "redcat-setup-0.2.5-amd64.exe") {
 		t.Errorf("windows asset = %q", winState.AssetURL)
+	}
+	if winState.CanApply || winState.ReleaseURL == "" {
+		t.Errorf("Windows should direct users to the release page: %+v", winState)
 	}
 
 	svcLinux := NewService("0.2.0")

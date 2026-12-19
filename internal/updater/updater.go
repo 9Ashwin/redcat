@@ -49,6 +49,7 @@ type State struct {
 	AssetName      string `json:"assetName,omitempty"`
 	AssetURL       string `json:"assetUrl,omitempty"`
 	ChecksumURL    string `json:"checksumUrl,omitempty"`
+	CanApply       bool   `json:"canApply,omitempty"`
 	Notes          string `json:"notes,omitempty"`
 	PublishedAt    string `json:"publishedAt,omitempty"`
 	Prerelease     bool   `json:"prerelease,omitempty"`
@@ -336,6 +337,7 @@ func (s *Service) Check(ctx context.Context) (State, error) {
 		ReleaseTitle:   title,
 		ReleaseURL:     best.HTMLURL,
 		AssetName:      assetName,
+		CanApply:       s.goos == "darwin" && assetURL != "",
 		AssetURL:       assetURL,
 		ChecksumURL:    checksumURL,
 		Notes:          truncate(best.Body, 4000),

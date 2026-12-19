@@ -166,6 +166,7 @@ func invokeAgyACPStream(ctx context.Context, provider ProviderView, prompt strin
 	defer func() { _ = os.RemoveAll(workDir) }()
 
 	cmd := exec.CommandContext(ctx, provider.Binary, "acp")
+	hideCLIConsole(cmd)
 	cmd.Dir = workDir
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
