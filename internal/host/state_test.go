@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -40,7 +41,7 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat state.json: %v", err)
 	}
-	if perm := info.Mode().Perm(); perm != 0o600 {
+	if perm := info.Mode().Perm(); runtime.GOOS != "windows" && perm != 0o600 {
 		t.Errorf("state.json mode = %o, want 600", perm)
 	}
 	entries, err := os.ReadDir(dir)

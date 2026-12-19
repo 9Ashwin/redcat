@@ -50,6 +50,7 @@ type State struct {
 	AssetURL       string `json:"assetUrl,omitempty"`
 	ChecksumURL    string `json:"checksumUrl,omitempty"`
 	CanApply       bool   `json:"canApply,omitempty"`
+	Recovered      bool   `json:"recovered,omitempty"`
 	Notes          string `json:"notes,omitempty"`
 	PublishedAt    string `json:"publishedAt,omitempty"`
 	Prerelease     bool   `json:"prerelease,omitempty"`
@@ -74,18 +75,19 @@ type release struct {
 }
 
 type Service struct {
-	mu            sync.Mutex
-	state         State
-	repo          string
-	apiBase       string
-	client        *http.Client
-	now           func() time.Time
-	installFn     func(ctx context.Context, dmgPath, version string) error
-	exitFn        func(int)
-	goos          string
-	goarch        string
-	allowLoopback bool
-	applying      bool
+	mu               sync.Mutex
+	state            State
+	repo             string
+	apiBase          string
+	client           *http.Client
+	now              func() time.Time
+	installFn        func(ctx context.Context, dmgPath, version string) error
+	exitFn           func(int)
+	goos             string
+	goarch           string
+	allowLoopback    bool
+	applying         bool
+	windowsInstalled bool
 }
 
 func NewService(defaultVersion string) *Service {
@@ -119,7 +121,27 @@ func NewService(defaultVersion string) *Service {
 		},
 	}
 	s.installFn = s.installDarwin
+	if s.goos == "windows" {
+		s.windowsInstalled = installedWindowsExecutable() != ""
+		s.installFn = s.installWindows
+	}
+	if os.Getenv("REDCAT_UPDATE_RECOVERED") == "1" {
+		_ = os.Unsetenv("REDCAT_UPDATE_RECOVERED")
+		s.state.Status = StatusError
+		s.state.Recovered = true
+	}
 	return s
+}
+
+// WithQuit lets the desktop shell save window state and close normally before
+// the updater replaces application files.
+func (s *Service) WithQuit(quit func()) *Service {
+	s.exitFn = func(int) { quit() }
+	return s
+}
+
+func (s *Service) supportsInstall() bool {
+	return s.goos == "darwin" || (s.goos == "windows" && s.windowsInstalled)
 }
 
 // ResolveCurrentVersion reads REDCAT_VERSION, then the macOS bundle's
@@ -337,7 +359,7 @@ func (s *Service) Check(ctx context.Context) (State, error) {
 		ReleaseTitle:   title,
 		ReleaseURL:     best.HTMLURL,
 		AssetName:      assetName,
-		CanApply:       s.goos == "darwin" && assetURL != "",
+		CanApply:       s.supportsInstall() && s.trustedURL(assetURL) && s.trustedURL(checksumURL),
 		AssetURL:       assetURL,
 		ChecksumURL:    checksumURL,
 		Notes:          truncate(best.Body, 4000),
@@ -387,14 +409,7 @@ func selectAsset(rel release, goos, goarch string) (string, string) {
 				return asset.Name, asset.BrowserDownloadURL
 			}
 		case "windows":
-			if strings.HasSuffix(name, ".exe") && strings.Contains(name, goarch) {
-				return asset.Name, asset.BrowserDownloadURL
-			}
-		}
-	}
-	if goos == "windows" {
-		for _, asset := range rel.Assets {
-			if strings.HasSuffix(strings.ToLower(asset.Name), ".exe") {
+			if strings.HasSuffix(name, "-"+goarch+".exe") {
 				return asset.Name, asset.BrowserDownloadURL
 			}
 		}
@@ -424,7 +439,7 @@ func (s *Service) Apply() (State, error) {
 		s.mu.Unlock()
 		return st, errors.New("更新地址未通过安全校验")
 	}
-	if s.goos != "darwin" {
+	if !s.supportsInstall() {
 		s.mu.Unlock()
 		return st, errors.New("当前平台暂不支持一键更新，请前往发布页下载安装包")
 	}
@@ -491,7 +506,11 @@ func (s *Service) downloadVerified(ctx context.Context, plan State) (string, err
 		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4<<10))
 		return "", fmt.Errorf("下载更新安装包失败：HTTP %d", res.StatusCode)
 	}
-	tmp, err := os.CreateTemp("", "redcat-update-*.dmg")
+	suffix := ".dmg"
+	if s.goos == "windows" {
+		suffix = ".exe"
+	}
+	tmp, err := os.CreateTemp("", "redcat-update-*"+suffix)
 	if err != nil {
 		return "", err
 	}

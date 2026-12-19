@@ -7,6 +7,13 @@ Semantic Versioning once 1.0 is reached. Dates use the maintainer's local time
 
 ## [Unreleased]
 
+## [0.2.3] — 2026-12-19
+
+### Added
+
+- Windows in-app updates now verify the architecture-specific installer, close the app normally, and reopen it after installation. A failed install restores the previous app and reports the recovery after restart.
+- Native Windows CI runs Go tests and exercises WebView2 startup, installer rollback and an upgrade from the previous release.
+
 ## [0.2.2] — 2026-12-19
 
 ### Fixed

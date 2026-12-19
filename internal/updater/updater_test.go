@@ -40,6 +40,16 @@ func TestVersionComparison(t *testing.T) {
 	}
 }
 
+func TestRecoveredUpdateStatus(t *testing.T) {
+	t.Setenv("REDCAT_UPDATE_RECOVERED", "1")
+	if state := NewService("0.2.2").Status(); state.Status != StatusError || !state.Recovered {
+		t.Fatalf("recovery status = %+v", state)
+	}
+	if state := NewService("0.2.2").Status(); state.Recovered {
+		t.Fatalf("recovery should be consumed once: %+v", state)
+	}
+}
+
 func TestCheckSelectsNewestReleaseAndAsset(t *testing.T) {
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/repos/9Ashwin/redcat/releases" {
@@ -99,6 +109,13 @@ func TestCheckSelectsNewestReleaseAndAsset(t *testing.T) {
 	}
 	if winState.CanApply || winState.ReleaseURL == "" {
 		t.Errorf("Windows should direct users to the release page: %+v", winState)
+	}
+	svcWin.windowsInstalled = true
+	if state, err := svcWin.Check(t.Context()); err != nil || !state.CanApply {
+		t.Fatalf("registered Windows install should offer in-app update: %+v, %v", state, err)
+	}
+	if name, _ := selectAsset(release{Assets: []releaseAsset{{Name: "redcat-setup-0.2.5-amd64.exe"}}}, "windows", "arm64"); name != "" {
+		t.Fatalf("selected a package for the wrong architecture: %q", name)
 	}
 
 	svcLinux := NewService("0.2.0")

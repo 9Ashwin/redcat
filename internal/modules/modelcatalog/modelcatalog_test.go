@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -166,7 +167,7 @@ func TestCatalogDiskCacheAndValidation(t *testing.T) {
 		t.Fatalf("first: %v", err)
 	}
 	info, err := os.Stat(filepath.Join(dir, "models-dev.json"))
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("cache file err=%v mode=%v", err, info)
 	}
 

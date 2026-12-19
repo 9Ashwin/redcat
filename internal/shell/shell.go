@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/9Ashwin/redcat/internal/host"
+	"github.com/9Ashwin/redcat/internal/updater"
 	webdist "github.com/9Ashwin/redcat/web"
 )
 
@@ -46,9 +47,10 @@ func runDev() error {
 
 func runProd() error {
 	running, err := host.Start(host.StartOptions{
-		Addr:   "127.0.0.1:0",
-		Token:  host.NewToken(),
-		Static: webdist.Dist(),
+		Addr:    "127.0.0.1:0",
+		Token:   host.NewToken(),
+		Static:  webdist.Dist(),
+		Updates: updater.NewService(host.Version).WithQuit(mygo.App.Quit),
 	})
 	if err != nil {
 		return err

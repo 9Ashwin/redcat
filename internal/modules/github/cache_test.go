@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -69,7 +70,7 @@ func TestPersistentDiscoverCacheAcrossInstances(t *testing.T) {
 	}
 
 	info, err := os.Stat(filepath.Join(dir, "discover.json"))
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("discover cache file err=%v mode=%v", err, info)
 	}
 }

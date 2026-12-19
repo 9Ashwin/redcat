@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -139,7 +140,7 @@ func TestDigestFullPipelineAndArchive(t *testing.T) {
 		t.Error("fresh digest should not be cached")
 	}
 	info, err := os.Stat(service.digestPath(date))
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("digest file stat=%v err=%v", info, err)
 	}
 	if _, err := os.Stat(memoryPath(dir)); err != nil {

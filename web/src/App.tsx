@@ -226,14 +226,17 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
+    let restoredUpdateError = false
     fetchUpdateStatus()
       .then((state) => {
+        restoredUpdateError = state.recovered === true
         if (!cancelled) setUpdateState(state)
       })
       .catch(() => {
         // Updater status is optional; settings can still check manually.
       })
     const timer = window.setTimeout(() => {
+      if (restoredUpdateError) return
       checkForUpdates()
         .then((state) => {
           if (!cancelled) setUpdateState(state)

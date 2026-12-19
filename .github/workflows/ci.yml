@@ -59,3 +59,31 @@ jobs:
 
       - name: Build host
         run: go build -o .local/redcat ./cmd/redcat
+
+  windows:
+    name: Windows tests and installed app
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 11.19.0
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+      - run: go test ./...
+      - run: pnpm exec mygo build -platform windows/amd64 -skip-build-command
+      - name: Test WebView2 launch, update and rollback
+        shell: pwsh
+        run: ./scripts/smoke-windows.ps1

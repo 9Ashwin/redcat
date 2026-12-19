@@ -364,6 +364,7 @@ export interface UpdateState {
   assetUrl?: string
   checksumUrl?: string
   canApply?: boolean
+  recovered?: boolean
   notes?: string
   publishedAt?: string
   prerelease?: boolean

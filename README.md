@@ -41,7 +41,7 @@ redcat 是一个面向开发者的开源本地桌面工作台。外层是轻量�
 
 前往 [**GitHub Releases (Latest)**](https://github.com/9Ashwin/redcat/releases/latest) 下载安装包（含 `SHA256SUMS.txt`）：
 
-Windows 上可在「设置 → 检查更新」打开发布页并下载对应架构的安装包，关闭 RedCat 后直接覆盖安装。
+从 v0.2.3 起，Windows 安装版可在「设置 → 检查更新」一键更新。应用校验安装包后退出，安装失败时恢复上一版。旧版本可从发布页下载安装包，关闭 RedCat 后覆盖安装。
 
 - **macOS（Apple Silicon + Intel 通用）**：下载 `redcat-<version>.dmg`，把 `redcat.app` 拖入「应用程序」后打开。
 - **Windows**：下载 `amd64` 或 `arm64` 安装器（CI 自动构建，欢迎反馈实机体验）。

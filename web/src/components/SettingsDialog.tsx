@@ -505,7 +505,7 @@ export function SettingsDialog({
               ) : null}
               {updateStatus === "error" ? (
                 <p role="alert" className="rounded-[var(--radius-control)] bg-[var(--accent-soft)] px-3 py-2 text-[11px] text-[var(--status-danger)]">
-                  {updateState?.message || t("settings.updateError")}
+                  {updateState?.recovered ? t("settings.updateRecovered") : updateState?.message || t("settings.updateError")}
                 </p>
               ) : null}
               {updateStatus === "up_to_date" ? (

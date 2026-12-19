@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -224,7 +225,21 @@ func TestReadGhTokenFallsBackOutsidePath(t *testing.T) {
 	}
 	fakeGh := filepath.Join(binDir, "gh")
 	script := "#!/bin/sh\nif [ \"$1\" = \"auth\" ] && [ \"$2\" = \"token\" ]; then echo gho_fake_token; exit 0; fi\nexit 1\n"
-	if err := os.WriteFile(fakeGh, []byte(script), 0o755); err != nil {
+	raw := []byte(script)
+	if runtime.GOOS == "windows" {
+		fakeGh += ".exe"
+		exe, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err = os.ReadFile(exe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("USERPROFILE", home)
+		t.Setenv("REDCAT_TEST_GH", "1")
+	}
+	if err := os.WriteFile(fakeGh, raw, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
