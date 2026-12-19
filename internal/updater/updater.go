@@ -567,7 +567,7 @@ func (s *Service) verifyChecksum(ctx context.Context, plan State, actual string)
 	expected := ""
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		fields := strings.Fields(line)
-		if len(fields) >= 2 && strings.TrimPrefix(fields[1], "*") == plan.AssetName {
+		if len(fields) >= 2 && strings.TrimPrefix(strings.TrimPrefix(fields[1], "*"), "./") == plan.AssetName {
 			expected = strings.ToLower(fields[0])
 			break
 		}

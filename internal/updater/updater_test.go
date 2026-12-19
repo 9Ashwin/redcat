@@ -157,7 +157,7 @@ func TestApplyDownloadsVerifiesAndInstalls(t *testing.T) {
 		case "/redcat-0.2.9.dmg":
 			_, _ = w.Write(payload)
 		case "/SHA256SUMS.txt":
-			_, _ = fmt.Fprintf(w, "%s  redcat-0.2.9.dmg\n", digest)
+			_, _ = fmt.Fprintf(w, "%s  ./redcat-0.2.9.dmg\n", digest)
 		default:
 			http.NotFound(w, r)
 		}

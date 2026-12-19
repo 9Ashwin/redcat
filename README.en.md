@@ -41,7 +41,7 @@ Bring your local **Claude Code / Codex / OpenCode / Antigravity (`agy`)** CLI, o
 
 Grab the latest release from [**GitHub Releases (Latest)**](https://github.com/9Ashwin/redcat/releases/latest) (includes `SHA256SUMS.txt`):
 
-From v0.2.3, installed Windows copies support in-app updates under Settings → Check for updates. RedCat verifies the installer, closes for installation, and restores the previous copy if installation fails. For older copies, close RedCat and run the installer from the release page.
+From v0.2.4, installed Windows copies support in-app updates under Settings → Check for updates. RedCat verifies the installer, closes for installation, and restores the previous copy if installation fails. For older copies, close RedCat and run the installer from the release page.
 
 - **macOS (Universal: Apple Silicon + Intel)**: download `redcat-<version>.dmg` and drag `redcat.app` into **Applications**.
 - **Windows**: download the `amd64` or `arm64` installer (CI-built; feedback on Windows hardware is welcome).

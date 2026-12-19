@@ -10,5 +10,5 @@ import (
 func installedWindowsExecutable() string { return "" }
 
 func (*Service) installWindows(context.Context, string, string) error {
-	return errors.New("Windows 安装程序无法在当前平台运行")
+	return errors.New("当前平台无法运行 Windows 安装程序")
 }

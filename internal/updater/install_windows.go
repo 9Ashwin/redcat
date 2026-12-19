@@ -55,7 +55,8 @@ func (s *Service) installWindows(ctx context.Context, installer, version string)
 	for _, unit := range utf16.Encode([]rune(windowsInstallScript)) {
 		encoded = append(encoded, byte(unit), byte(unit>>8))
 	}
-	cmd := exec.Command(filepath.Join(system, "WindowsPowerShell", "v1.0", "powershell.exe"),
+	// The installer must outlive the request context and the desktop process.
+	cmd := exec.CommandContext(context.Background(), filepath.Join(system, "WindowsPowerShell", "v1.0", "powershell.exe"),
 		"-NoProfile", "-NonInteractive", "-EncodedCommand", base64.StdEncoding.EncodeToString(encoded))
 	cmd.Dir = system
 	cmd.Env = append(os.Environ(),
