@@ -39,7 +39,7 @@ func installedWindowsExecutable() string {
 	return exe
 }
 
-func (*Service) installWindows(ctx context.Context, installer, version string) error {
+func (s *Service) installWindows(ctx context.Context, installer, version string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -68,6 +68,15 @@ func (*Service) installWindows(ctx context.Context, installer, version string) e
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	go func() { _ = cmd.Wait() }()
+	go func() {
+		if err := cmd.Wait(); err != nil {
+			// If the original process is still alive (for example, quitting was
+			// cancelled), let the user retry instead of leaving the UI busy.
+			s.setState(func(st *State) {
+				st.Status = StatusError
+				st.Message = "更新未完成，请关闭 RedCat 后重试，或从发布页下载安装包。"
+			})
+		}
+	}()
 	return nil
 }
