@@ -275,3 +275,58 @@ func TestStartServesOnLoopbackWithToken(t *testing.T) {
 		t.Errorf("Close: %v", err)
 	}
 }
+
+type fakeStarredPersonal struct {
+	gotPage  int
+	gotLimit int
+	resp     gh.StarredResponse
+}
+
+func (f *fakeStarredPersonal) Profile(context.Context, bool) gh.Profile { return gh.Profile{} }
+func (f *fakeStarredPersonal) Notifications(context.Context, int, bool) gh.NotificationsResponse {
+	return gh.NotificationsResponse{}
+}
+func (f *fakeStarredPersonal) MarkRead(context.Context, string) error { return nil }
+func (f *fakeStarredPersonal) MarkAllRead(context.Context) error      { return nil }
+func (f *fakeStarredPersonal) Pulls(context.Context, string, bool) gh.PullsResponse {
+	return gh.PullsResponse{}
+}
+func (f *fakeStarredPersonal) Issues(context.Context, string, bool) gh.IssuesResponse {
+	return gh.IssuesResponse{}
+}
+func (f *fakeStarredPersonal) Repos(context.Context, bool) gh.ReposResponse {
+	return gh.ReposResponse{}
+}
+func (f *fakeStarredPersonal) Starred(_ context.Context, page, limit int, _ bool) gh.StarredResponse {
+	f.gotPage = page
+	f.gotLimit = limit
+	return f.resp
+}
+
+func TestStarredEndpoint(t *testing.T) {
+	fake := &fakeStarredPersonal{
+		resp: gh.StarredResponse{
+			Authenticated: true,
+			Page:          2,
+			Limit:         12,
+			HasMore:       true,
+			Items:         []gh.Card{{ID: "acme/flow", FullName: "acme/flow", RepoName: "flow", Owner: "acme", URL: "https://github.com/acme/flow"}},
+		},
+	}
+	h := testServer(t, Options{Personal: fake})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, localRequest(t, "GET", "/api/github/starred?page=2&limit=12", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d %s", rec.Code, rec.Body.String())
+	}
+	if fake.gotPage != 2 || fake.gotLimit != 12 {
+		t.Errorf("got page=%d limit=%d", fake.gotPage, fake.gotLimit)
+	}
+	var got gh.StarredResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !got.Authenticated || !got.HasMore || len(got.Items) != 1 || got.Items[0].FullName != "acme/flow" {
+		t.Errorf("got = %+v", got)
+	}
+}

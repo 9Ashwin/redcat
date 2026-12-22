@@ -12,6 +12,7 @@ import {
   Newspaper,
   Settings,
   Sparkles,
+  Star,
   Users,
 } from "lucide-react"
 import { cn, type Theme } from "@redcat/ui"
@@ -230,6 +231,12 @@ export function Sidebar({
           {t("sidebar.myGitHub")}
         </p>
         <div className="space-y-1">
+          <NavRow
+            active={primary === "starred"}
+            icon={<Star {...iconProps} />}
+            label={t("sidebar.starred")}
+            onClick={() => onPrimaryChange("starred")}
+          />
           <NavRow
             active={primary === "notifications"}
             icon={<Bell {...iconProps} />}

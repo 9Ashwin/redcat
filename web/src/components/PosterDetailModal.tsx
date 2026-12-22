@@ -8,6 +8,7 @@ import {
   Heart,
   Link2,
   LoaderCircle,
+  StickyNote,
   X,
 } from "lucide-react"
 import { Button, PosterCover, cn, useToast } from "@redcat/ui"
@@ -23,9 +24,11 @@ interface PosterDetailModalProps {
   bookmarked: boolean
   starred?: boolean
   starring?: boolean
+  note?: string
   onClose: () => void
   onToggleBookmark: (card: DiscoverCard) => void
   onToggleStar?: (card: DiscoverCard) => void
+  onSaveNote?: (card: DiscoverCard, note: string) => void
   onOpenExternal: (card: DiscoverCard) => void
   onOpenAISettings?: () => void
 }
@@ -35,9 +38,11 @@ export function PosterDetailModal({
   bookmarked,
   starred = false,
   starring = false,
+  note = "",
   onClose,
   onToggleBookmark,
   onToggleStar,
+  onSaveNote,
   onOpenExternal,
   onOpenAISettings,
 }: PosterDetailModalProps) {
@@ -49,9 +54,11 @@ export function PosterDetailModal({
       bookmarked={bookmarked}
       starred={starred}
       starring={starring}
+      note={note}
       onClose={onClose}
       onToggleBookmark={onToggleBookmark}
       onToggleStar={onToggleStar}
+      onSaveNote={onSaveNote}
       onOpenExternal={onOpenExternal}
       onOpenAISettings={onOpenAISettings}
     />
@@ -89,9 +96,11 @@ function DetailSheet({
   bookmarked,
   starred = false,
   starring = false,
+  note,
   onClose,
   onToggleBookmark,
   onToggleStar,
+  onSaveNote,
   onOpenExternal,
   onOpenAISettings,
 }: {
@@ -99,15 +108,18 @@ function DetailSheet({
   bookmarked: boolean
   starred?: boolean
   starring?: boolean
+  note: string
   onClose: () => void
   onToggleBookmark: (card: DiscoverCard) => void
   onToggleStar?: (card: DiscoverCard) => void
+  onSaveNote?: (card: DiscoverCard, note: string) => void
   onOpenExternal: (card: DiscoverCard) => void
   onOpenAISettings?: () => void
 }) {
   const { toast } = useToast()
   const { locale, t } = useI18n()
   const [imageFailed, setImageFailed] = useState(false)
+  const [noteDraft, setNoteDraft] = useState(note)
   const [analysis, setAnalysis] = useState<GitHubAnalysis | null>(null)
   const [streamingAnalysis, setStreamingAnalysis] = useState<GitHubAnalysis | null>(null)
   const [analysisLoading, setAnalysisLoading] = useState(true)
@@ -391,6 +403,54 @@ function DetailSheet({
                 <span>{analysisLoading ? t("detail.analyzing") : t("detail.refreshSummary")}</span>
               </button>
             </div>
+
+            <section className="space-y-1.5 border-b border-[var(--border-subtle)] pb-3.5">
+              <div className="flex items-center justify-between text-[12px] font-medium text-[var(--ink-muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <StickyNote aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>{t("notes.detailLabel")}</span>
+                </span>
+                {noteDraft.trim() !== note.trim() ? (
+                  <button
+                    type="button"
+                    onClick={() => onSaveNote?.(card, noteDraft)}
+                    className="text-[11.5px] font-medium text-[var(--accent)] hover:underline"
+                  >
+                    {t("notes.save")}
+                  </button>
+                ) : note.trim() ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNoteDraft("")
+                      onSaveNote?.(card, "")
+                    }}
+                    className="text-[11.5px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                  >
+                    {t("notes.clear")}
+                  </button>
+                ) : null}
+              </div>
+              <input
+                type="text"
+                value={noteDraft}
+                maxLength={400}
+                aria-label={t("notes.inputAria")}
+                placeholder={t("notes.quickPlaceholder")}
+                onChange={(event) => setNoteDraft(event.target.value)}
+                onBlur={() => {
+                  if (noteDraft.trim() !== note.trim()) onSaveNote?.(card, noteDraft)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault()
+                    if (noteDraft.trim() !== note.trim()) onSaveNote?.(card, noteDraft)
+                    event.currentTarget.blur()
+                  }
+                }}
+                className="rc-transition w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-[12.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none focus:border-[var(--accent)]"
+              />
+            </section>
 
             <section className="space-y-2 pb-2">
               <div className="flex items-center justify-between text-[12px] font-medium text-[var(--ink-muted)]">

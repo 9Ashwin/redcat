@@ -385,3 +385,50 @@ func (s *Service) Repos(ctx context.Context, _ bool) ReposResponse {
 	}
 	return ReposResponse{Items: items, Authenticated: true}
 }
+
+func (s *Service) Starred(ctx context.Context, page, limit int, _ bool) StarredResponse {
+	if page <= 0 {
+		page = 1
+	}
+	if limit <= 0 {
+		limit = DefaultLimit
+	}
+	if limit > MaxLimit {
+		limit = MaxLimit
+	}
+	if s.authToken() == "" {
+		return StarredResponse{Items: []Card{}, Page: page, Limit: limit, Error: noAuthMessage}
+	}
+	path := fmt.Sprintf("/user/starred?sort=created&direction=desc&per_page=%d&page=%d", limit, page)
+	var rows []searchItem
+	headers, err := s.apiRequest(ctx, http.MethodGet, path, nil, &rows)
+	if err != nil {
+		return StarredResponse{
+			Items:         []Card{},
+			Page:          page,
+			Limit:         limit,
+			Authenticated: !isUnauthorized(err),
+			Error:         friendlyError(err),
+		}
+	}
+	cards := make([]Card, 0, len(rows))
+	for _, row := range rows {
+		card, ok := cardFromSearchItem(row)
+		if !ok {
+			continue
+		}
+		cards = append(cards, card)
+	}
+	s.enrichCards(ctx, cards)
+	hasMore := strings.Contains(headers.Get("Link"), `rel="next"`)
+	if !hasMore && headers.Get("Link") == "" {
+		hasMore = len(rows) == limit
+	}
+	return StarredResponse{
+		Items:         cards,
+		Page:          page,
+		Limit:         limit,
+		HasMore:       hasMore,
+		Authenticated: true,
+	}
+}

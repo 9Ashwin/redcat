@@ -29,7 +29,7 @@ import (
 	"github.com/9Ashwin/redcat/internal/updater"
 )
 
-const Version = "0.2.4"
+const Version = "0.2.5"
 
 type Discoverer interface {
 	Discover(context.Context, gh.DiscoverRequest) (gh.DiscoverResponse, error)
@@ -43,6 +43,10 @@ type Personal interface {
 	Pulls(context.Context, string, bool) gh.PullsResponse
 	Issues(context.Context, string, bool) gh.IssuesResponse
 	Repos(context.Context, bool) gh.ReposResponse
+}
+
+type starredFetcher interface {
+	Starred(context.Context, int, int, bool) gh.StarredResponse
 }
 
 type MediaFetcher interface {
@@ -226,6 +230,7 @@ func (s *Server) registerGitHubPluginRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/github/pulls", s.handlePulls)
 	mux.HandleFunc("GET /api/github/issues", s.handleIssues)
 	mux.HandleFunc("GET /api/github/repos", s.handleRepos)
+	mux.HandleFunc("GET /api/github/starred", s.handleStarred)
 	mux.HandleFunc("GET /api/github/auth/options", s.handleAuthOptions)
 	mux.HandleFunc("PUT /api/github/auth/client-secret", s.handleAuthClientSecret)
 	mux.HandleFunc("POST /api/github/auth/browser/start", s.handleAuthBrowserStart)
@@ -605,6 +610,31 @@ func (s *Server) handleRepos(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	writeJSON(w, http.StatusOK, s.personal.Repos(ctx, refreshRequested(r)))
+}
+
+func (s *Server) handleStarred(w http.ResponseWriter, r *http.Request) {
+	if !s.personalReady(w) {
+		return
+	}
+	fetcher, ok := s.personal.(starredFetcher)
+	if !ok {
+		writeError(w, http.StatusNotImplemented, "github_starred_unavailable", "已标星仓库列表暂不可用")
+		return
+	}
+	q := r.URL.Query()
+	page, ok := positiveInt(q.Get("page"), 1, 1, 100)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid_page", "page 必须是正整数")
+		return
+	}
+	limit, ok := positiveInt(q.Get("limit"), gh.DefaultLimit, 1, gh.MaxLimit)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid_limit", "limit 超出允许范围")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	writeJSON(w, http.StatusOK, fetcher.Starred(ctx, page, limit, refreshRequested(r)))
 }
 
 func (s *Server) authReady(w http.ResponseWriter) bool {

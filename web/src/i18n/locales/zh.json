@@ -19,6 +19,7 @@
     "following": "关注",
     "latest": "最新",
     "saved": "收藏",
+    "starred": "已标星",
     "myGitHub": "我的 GitHub",
     "notifications": "通知",
     "review": "待审 PR",
@@ -49,6 +50,7 @@
   "header": {
     "searchAria": "搜索开源项目或标签",
     "searchPlaceholder": "搜索开源项目、语言或标签…",
+    "searchNotesPlaceholder": "搜索仓库、语言、标签或一句话备注…",
     "timeRange": "时间窗",
     "filterByLanguage": "按语言筛选",
     "channelsNav": "发现频道"
@@ -130,10 +132,13 @@
       "latestSearch": "搜索「{query}」 · 按更新时间排序",
       "latestDefault": "最近有更新的开源项目 · 按更新时间排序",
       "following": "来自你关注的人 · 最近 {window}",
-      "saved": "用折角收下的仓库，留到有空再看"
+      "saved": "用折角收下的仓库，支持按一句话备注搜索",
+      "starred": "你在 GitHub 上点过星的仓库，按标星时间排序",
+      "starredSearch": "在已标星仓库与备注中搜索「{query}」"
     },
     "count": {
       "saved": "{count} 张",
+      "starred": "{count} 个标星",
       "loading": "正在翻…",
       "error": "读取失败",
       "following": "{count} 条动态",
@@ -145,7 +150,13 @@
       "savedBody": "在信息流里点卡片右上的折角，或按 S，把想以后再看的东西留在这里。",
       "discover": "去发现",
       "savedNoMatchTitle": "收藏里没有匹配的项目",
-      "savedNoMatchBody": "没有名字、简介或标签命中「{query}」的收藏。",
+      "savedNoMatchBody": "没有名字、简介、标签或备注命中「{query}」的收藏。",
+      "starredAuthTitle": "连接 GitHub，查看你点过星的仓库",
+      "starredAuthBody": "已标星仓库列表需要 GitHub 登录。",
+      "starredTitle": "还没有点过星的仓库",
+      "starredBody": "在 GitHub 上给喜欢的项目点 Star 后，它们会出现在这里。",
+      "starredNoMatchTitle": "已标星里没有匹配的项目",
+      "starredNoMatchBody": "没有名字、简介、标签或备注命中「{query}」的已标星仓库。",
       "followingAuthTitle": "连接 GitHub，看看你关注的人在刷什么",
       "followingAuthBody": "关注动态需要 GitHub 登录。",
       "searchNoMatchTitle": "没有找到匹配「{query}」的项目",
@@ -162,6 +173,7 @@
     },
     "masonry": {
       "saved": "收藏的仓库",
+      "starred": "已标星的仓库",
       "following": "关注动态",
       "feed": "开源项目信息流"
     },
@@ -192,6 +204,7 @@
     "following": "关注动态",
     "latest": "最新开源项目",
     "saved": "打开收藏",
+    "starred": "已标星仓库",
     "notifications": "通知",
     "review": "待审 PR",
     "authored": "我的 PR",
@@ -269,6 +282,17 @@
     "forksTitle": "{count} Forks",
     "openInBrowserAria": "在浏览器打开 GitHub",
     "heuristicFailed": "AI 调用失败（{reason}），已回退为规则速读。"
+  },
+  "notes": {
+    "quickBarAria": "顺手记一句备注",
+    "detailLabel": "一句话备注（本地可搜）",
+    "inputAria": "仓库备注",
+    "quickPlaceholder": "顺手记一句，如「下次画流程图用这个」…",
+    "save": "保存",
+    "clear": "清除",
+    "paletteHint": "备注",
+    "toastSaved": "已保存备注",
+    "toastCleared": "已清除备注"
   },
   "personal": {
     "reasons": {

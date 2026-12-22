@@ -188,6 +188,15 @@ type ReposResponse struct {
 	Error         string `json:"error,omitempty"`
 }
 
+type StarredResponse struct {
+	Items         []Card `json:"items"`
+	Page          int    `json:"page"`
+	Limit         int    `json:"limit"`
+	HasMore       bool   `json:"hasMore"`
+	Authenticated bool   `json:"authenticated"`
+	Error         string `json:"error,omitempty"`
+}
+
 // APIError is a failed GitHub call with enough context for the host to map
 // rate limits separately from other upstream failures.
 type APIError struct {

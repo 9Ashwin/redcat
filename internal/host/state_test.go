@@ -32,6 +32,7 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 		GitHubClientID:     "Ov23liExampleClientId",
 		GitHubDisableGhCli: true,
 		Bookmarks:          map[string]json.RawMessage{"1": json.RawMessage(`{"id":"1","fullName":"a/b"}`)},
+		Notes:              map[string]string{"a/b": "下次画流程图用这个"},
 	}
 	if err := store.Save(state); err != nil {
 		t.Fatalf("Save: %v", err)
@@ -78,6 +79,9 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 	if bookmark.ID != "1" || bookmark.FullName != "a/b" {
 		t.Errorf("bookmark = %+v", bookmark)
 	}
+	if loaded.Notes["a/b"] != "下次画流程图用这个" {
+		t.Errorf("notes = %+v", loaded.Notes)
+	}
 }
 
 func TestStateStoreRejectsInvalidValues(t *testing.T) {
@@ -91,6 +95,8 @@ func TestStateStoreRejectsInvalidValues(t *testing.T) {
 		{GitHubClientID: "bad client id"},
 		{GitHubClientID: strings.Repeat("x", 81)},
 		{Channel: string(make([]byte, 80))},
+		{Notes: map[string]string{"": "blank key"}},
+		{Notes: map[string]string{"a/b": strings.Repeat("画", 401)}},
 	}
 	for i, state := range cases {
 		if err := store.Save(state); err == nil {

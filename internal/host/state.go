@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 const StateVersion = 1
@@ -33,6 +35,9 @@ type State struct {
 	// while leaving CLI/API providers configured for other plugins.
 	GitHubDisableAI bool                       `json:"githubDisableAI,omitempty"`
 	Bookmarks       map[string]json.RawMessage `json:"bookmarks,omitempty"`
+	// Notes stores short user-written one-line reminders keyed by repository
+	// ID (owner/repo) so starred or bookmarked repos can be searched by intent.
+	Notes map[string]string `json:"notes,omitempty"`
 }
 
 // DefaultStateDir resolves REDCAT_STATE_DIR, then the OS user config dir.
@@ -170,6 +175,17 @@ func validateState(state State) error {
 	}
 	if len(state.Bookmarks) > 500 {
 		return errors.New("too many bookmarks")
+	}
+	if len(state.Notes) > 1000 {
+		return errors.New("too many notes")
+	}
+	for repo, note := range state.Notes {
+		if strings.TrimSpace(repo) == "" || len(repo) > 160 {
+			return errors.New("invalid note repository key")
+		}
+		if utf8.RuneCountInString(note) > 400 {
+			return errors.New("note is too long")
+		}
 	}
 	return nil
 }

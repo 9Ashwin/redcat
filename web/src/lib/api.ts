@@ -18,6 +18,7 @@ import type {
   PluginManifest,
   PullsResponse,
   ReposResponse,
+  StarredResponse,
   UpdateState,
 } from "./types"
 import { consumeSSE } from "./sse"
@@ -253,6 +254,12 @@ export function fetchIssues(refresh = false): Promise<IssuesResponse> {
 
 export function fetchRepos(refresh = false): Promise<ReposResponse> {
   return request<ReposResponse>(`/api/github/repos${refreshQuery(refresh)}`)
+}
+
+export function fetchStarred(page = 1, limit = 24, refresh = false, signal?: AbortSignal): Promise<StarredResponse> {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) })
+  if (refresh) params.set("refresh", "1")
+  return request<StarredResponse>(`/api/github/starred?${params.toString()}`, { signal })
 }
 
 export interface AuthOptions {

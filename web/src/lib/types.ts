@@ -3,7 +3,7 @@ export type Locale = "zh" | "en"
 export type DiscoverWindow = "24h" | "3d" | "7d"
 export type DiscoverMode = "home" | "latest" | "following"
 
-export type Primary = "overview" | "home" | "following" | "latest" | "saved" | "notifications" | "review" | "authored" | "issues" | "repos" | "digest"
+export type Primary = "overview" | "home" | "following" | "latest" | "saved" | "starred" | "notifications" | "review" | "authored" | "issues" | "repos" | "digest"
 export type PersonalTab = "notifications" | "review" | "authored" | "issues" | "repos"
 
 export interface DiscoverCard {
@@ -120,6 +120,15 @@ export interface Repo {
 
 export interface ReposResponse {
   items: Repo[]
+  authenticated: boolean
+  error?: string
+}
+
+export interface StarredResponse {
+  items: DiscoverCard[]
+  page: number
+  limit: number
+  hasMore: boolean
   authenticated: boolean
   error?: string
 }
@@ -351,6 +360,7 @@ export interface AppState {
   githubDisableGhCli?: boolean
   githubDisableAI?: boolean
   bookmarks?: Record<string, DiscoverCard>
+  notes?: Record<string, string>
 }
 
 export interface UpdateState {

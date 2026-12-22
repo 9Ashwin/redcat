@@ -4,7 +4,7 @@ import type { DiscoverWindow } from "../lib/types"
 import { useI18n } from "../i18n"
 import { LocalizedSearchField } from "./LocalizedSearchField"
 
-export type DiscoverTab = "home" | "following" | "latest" | "saved"
+export type DiscoverTab = "home" | "following" | "latest" | "saved" | "starred"
 
 export interface DiscoverHeaderProps {
   tab: DiscoverTab
@@ -32,8 +32,10 @@ export function DiscoverHeader({
   searchInputRef,
 }: DiscoverHeaderProps) {
   const { t } = useI18n()
-  const showFilters = tab !== "saved"
+  const showFilters = tab !== "saved" && tab !== "starred"
   const showChannels = tab === "home"
+  const searchPlaceholder =
+    tab === "saved" || tab === "starred" ? t("header.searchNotesPlaceholder") : t("header.searchPlaceholder")
 
   return (
     <header className="relative flex shrink-0 flex-col items-center gap-2.5 px-5 pt-4 pb-2 md:px-6">
@@ -44,7 +46,7 @@ export function DiscoverHeader({
           value={search}
           onChange={onSearchChange}
           ariaLabel={t("header.searchAria")}
-          placeholder={t("header.searchPlaceholder")}
+          placeholder={searchPlaceholder}
           shortcut="⌘K"
           className="max-w-[560px] xl:max-w-[620px]"
         />

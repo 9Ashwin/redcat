@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from "react"
-import { Heart } from "lucide-react"
+import { Heart, StickyNote } from "lucide-react"
 import { PosterCover, cn, type PosterCardProps } from "@redcat/ui"
 import { formatCompact, formatNumber } from "../lib/format"
 import { useI18n } from "../i18n"
@@ -31,6 +31,10 @@ function OwnerAvatar({ owner, url }: { owner: string; url?: string }) {
  * labels and star tooltips come from the app's locale catalogs so English mode
  * does not inherit hardcoded Chinese copy from the UI package.
  */
+export interface LocalizedPosterCardProps extends PosterCardProps {
+  note?: string
+}
+
 export function LocalizedPosterCard({
   fullName,
   owner,
@@ -44,6 +48,7 @@ export function LocalizedPosterCard({
   coverKind,
   ownerAvatarUrl,
   reason,
+  note,
   bookmarked = false,
   focused = false,
   index,
@@ -53,7 +58,7 @@ export function LocalizedPosterCard({
   onBookmark,
   onStar,
   formatCount,
-}: PosterCardProps & {
+}: LocalizedPosterCardProps & {
   starred?: boolean
   starring?: boolean
   onStar?: () => void
@@ -171,6 +176,15 @@ export function LocalizedPosterCard({
       <div className="px-1 pt-2.5">
         {reason ? <p className="mb-1 line-clamp-1 text-[11px] text-[var(--ink-muted)]">{reason}</p> : null}
         <h2 className="line-clamp-2 text-[14px] leading-[1.45] font-medium text-[var(--ink-primary)]">{title}</h2>
+        {note ? (
+          <p
+            title={note}
+            className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-[var(--radius-badge)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11.5px] leading-[1.35] text-[var(--ink-primary)]"
+          >
+            <StickyNote aria-hidden="true" className="h-3 w-3 shrink-0 text-[var(--accent)]" strokeWidth={1.9} />
+            <span className="truncate">{note}</span>
+          </p>
+        ) : null}
         <div className="mt-2 flex items-center justify-between gap-2 text-[var(--text-xs)] text-[var(--ink-muted)]">
           <div className="flex min-w-0 items-center gap-1.5">
             <OwnerAvatar owner={owner} url={ownerAvatarUrl} />

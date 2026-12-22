@@ -281,3 +281,55 @@ func TestSetStarUsesStarredEndpoint(t *testing.T) {
 		t.Error("nested repo path should be rejected")
 	}
 }
+
+func TestStarredReturnsCardsAndHasMore(t *testing.T) {
+	var gotPath string
+	svc, _ := newTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/user/starred") {
+			gotPath = r.URL.RequestURI()
+			w.Header().Set("Link", `<https://api.github.com/user/starred?page=2>; rel="next"`)
+			_, _ = w.Write([]byte(`[{
+				"id": 42,
+				"full_name": "excalidraw/excalidraw",
+				"name": "excalidraw",
+				"html_url": "https://github.com/excalidraw/excalidraw",
+				"description": "Virtual whiteboard for sketching hand-drawn like diagrams",
+				"language": "TypeScript",
+				"stargazers_count": 95000,
+				"forks_count": 9000,
+				"open_issues_count": 120,
+				"topics": ["diagram", "flowchart"],
+				"created_at": "2020-01-01T00:00:00Z",
+				"pushed_at": "2026-12-17T00:00:00Z",
+				"updated_at": "2026-12-17T00:00:00Z",
+				"owner": {"login": "excalidraw", "avatar_url": "https://avatars.githubusercontent.com/u/1?v=4"}
+			}]`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	})
+	svc.token = "test-token"
+
+	resp := svc.Starred(context.Background(), 1, 20, false)
+	if !resp.Authenticated || resp.Error != "" {
+		t.Fatalf("unexpected response: %+v", resp)
+	}
+	if !strings.Contains(gotPath, "/user/starred?sort=created&direction=desc&per_page=20&page=1") {
+		t.Errorf("path = %q", gotPath)
+	}
+	if !resp.HasMore || len(resp.Items) != 1 {
+		t.Fatalf("hasMore=%v len=%d", resp.HasMore, len(resp.Items))
+	}
+	if resp.Items[0].FullName != "excalidraw/excalidraw" {
+		t.Errorf("card = %+v", resp.Items[0])
+	}
+}
+
+func TestStarredRequiresAuth(t *testing.T) {
+	svc := New()
+	svc.SetUseGhCLI(false)
+	resp := svc.Starred(context.Background(), 1, 20, false)
+	if resp.Authenticated || resp.Error == "" || len(resp.Items) != 0 {
+		t.Errorf("unexpected unauth response: %+v", resp)
+	}
+}

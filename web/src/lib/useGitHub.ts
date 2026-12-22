@@ -6,9 +6,11 @@ import {
   fetchProfile,
   fetchPulls,
   fetchRepos,
+  fetchStarred,
 } from "./api"
 import { formatError } from "./errors"
 import type {
+  DiscoverCard,
   GitHubProfile,
   IssuesResponse,
   NotificationsResponse,
@@ -172,4 +174,107 @@ export function useRepos(enabled: boolean) {
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
   return { ...localizeResource(state, t), reload }
+}
+
+export interface StarredFeedState {
+  status: "idle" | "loading" | "ready" | "error"
+  cards: DiscoverCard[]
+  page: number
+  hasMore: boolean
+  loadingMore: boolean
+  loadMoreError: string | null
+  authenticated: boolean
+  error: string | null
+  reload: () => void
+  loadMore: () => Promise<void>
+}
+
+export function useStarredFeed(enabled: boolean): StarredFeedState {
+  const { t } = useI18n()
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle")
+  const [cards, setCards] = useState<DiscoverCard[]>([])
+  const [page, setPage] = useState(1)
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState<unknown>(null)
+  const [authenticated, setAuthenticated] = useState(true)
+  const [error, setError] = useState<unknown>(null)
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => {
+    if (!enabled) return
+    const controller = new AbortController()
+    setStatus("loading")
+    setError(null)
+    setLoadMoreError(null)
+    fetchStarred(1, 24, tick > 0, controller.signal)
+      .then((response) => {
+        if (controller.signal.aborted) return
+        setAuthenticated(response.authenticated)
+        if (response.error && response.authenticated) {
+          setError(response.error)
+          setCards([])
+          setHasMore(false)
+          setStatus("error")
+          return
+        }
+        setCards(response.items ?? [])
+        setPage(response.page || 1)
+        setHasMore(Boolean(response.hasMore))
+        setStatus("ready")
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return
+        setError(err)
+        setStatus("error")
+      })
+    return () => controller.abort()
+  }, [enabled, tick])
+
+  const loadMore = useCallback(async () => {
+    if (!enabled || loadingMore || !hasMore || !authenticated) return
+    setLoadingMore(true)
+    setLoadMoreError(null)
+    const nextPage = page + 1
+    try {
+      const response = await fetchStarred(nextPage, 24, false)
+      setAuthenticated(response.authenticated)
+      if (response.error) {
+        setLoadMoreError(response.error)
+        return
+      }
+      setCards((previous) => {
+        const seen = new Set(previous.map((item) => item.id))
+        const merged = [...previous]
+        for (const item of response.items ?? []) {
+          if (!seen.has(item.id)) {
+            seen.add(item.id)
+            merged.push(item)
+          }
+        }
+        return merged
+      })
+      setPage(response.page || nextPage)
+      setHasMore(Boolean(response.hasMore))
+    } catch (err: unknown) {
+      setLoadMoreError(err)
+    } finally {
+      setLoadingMore(false)
+    }
+  }, [authenticated, enabled, hasMore, loadingMore, page])
+
+  const reload = useCallback(() => setTick((value) => value + 1), [])
+
+  return {
+    status,
+    cards,
+    page,
+    hasMore,
+    loadingMore,
+    loadMoreError: loadMoreError == null ? null : formatError(loadMoreError, t),
+    authenticated,
+    error: error == null ? null : formatError(error, t),
+    reload,
+    loadMore,
+  }
 }

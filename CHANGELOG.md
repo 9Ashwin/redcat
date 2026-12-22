@@ -7,6 +7,17 @@ Semantic Versioning once 1.0 is reached. Dates use the maintainer's local time
 
 ## [Unreleased]
 
+## [0.2.5] — 2026-12-22
+
+### Added
+
+- GitHub Starred repositories view (`GET /api/github/starred`, sidebar “已标星 / Starred” entry) with masonry card layout, pagination, and local filtering.
+- Local one-line repository notes (`state.json` `notes`): non-blocking quick-note bar when starring or bookmarking a repo, inline note editing in the detail modal, note pills on cards, and note search across Saved, Starred, and the `⌘K` Command Palette.
+
+### Changed
+
+- Unified all workspace package versions (`package.json`, `web/package.json`, `packages/ui/package.json`, `internal/host/server.go`) to `0.2.5`.
+
 ## [0.2.4] — 2026-12-19
 
 ### Added

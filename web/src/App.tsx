@@ -18,6 +18,8 @@ import {
   SearchX,
   Settings,
   Sparkles,
+  Star,
+  StickyNote,
   Sun,
   Users,
   WifiOff,
@@ -43,6 +45,7 @@ import { SettingsDialog } from "./components/SettingsDialog"
 import { DiscoverHeader, type DiscoverTab } from "./components/DiscoverHeader"
 import { PersonalView } from "./components/PersonalView"
 import { PosterDetailModal } from "./components/PosterDetailModal"
+import { QuickNoteBar } from "./components/QuickNoteBar"
 import { Sidebar } from "./components/Sidebar"
 import { LocalizedPosterCard } from "./components/LocalizedPosterCard"
 import { ApiRequestError, applyUpdate, checkForUpdates, fetchPlugins, fetchProfile, fetchState, fetchUpdateStatus, logoutGitHub, mediaSrc, openExternal, saveState, setRepoStar } from "./lib/api"
@@ -53,7 +56,7 @@ import { formatError, formatServerNote } from "./lib/errors"
 import { formatClock, formatCompact, languageColor } from "./lib/format"
 import type { AppState, DiscoverCard, DiscoverMode, DiscoverWindow, PersonalTab, PluginManifest, Primary, UpdateState } from "./lib/types"
 import { useDiscoverFeed, type DiscoverQuery } from "./lib/useDiscover"
-import { useGitHubProfile } from "./lib/useGitHub"
+import { useGitHubProfile, useStarredFeed } from "./lib/useGitHub"
 import { getUrlLocale, useI18n, type TFunction } from "./i18n"
 
 function isKnownChannel(value: string): boolean {
@@ -70,7 +73,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable
 }
 
-function cardMatchesSearch(card: DiscoverCard, query: string, t: TFunction): boolean {
+function cardMatchesSearch(card: DiscoverCard, query: string, t: TFunction, note?: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
   const haystack = [
@@ -80,6 +83,7 @@ function cardMatchesSearch(card: DiscoverCard, query: string, t: TFunction): boo
     card.category,
     categoryLabel(card.category, t),
     cardReasonLabel(card.reason, t),
+    note ?? "",
     ...(card.topics ?? []),
   ]
     .join(" ")
@@ -154,6 +158,8 @@ export default function App() {
   const [starringRepos, setStarringRepos] = useState<Record<string, boolean>>({})
   const [updateState, setUpdateState] = useState<UpdateState | null>(null)
   const [updateAction, setUpdateAction] = useState<"idle" | "checking" | "applying">("idle")
+  const [notes, setNotes] = useState<Record<string, string>>({})
+  const [quickNoteCard, setQuickNoteCard] = useState<DiscoverCard | null>(null)
   const [hydrated, setHydrated] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusedIndex, setFocusedIndex] = useState(-1)
@@ -180,23 +186,32 @@ export default function App() {
 
   const feedMode: DiscoverMode = primary === "following" ? "following" : primary === "latest" ? "latest" : "home"
   const feedEnabled = FEED_PRIMARIES.includes(primary)
+  const starredEnabled = primary === "starred"
   const query = useMemo<DiscoverQuery>(
     () => ({ mode: feedMode, window: windowValue, channel, language, search }),
     [feedMode, windowValue, channel, language, search],
   )
   const feed = useDiscoverFeed(query, feedEnabled)
+  const starred = useStarredFeed(starredEnabled)
   const loadMoreFeed = feed.loadMore
+  const loadMoreStarred = starred.loadMore
 
   const savedCards = useMemo(() => Object.values(bookmarked), [bookmarked])
   const savedFiltered = useMemo(
-    () => savedCards.filter((card) => cardMatchesSearch(card, search, t)),
-    [savedCards, search, t],
+    () => savedCards.filter((card) => cardMatchesSearch(card, search, t, notes[card.id])),
+    [savedCards, search, t, notes],
+  )
+  const starredFiltered = useMemo(
+    () => starred.cards.filter((card) => cardMatchesSearch(card, search, t, notes[card.id])),
+    [starred.cards, search, t, notes],
   )
   const visibleCards = useMemo(
-    () => (primary === "saved" ? savedFiltered : feedEnabled ? feed.cards : []),
-    [primary, savedFiltered, feedEnabled, feed.cards],
+    () => (primary === "saved" ? savedFiltered : primary === "starred" ? starredFiltered : feedEnabled ? feed.cards : []),
+    [primary, savedFiltered, starredFiltered, feedEnabled, feed.cards],
   )
-  const selectedCard = selectedId ? (visibleCards.find((card) => card.id === selectedId) ?? null) : null
+  const selectedCard = selectedId
+    ? (visibleCards.find((card) => card.id === selectedId) ?? bookmarked[selectedId] ?? starred.cards.find((card) => card.id === selectedId) ?? null)
+    : null
   const selectedBookmarked = selectedCard ? Boolean(bookmarked[selectedCard.id]) : false
   const selectedStarred = selectedCard ? Boolean(starredRepos[selectedCard.fullName]) : false
   const selectedStarring = selectedCard ? Boolean(starringRepos[selectedCard.fullName]) : false
@@ -300,6 +315,7 @@ export default function App() {
         if (state.language && isKnownLanguage(state.language)) setLanguage(state.language)
         if (!getUrlLocale() && (state.locale === "zh" || state.locale === "en")) setLocale(state.locale)
         if (state.bookmarks) setBookmarked(state.bookmarks)
+        if (state.notes) setNotes(state.notes)
         if (state.accentColor) setAccentColor(normalizeAccent(state.accentColor))
         if (state.githubClientId) setGithubClientId(state.githubClientId)
         if (state.githubDisableGhCli) setGithubDisableGhCli(true)
@@ -327,9 +343,10 @@ export default function App() {
         githubDisableGhCli,
         githubDisableAI,
         bookmarks: bookmarked,
+        notes,
         ...overrides,
       }),
-    [theme, channel, windowValue, language, locale, accentColor, githubClientId, githubDisableGhCli, githubDisableAI, bookmarked],
+    [theme, channel, windowValue, language, locale, accentColor, githubClientId, githubDisableGhCli, githubDisableAI, bookmarked, notes],
   )
 
   useEffect(() => {
@@ -374,7 +391,12 @@ export default function App() {
         else next[card.id] = card
         return next
       })
-      toast(wasSaved ? t("app.toastUnsaved") : t("app.toastSaved"), { tone: wasSaved ? "info" : "success" })
+      if (wasSaved) {
+        setQuickNoteCard((current) => (current?.id === card.id ? null : current))
+        toast(t("app.toastUnsaved"), { tone: "info" })
+      } else {
+        setQuickNoteCard(card)
+      }
     },
     [bookmarked, t, toast],
   )
@@ -388,6 +410,14 @@ export default function App() {
       try {
         const result = await setRepoStar(repo, next)
         setStarredRepos((previous) => ({ ...previous, [repo]: result.starred }))
+        if (result.starred) {
+          const card =
+            visibleCards.find((item) => item.fullName === repo) ??
+            bookmarked[repo] ??
+            starred.cards.find((item) => item.fullName === repo) ??
+            null
+          if (card) setQuickNoteCard(card)
+        }
         toast(result.starred ? t("card.starSuccess", { repo }) : t("card.unstarSuccess", { repo }), { tone: "success" })
       } catch (err) {
         setStarredRepos((previous) => ({ ...previous, [repo]: !next }))
@@ -403,7 +433,21 @@ export default function App() {
         })
       }
     },
-    [starredRepos, starringRepos, t, toast],
+    [bookmarked, starred.cards, starredRepos, starringRepos, t, toast, visibleCards],
+  )
+
+  const saveNote = useCallback(
+    (card: DiscoverCard, raw: string) => {
+      const trimmed = raw.trim()
+      setNotes((previous) => {
+        const next = { ...previous }
+        if (trimmed) next[card.id] = trimmed
+        else delete next[card.id]
+        return next
+      })
+      toast(trimmed ? t("notes.toastSaved") : t("notes.toastCleared"), { tone: trimmed ? "success" : "info" })
+    },
+    [t, toast],
   )
 
   const handleConnectClose = useCallback(() => setConnectOpen(false), [])
@@ -485,6 +529,10 @@ export default function App() {
       feed.reload()
       return
     }
+    if (primary === "starred") {
+      starred.reload()
+      return
+    }
     if (primary === "saved") {
       setPrimary("home")
       feed.reload()
@@ -496,7 +544,7 @@ export default function App() {
     }
     setPersonalNonce((value) => value + 1)
     profileState.reload()
-  }, [feed, feedEnabled, primary, profileState])
+  }, [feed, feedEnabled, primary, profileState, starred])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -534,7 +582,7 @@ export default function App() {
         searchInputRef.current?.focus()
         return
       }
-      if (!["home", "following", "latest", "saved"].includes(primary)) return
+      if (!["home", "following", "latest", "saved", "starred"].includes(primary)) return
       if (event.key === "j" || event.key === "ArrowDown") {
         event.preventDefault()
         if (visibleCards.length === 0) return
@@ -564,16 +612,41 @@ export default function App() {
 
   useEffect(() => {
     const target = loadMoreRef.current
-    if (!target || !feedEnabled || feed.status !== "ready" || !feed.hasMore || feed.loadingMore) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void loadMoreFeed()
-      },
-      { rootMargin: "720px 0px" },
-    )
-    observer.observe(target)
-    return () => observer.disconnect()
-  }, [feedEnabled, feed.status, feed.hasMore, feed.loadingMore, loadMoreFeed])
+    if (!target) return
+    if (feedEnabled && feed.status === "ready" && feed.hasMore && !feed.loadingMore) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) void loadMoreFeed()
+        },
+        { rootMargin: "720px 0px" },
+      )
+      observer.observe(target)
+      return () => observer.disconnect()
+    }
+    if (starredEnabled && starred.status === "ready" && starred.hasMore && !starred.loadingMore && !search) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) void loadMoreStarred()
+        },
+        { rootMargin: "720px 0px" },
+      )
+      observer.observe(target)
+      return () => observer.disconnect()
+    }
+    return undefined
+  }, [
+    feedEnabled,
+    feed.status,
+    feed.hasMore,
+    feed.loadingMore,
+    loadMoreFeed,
+    starredEnabled,
+    starred.status,
+    starred.hasMore,
+    starred.loadingMore,
+    loadMoreStarred,
+    search,
+  ])
 
   const commands = useMemo<PaletteCommand[]>(() => {
     const items: PaletteCommand[] = [
@@ -665,6 +738,13 @@ export default function App() {
         run: () => setPrimary("saved"),
       },
       {
+        id: "starred",
+        label: t("commands.starred"),
+        icon: <Star aria-hidden="true" className="h-4 w-4" />,
+        keywords: "starred stars github favorites",
+        run: () => setPrimary("starred"),
+      },
+      {
         id: "notifications",
         label: t("commands.notifications"),
         hint: profile?.unreadCount ? `${profile.unreadCount}` : undefined,
@@ -709,6 +789,32 @@ export default function App() {
         run: () => window.setTimeout(() => searchInputRef.current?.focus(), 0),
       },
     ]
+    for (const [repoId, noteText] of Object.entries(notes)) {
+      const trimmed = noteText.trim()
+      if (!trimmed) continue
+      const savedCard = bookmarked[repoId]
+      const starredCard = starred.cards.find((item) => item.id === repoId)
+      const knownCard = savedCard ?? starredCard
+      items.push({
+        id: `note:${repoId}`,
+        label: `${repoId} · ${trimmed}`,
+        hint: t("notes.paletteHint"),
+        icon: <StickyNote aria-hidden="true" className="h-4 w-4 text-[var(--accent)]" />,
+        keywords: `note remark memo ${repoId} ${trimmed}`,
+        run: () => {
+          if (savedCard) {
+            setPrimary("saved")
+            setSearchInput("")
+            setSearch("")
+            window.setTimeout(() => setSelectedId(savedCard.id), 0)
+          } else if (knownCard) {
+            setSelectedId(knownCard.id)
+          } else {
+            openUrl(`https://github.com/${repoId}`)
+          }
+        },
+      })
+    }
     if (!profile?.authenticated) {
       items.push({
         id: "connect",
@@ -719,7 +825,7 @@ export default function App() {
       })
     }
     return items
-  }, [locale, profile, refreshActive, savedCards.length, t, theme, toggleLocale, toggleTheme])
+  }, [bookmarked, locale, notes, openUrl, profile, refreshActive, savedCards.length, starred.cards, t, theme, toggleLocale, toggleTheme])
 
   const onSearchFromPalette = useCallback((value: string) => {
     setPrimary("home")
@@ -727,7 +833,16 @@ export default function App() {
     setSearch(value)
   }, [])
 
-  const feedTab: DiscoverTab = primary === "saved" ? "saved" : primary === "following" ? "following" : primary === "latest" ? "latest" : "home"
+  const feedTab: DiscoverTab =
+    primary === "saved"
+      ? "saved"
+      : primary === "starred"
+        ? "starred"
+        : primary === "following"
+          ? "following"
+          : primary === "latest"
+            ? "latest"
+            : "home"
   const windowOption = WINDOWS.find((option) => option.value === windowValue) ?? WINDOWS[0]
 
   function contextCopy(): string {
@@ -742,11 +857,19 @@ export default function App() {
     if (primary === "following") {
       return t("app.context.following", { window: t(windowOption.shortKey) })
     }
+    if (primary === "starred") {
+      return search ? t("app.context.starredSearch", { query: search }) : t("app.context.starred")
+    }
     return t("app.context.saved")
   }
 
   function countCopy(): string {
     if (primary === "saved") return t("app.count.saved", { count: visibleCards.length })
+    if (primary === "starred") {
+      if (starred.status === "loading" && starred.cards.length === 0) return t("app.count.loading")
+      if (starred.status === "error") return t("app.count.error")
+      return t("app.count.starred", { count: visibleCards.length })
+    }
     if (feed.status === "loading" && feed.cards.length === 0) return t("app.count.loading")
     if (feed.status === "error") return t("app.count.error")
     if (primary === "following") return t("app.count.following", { count: visibleCards.length })
@@ -754,6 +877,39 @@ export default function App() {
   }
 
   function emptyCopy(): { title: string; description: string; action: React.ReactNode } {
+    if (primary === "starred") {
+      if (!starred.authenticated) {
+        return {
+          title: t("app.empty.starredAuthTitle"),
+          description: t("app.empty.starredAuthBody"),
+          action: (
+            <Button variant="primary" onClick={() => setConnectOpen(true)}>
+              {t("common.connectGitHub")}
+            </Button>
+          ),
+        }
+      }
+      if (starred.cards.length === 0) {
+        return {
+          title: t("app.empty.starredTitle"),
+          description: t("app.empty.starredBody"),
+          action: (
+            <Button variant="primary" onClick={() => setPrimary("home")}>
+              {t("app.empty.discover")}
+            </Button>
+          ),
+        }
+      }
+      return {
+        title: t("app.empty.starredNoMatchTitle"),
+        description: t("app.empty.starredNoMatchBody", { query: search }),
+        action: (
+          <Button variant="secondary" onClick={() => setSearchInput("")}>
+            {t("common.clearSearch")}
+          </Button>
+        ),
+      }
+    }
     if (primary === "saved") {
       if (savedCards.length === 0) {
         return {
@@ -837,18 +993,32 @@ export default function App() {
 
   function renderDiscover() {
     const empty = emptyCopy()
+    const activeError = starredEnabled ? starred.error : feed.error
+    const activeReload = starredEnabled ? starred.reload : feed.reload
+    const activeHasMore = starredEnabled ? starred.hasMore && !search : feedEnabled && feed.hasMore
+    const activeLoadingMore = starredEnabled ? starred.loadingMore : feed.loadingMore
+    const activeLoadMoreError = starredEnabled ? starred.loadMoreError : feed.loadMoreError
+    const activeLoadMore = starredEnabled ? starred.loadMore : feed.loadMore
     const showFeedState =
-      feedEnabled && feed.status === "loading" && feed.cards.length === 0
+      (feedEnabled && feed.status === "loading" && feed.cards.length === 0) ||
+      (starredEnabled && starred.status === "loading" && starred.cards.length === 0)
         ? "loading"
-        : feedEnabled && feed.status === "error"
+        : (feedEnabled && feed.status === "error") || (starredEnabled && starred.status === "error")
           ? "error"
-          : feedEnabled && feed.status === "ready" && feed.cards.length === 0
+          : (feedEnabled && feed.status === "ready" && feed.cards.length === 0) ||
+              (starredEnabled && starred.status === "ready" && visibleCards.length === 0)
             ? "empty"
             : primary === "saved" && visibleCards.length === 0
               ? "empty"
               : "cards"
     const masonryLabel =
-      primary === "saved" ? t("app.masonry.saved") : primary === "following" ? t("app.masonry.following") : t("app.masonry.feed")
+      primary === "saved"
+        ? t("app.masonry.saved")
+        : primary === "starred"
+          ? t("app.masonry.starred")
+          : primary === "following"
+            ? t("app.masonry.following")
+            : t("app.masonry.feed")
 
     return (
       <div className="flex h-full min-h-0 flex-col">
@@ -894,9 +1064,9 @@ export default function App() {
               <EmptyState
                 icon={<WifiOff aria-hidden="true" className="h-5 w-5" />}
                 title={t("app.errorTitle")}
-                description={formatServerNote(feed.error, t, t("app.errorBody"))}
+                description={formatServerNote(activeError, t, t("app.errorBody"))}
                 action={
-                  <Button variant="primary" onClick={() => feed.reload()}>
+                  <Button variant="primary" onClick={() => activeReload()}>
                     {t("common.retry")}
                   </Button>
                 }
@@ -908,6 +1078,12 @@ export default function App() {
                 icon={
                   primary === "saved" ? (
                     <Bookmark aria-hidden="true" className="h-5 w-5" />
+                  ) : primary === "starred" ? (
+                    !starred.authenticated ? (
+                      <KeyRound aria-hidden="true" className="h-5 w-5" />
+                    ) : (
+                      <Star aria-hidden="true" className="h-5 w-5" />
+                    )
                   ) : primary === "following" ? (
                     feed.authRequired ? (
                       <KeyRound aria-hidden="true" className="h-5 w-5" />
@@ -943,6 +1119,7 @@ export default function App() {
                         coverKind={card.coverKind}
                         ownerAvatarUrl={mediaSrc(card.ownerAvatar)}
                         reason={cardReasonLabel(card.reason, t)}
+                        note={notes[card.id]}
                         bookmarked={Boolean(bookmarked[card.id])}
                         focused={index === focusedIndex}
                         starred={Boolean(starredRepos[card.fullName])}
@@ -956,24 +1133,24 @@ export default function App() {
                   ))}
                 </FeedMasonry>
 
-                {feed.loadMoreError ? (
+                {activeLoadMoreError ? (
                   <div className="mt-2 flex flex-wrap items-center justify-center gap-3 py-3 text-[var(--text-sm)] text-[var(--status-danger)]">
-                    <span>{feed.loadMoreError}</span>
-                    <Button size="sm" variant="secondary" onClick={() => void feed.loadMore()}>
+                    <span>{activeLoadMoreError}</span>
+                    <Button size="sm" variant="secondary" onClick={() => void activeLoadMore()}>
                       {t("app.tryAgain")}
                     </Button>
                   </div>
                 ) : null}
 
-                {feedEnabled && feed.hasMore ? (
+                {activeHasMore ? (
                   <div ref={loadMoreRef} className="mt-2 flex flex-col items-center gap-1.5 py-6">
-                    {feed.loadingMore ? (
+                    {activeLoadingMore ? (
                       <span className="flex items-center gap-2 text-[var(--text-xs)] text-[var(--ink-muted)]">
                         <RefreshCw aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
                         {t("app.loadingMore")}
                       </span>
                     ) : (
-                      <Button variant="ghost" size="sm" onClick={() => void feed.loadMore()}>
+                      <Button variant="ghost" size="sm" onClick={() => void activeLoadMore()}>
                         {t("app.loadMore")}
                       </Button>
                     )}
@@ -1074,14 +1251,23 @@ export default function App() {
         bookmarked={selectedBookmarked}
         starred={selectedStarred}
         starring={selectedStarring}
+        note={selectedCard ? (notes[selectedCard.id] ?? "") : ""}
         onClose={() => setSelectedId(null)}
         onToggleBookmark={toggleBookmark}
         onToggleStar={(card) => void toggleStar(card.fullName)}
+        onSaveNote={saveNote}
         onOpenExternal={(card) => openUrl(card.url)}
         onOpenAISettings={() => {
           setSelectedId(null)
           setAiOpen(true)
         }}
+      />
+
+      <QuickNoteBar
+        card={quickNoteCard}
+        initialNote={quickNoteCard ? (notes[quickNoteCard.id] ?? "") : ""}
+        onSave={saveNote}
+        onDismiss={() => setQuickNoteCard(null)}
       />
 
       <CommandPalette

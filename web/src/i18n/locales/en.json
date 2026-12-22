@@ -19,6 +19,7 @@
     "following": "Following",
     "latest": "Latest",
     "saved": "Saved",
+    "starred": "Starred",
     "myGitHub": "My GitHub",
     "notifications": "Notifications",
     "review": "Review PRs",
@@ -49,6 +50,7 @@
   "header": {
     "searchAria": "Search open-source projects or topics",
     "searchPlaceholder": "Search projects, languages, or topics…",
+    "searchNotesPlaceholder": "Search repos, languages, topics, or notes…",
     "timeRange": "Time range",
     "filterByLanguage": "Filter by language",
     "channelsNav": "Discovery channels"
@@ -130,10 +132,13 @@
       "latestSearch": "Search “{query}” · Sorted by update time",
       "latestDefault": "Recently updated projects · Sorted by update time",
       "following": "From people you follow · Last {window}",
-      "saved": "Repos you saved with a folded corner, ready when you have time"
+      "saved": "Repos you saved with a folded corner — searchable by your notes",
+      "starred": "Repositories you starred on GitHub, newest first",
+      "starredSearch": "Searching starred repos & notes for “{query}”"
     },
     "count": {
       "saved": "{count} saved",
+      "starred": "{count} starred",
       "loading": "Loading…",
       "error": "Couldn't load",
       "following": "{count} updates",
@@ -145,7 +150,13 @@
       "savedBody": "Tap the folded corner on a card, or press S, to keep something for later.",
       "discover": "Discover",
       "savedNoMatchTitle": "No saved items match",
-      "savedNoMatchBody": "Nothing in your saved items matches “{query}” in the name, description, or topics.",
+      "savedNoMatchBody": "Nothing in your saved items matches “{query}” in the name, description, topics, or notes.",
+      "starredAuthTitle": "Connect GitHub to view your starred repositories",
+      "starredAuthBody": "Sign in to GitHub to load your starred repos.",
+      "starredTitle": "No starred repositories yet",
+      "starredBody": "Repos you star on GitHub will show up here.",
+      "starredNoMatchTitle": "No starred repos match",
+      "starredNoMatchBody": "Nothing in your starred repos matches “{query}” in the name, description, topics, or notes.",
       "followingAuthTitle": "Connect GitHub to see what people you follow are starring",
       "followingAuthBody": "Sign in to GitHub to see your following feed.",
       "searchNoMatchTitle": "No projects match “{query}”",
@@ -162,6 +173,7 @@
     },
     "masonry": {
       "saved": "Saved repos",
+      "starred": "Starred repos",
       "following": "Following feed",
       "feed": "Open-source feed"
     },
@@ -192,6 +204,7 @@
     "following": "Following",
     "latest": "Latest projects",
     "saved": "Open saved",
+    "starred": "Starred repos",
     "notifications": "Notifications",
     "review": "PRs to review",
     "authored": "My PRs",
@@ -269,6 +282,17 @@
     "forksTitle": "{count} forks",
     "openInBrowserAria": "Open GitHub in browser",
     "heuristicFailed": "AI call failed ({reason}); fell back to a rule-based summary."
+  },
+  "notes": {
+    "quickBarAria": "Quick repo note",
+    "detailLabel": "One-line note (searchable locally)",
+    "inputAria": "Repository note",
+    "quickPlaceholder": "Jot a quick note, e.g. “use this for flowcharts next time”…",
+    "save": "Save",
+    "clear": "Clear",
+    "paletteHint": "Note",
+    "toastSaved": "Note saved",
+    "toastCleared": "Note cleared"
   },
   "personal": {
     "reasons": {
