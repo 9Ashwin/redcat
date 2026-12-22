@@ -159,6 +159,7 @@ export default function App() {
   const [updateState, setUpdateState] = useState<UpdateState | null>(null)
   const [updateAction, setUpdateAction] = useState<"idle" | "checking" | "applying">("idle")
   const [notes, setNotes] = useState<Record<string, string>>({})
+  const [pinnedRepos, setPinnedRepos] = useState<string[]>([])
   const [quickNoteCard, setQuickNoteCard] = useState<DiscoverCard | null>(null)
   const [hydrated, setHydrated] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -197,13 +198,25 @@ export default function App() {
   const loadMoreStarred = starred.loadMore
 
   const savedCards = useMemo(() => Object.values(bookmarked), [bookmarked])
+  const pinOrder = useMemo(() => new Map(pinnedRepos.map((repo, index) => [repo, index])), [pinnedRepos])
+  const sortPinnedFirst = useCallback(
+    (cards: DiscoverCard[]) => {
+      if (pinOrder.size === 0) return cards
+      return [...cards].sort((a, b) => {
+        const ra = pinOrder.get(a.fullName) ?? Number.MAX_SAFE_INTEGER
+        const rb = pinOrder.get(b.fullName) ?? Number.MAX_SAFE_INTEGER
+        return ra - rb
+      })
+    },
+    [pinOrder],
+  )
   const savedFiltered = useMemo(
-    () => savedCards.filter((card) => cardMatchesSearch(card, search, t, notes[card.id])),
-    [savedCards, search, t, notes],
+    () => sortPinnedFirst(savedCards.filter((card) => cardMatchesSearch(card, search, t, notes[card.id]))),
+    [savedCards, search, t, notes, sortPinnedFirst],
   )
   const starredFiltered = useMemo(
-    () => starred.cards.filter((card) => cardMatchesSearch(card, search, t, notes[card.id])),
-    [starred.cards, search, t, notes],
+    () => sortPinnedFirst(starred.cards.filter((card) => cardMatchesSearch(card, search, t, notes[card.id]))),
+    [starred.cards, search, t, notes, sortPinnedFirst],
   )
   const visibleCards = useMemo(
     () => (primary === "saved" ? savedFiltered : primary === "starred" ? starredFiltered : feedEnabled ? feed.cards : []),
@@ -316,6 +329,7 @@ export default function App() {
         if (!getUrlLocale() && (state.locale === "zh" || state.locale === "en")) setLocale(state.locale)
         if (state.bookmarks) setBookmarked(state.bookmarks)
         if (state.notes) setNotes(state.notes)
+        if (state.pinnedRepos) setPinnedRepos(state.pinnedRepos)
         if (state.accentColor) setAccentColor(normalizeAccent(state.accentColor))
         if (state.githubClientId) setGithubClientId(state.githubClientId)
         if (state.githubDisableGhCli) setGithubDisableGhCli(true)
@@ -344,9 +358,10 @@ export default function App() {
         githubDisableAI,
         bookmarks: bookmarked,
         notes,
+        pinnedRepos,
         ...overrides,
       }),
-    [theme, channel, windowValue, language, locale, accentColor, githubClientId, githubDisableGhCli, githubDisableAI, bookmarked, notes],
+    [theme, channel, windowValue, language, locale, accentColor, githubClientId, githubDisableGhCli, githubDisableAI, bookmarked, notes, pinnedRepos],
   )
 
   useEffect(() => {
@@ -448,6 +463,46 @@ export default function App() {
       toast(trimmed ? t("notes.toastSaved") : t("notes.toastCleared"), { tone: trimmed ? "success" : "info" })
     },
     [t, toast],
+  )
+
+  const togglePin = useCallback(
+    (repo: string) => {
+      const target = repo.trim()
+      if (!target) return
+      const wasPinned = pinnedRepos.includes(target)
+      if (!wasPinned && pinnedRepos.length >= 24) {
+        toast(t("pins.toastLimit"), { tone: "info" })
+        return
+      }
+      setPinnedRepos((previous) =>
+        previous.includes(target) ? previous.filter((item) => item !== target) : [target, ...previous],
+      )
+      toast(wasPinned ? t("pins.toastUnpinned") : t("pins.toastPinned"), { tone: wasPinned ? "info" : "success" })
+    },
+    [pinnedRepos, t, toast],
+  )
+
+  const openPinnedRepo = useCallback(
+    (repo: string) => {
+      const savedCard = bookmarked[repo]
+      if (savedCard) {
+        setPrimary("saved")
+        setSearchInput("")
+        setSearch("")
+        window.setTimeout(() => setSelectedId(savedCard.id), 0)
+        return
+      }
+      const starredCard = starred.cards.find((item) => item.fullName === repo)
+      if (starredCard) {
+        setPrimary("starred")
+        setSearchInput("")
+        setSearch("")
+        window.setTimeout(() => setSelectedId(starredCard.id), 0)
+        return
+      }
+      openUrl(`https://github.com/${repo}`)
+    },
+    [bookmarked, openUrl, starred.cards],
   )
 
   const handleConnectClose = useCallback(() => setConnectOpen(false), [])
@@ -1120,6 +1175,7 @@ export default function App() {
                         ownerAvatarUrl={mediaSrc(card.ownerAvatar)}
                         reason={cardReasonLabel(card.reason, t)}
                         note={notes[card.id]}
+                        pinned={pinOrder.has(card.fullName)}
                         bookmarked={Boolean(bookmarked[card.id])}
                         focused={index === focusedIndex}
                         starred={Boolean(starredRepos[card.fullName])}
@@ -1214,8 +1270,11 @@ export default function App() {
             profileLoading={profileState.loading}
             plugins={plugins}
             savedCount={savedCards.length}
+            pinnedRepos={pinnedRepos}
+            notes={notes}
             locale={locale}
             onNavigate={setPrimary}
+            onOpenPinnedRepo={openPinnedRepo}
             onOpenAI={() => setAiOpen(true)}
             onConnect={() => setConnectOpen(true)}
           />
@@ -1237,6 +1296,8 @@ export default function App() {
             profile={profile}
             profileLoading={profileState.loading}
             profileError={profileState.error}
+            pinnedRepos={pinnedRepos}
+            onTogglePin={togglePin}
             onProfileReload={profileState.reload}
             onOpenExternal={openUrl}
             onConnect={() => setConnectOpen(true)}
@@ -1251,10 +1312,12 @@ export default function App() {
         bookmarked={selectedBookmarked}
         starred={selectedStarred}
         starring={selectedStarring}
+        pinned={selectedCard ? pinOrder.has(selectedCard.fullName) : false}
         note={selectedCard ? (notes[selectedCard.id] ?? "") : ""}
         onClose={() => setSelectedId(null)}
         onToggleBookmark={toggleBookmark}
         onToggleStar={(card) => void toggleStar(card.fullName)}
+        onTogglePin={(card) => togglePin(card.fullName)}
         onSaveNote={saveNote}
         onOpenExternal={(card) => openUrl(card.url)}
         onOpenAISettings={() => {

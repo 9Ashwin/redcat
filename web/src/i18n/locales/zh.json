@@ -294,6 +294,17 @@
     "toastSaved": "已保存备注",
     "toastCleared": "已清除备注"
   },
+  "pins": {
+    "pin": "置顶",
+    "pinned": "已置顶",
+    "unpin": "取消置顶",
+    "pinnedLabel": "已置顶仓库",
+    "overviewTitle": "置顶仓库",
+    "overviewCount": "{count} 个",
+    "toastPinned": "已置顶到列表顶部",
+    "toastUnpinned": "已取消置顶",
+    "toastLimit": "最多置顶 24 个仓库"
+  },
   "personal": {
     "reasons": {
       "review_requested": "请求审查",

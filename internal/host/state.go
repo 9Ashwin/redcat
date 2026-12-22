@@ -38,6 +38,9 @@ type State struct {
 	// Notes stores short user-written one-line reminders keyed by repository
 	// ID (owner/repo) so starred or bookmarked repos can be searched by intent.
 	Notes map[string]string `json:"notes,omitempty"`
+	// PinnedRepos keeps up to 24 user-pinned repositories (owner/repo) surfaced
+	// at the top of Saved/Starred/Repos lists and in Overview when non-empty.
+	PinnedRepos []string `json:"pinnedRepos,omitempty"`
 }
 
 // DefaultStateDir resolves REDCAT_STATE_DIR, then the OS user config dir.
@@ -185,6 +188,14 @@ func validateState(state State) error {
 		}
 		if utf8.RuneCountInString(note) > 400 {
 			return errors.New("note is too long")
+		}
+	}
+	if len(state.PinnedRepos) > 24 {
+		return errors.New("too many pinned repositories")
+	}
+	for _, repo := range state.PinnedRepos {
+		if strings.TrimSpace(repo) == "" || len(repo) > 160 {
+			return errors.New("invalid pinned repository")
 		}
 	}
 	return nil

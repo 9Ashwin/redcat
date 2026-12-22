@@ -7,6 +7,12 @@ Semantic Versioning once 1.0 is reached. Dates use the maintainer's local time
 
 ## [Unreleased]
 
+## [0.2.6] — 2026-12-22
+
+### Added
+
+- Local pinned repositories (`state.json` `pinnedRepos`, up to 24): pin/unpin from the repo detail modal or My Repositories view; pinned items float to the top of Saved, Starred, and My Repositories, and appear in a compact Pinned section on Overview when non-empty.
+
 ## [0.2.5] — 2026-12-22
 
 ### Added

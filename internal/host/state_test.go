@@ -33,6 +33,7 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 		GitHubDisableGhCli: true,
 		Bookmarks:          map[string]json.RawMessage{"1": json.RawMessage(`{"id":"1","fullName":"a/b"}`)},
 		Notes:              map[string]string{"a/b": "下次画流程图用这个"},
+		PinnedRepos:        []string{"9Ashwin/redcat", "a/b"},
 	}
 	if err := store.Save(state); err != nil {
 		t.Fatalf("Save: %v", err)
@@ -82,6 +83,9 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 	if loaded.Notes["a/b"] != "下次画流程图用这个" {
 		t.Errorf("notes = %+v", loaded.Notes)
 	}
+	if len(loaded.PinnedRepos) != 2 || loaded.PinnedRepos[0] != "9Ashwin/redcat" || loaded.PinnedRepos[1] != "a/b" {
+		t.Errorf("pinnedRepos = %+v", loaded.PinnedRepos)
+	}
 }
 
 func TestStateStoreRejectsInvalidValues(t *testing.T) {
@@ -97,6 +101,8 @@ func TestStateStoreRejectsInvalidValues(t *testing.T) {
 		{Channel: string(make([]byte, 80))},
 		{Notes: map[string]string{"": "blank key"}},
 		{Notes: map[string]string{"a/b": strings.Repeat("画", 401)}},
+		{PinnedRepos: []string{""}},
+		{PinnedRepos: make([]string, 25)},
 	}
 	for i, state := range cases {
 		if err := store.Save(state); err == nil {

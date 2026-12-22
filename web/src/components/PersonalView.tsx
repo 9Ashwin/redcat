@@ -10,6 +10,7 @@ import {
   KeyRound,
   Lock,
   MousePointerClick,
+  Pin,
   RefreshCw,
   ShieldAlert,
 } from "lucide-react"
@@ -26,6 +27,8 @@ export interface PersonalViewProps {
   profile: GitHubProfile | null
   profileLoading: boolean
   profileError: string | null
+  pinnedRepos?: string[]
+  onTogglePin?: (repo: string) => void
   onProfileReload: () => void
   onOpenExternal: (url: string) => void
   onConnect: () => void
@@ -194,6 +197,8 @@ export function PersonalView({
   profile,
   profileLoading,
   profileError,
+  pinnedRepos = [],
+  onTogglePin,
   onProfileReload,
   onOpenExternal,
   onConnect,
@@ -291,6 +296,14 @@ export function PersonalView({
         isPrivate: repo.isPrivate,
         pushedAt: repo.pushedAt,
       }))
+      if (pinnedRepos.length > 0) {
+        const pinRank = new Map(pinnedRepos.map((repo, index) => [repo, index]))
+        rows.sort((a, b) => {
+          const ra = pinRank.get(a.repo) ?? Number.MAX_SAFE_INTEGER
+          const rb = pinRank.get(b.repo) ?? Number.MAX_SAFE_INTEGER
+          return ra - rb
+        })
+      }
       break
     }
   }
@@ -486,6 +499,9 @@ export function PersonalView({
                     </span>
                   </span>
                   {row.unread ? <span aria-label={t("personal.unread")} className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" /> : null}
+                  {row.kind === "repo" && pinnedRepos.includes(row.repo) ? (
+                    <Pin aria-label={t("pins.pinnedLabel")} className="mt-1.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                  ) : null}
                 </button>
               )
             })}
@@ -549,6 +565,15 @@ export function PersonalView({
                 >
                   {t("common.openOnGitHub")}
                 </Button>
+                {selectedRow.kind === "repo" && onTogglePin ? (
+                  <Button
+                    variant="secondary"
+                    leadingIcon={<Pin aria-hidden="true" className="h-4 w-4" />}
+                    onClick={() => onTogglePin(selectedRow.repo)}
+                  >
+                    {pinnedRepos.includes(selectedRow.repo) ? t("pins.unpin") : t("pins.pin")}
+                  </Button>
+                ) : null}
                 {selectedRow.kind === "notification" && selectedRow.unread ? (
                   <Button
                     variant="secondary"

@@ -29,7 +29,7 @@ import (
 	"github.com/9Ashwin/redcat/internal/updater"
 )
 
-const Version = "0.2.5"
+const Version = "0.2.6"
 
 type Discoverer interface {
 	Discover(context.Context, gh.DiscoverRequest) (gh.DiscoverResponse, error)

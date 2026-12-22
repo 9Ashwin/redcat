@@ -294,6 +294,17 @@
     "toastSaved": "Note saved",
     "toastCleared": "Note cleared"
   },
+  "pins": {
+    "pin": "Pin",
+    "pinned": "Pinned",
+    "unpin": "Unpin",
+    "pinnedLabel": "Pinned repository",
+    "overviewTitle": "Pinned repositories",
+    "overviewCount": "{count} pinned",
+    "toastPinned": "Pinned to the top",
+    "toastUnpinned": "Unpinned",
+    "toastLimit": "You can pin up to 24 repositories"
+  },
   "personal": {
     "reasons": {
       "review_requested": "Review requested",

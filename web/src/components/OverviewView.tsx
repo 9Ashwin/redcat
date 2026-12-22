@@ -14,6 +14,7 @@ import {
   KeyRound,
   LayoutDashboard,
   Newspaper,
+  Pin,
   RefreshCw,
   Sparkles,
 } from "lucide-react"
@@ -36,8 +37,11 @@ interface OverviewViewProps {
   profileLoading: boolean
   plugins: PluginManifest[]
   savedCount: number
+  pinnedRepos?: string[]
+  notes?: Record<string, string>
   locale: Locale
   onNavigate: (primary: Primary) => void
+  onOpenPinnedRepo?: (repo: string) => void
   onOpenAI: () => void
   onConnect: () => void
 }
@@ -97,8 +101,11 @@ export function OverviewView({
   profileLoading,
   plugins,
   savedCount,
+  pinnedRepos = [],
+  notes = {},
   locale,
   onNavigate,
+  onOpenPinnedRepo,
   onOpenAI,
   onConnect,
 }: OverviewViewProps) {
@@ -407,6 +414,38 @@ export function OverviewView({
             })}
           </div>
         </section>
+
+        {pinnedRepos.length > 0 ? (
+          <section className="mt-8">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-1.5 text-[16px] font-semibold tracking-[-0.01em] text-[var(--ink-primary)]">
+                <Pin aria-hidden="true" className="h-4 w-4 text-[var(--accent)]" />
+                {t("pins.overviewTitle")}
+              </h2>
+              <span className="rc-tabular text-[12px] text-[var(--ink-muted)]">
+                {t("pins.overviewCount", { count: pinnedRepos.length })}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {pinnedRepos.map((repo) => {
+                const note = notes[repo]?.trim()
+                return (
+                  <button
+                    key={repo}
+                    type="button"
+                    onClick={() => onOpenPinnedRepo?.(repo)}
+                    title={note ? `${repo} · ${note}` : repo}
+                    className="rc-transition inline-flex max-w-[300px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-left text-[12px] text-[var(--ink-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
+                  >
+                    <Pin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                    <span className="truncate font-mono font-medium">{repo}</span>
+                    {note ? <span className="truncate text-[11px] text-[var(--ink-muted)]">· {note}</span> : null}
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        ) : null}
 
         <section className="mt-8">
           <h2 className="mb-3 text-[16px] font-semibold tracking-[-0.01em] text-[var(--ink-primary)]">

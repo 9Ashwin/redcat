@@ -8,6 +8,7 @@ import {
   Heart,
   Link2,
   LoaderCircle,
+  Pin,
   StickyNote,
   X,
 } from "lucide-react"
@@ -24,10 +25,12 @@ interface PosterDetailModalProps {
   bookmarked: boolean
   starred?: boolean
   starring?: boolean
+  pinned?: boolean
   note?: string
   onClose: () => void
   onToggleBookmark: (card: DiscoverCard) => void
   onToggleStar?: (card: DiscoverCard) => void
+  onTogglePin?: (card: DiscoverCard) => void
   onSaveNote?: (card: DiscoverCard, note: string) => void
   onOpenExternal: (card: DiscoverCard) => void
   onOpenAISettings?: () => void
@@ -38,10 +41,12 @@ export function PosterDetailModal({
   bookmarked,
   starred = false,
   starring = false,
+  pinned = false,
   note = "",
   onClose,
   onToggleBookmark,
   onToggleStar,
+  onTogglePin,
   onSaveNote,
   onOpenExternal,
   onOpenAISettings,
@@ -54,10 +59,12 @@ export function PosterDetailModal({
       bookmarked={bookmarked}
       starred={starred}
       starring={starring}
+      pinned={pinned}
       note={note}
       onClose={onClose}
       onToggleBookmark={onToggleBookmark}
       onToggleStar={onToggleStar}
+      onTogglePin={onTogglePin}
       onSaveNote={onSaveNote}
       onOpenExternal={onOpenExternal}
       onOpenAISettings={onOpenAISettings}
@@ -96,10 +103,12 @@ function DetailSheet({
   bookmarked,
   starred = false,
   starring = false,
+  pinned = false,
   note,
   onClose,
   onToggleBookmark,
   onToggleStar,
+  onTogglePin,
   onSaveNote,
   onOpenExternal,
   onOpenAISettings,
@@ -108,10 +117,12 @@ function DetailSheet({
   bookmarked: boolean
   starred?: boolean
   starring?: boolean
+  pinned?: boolean
   note: string
   onClose: () => void
   onToggleBookmark: (card: DiscoverCard) => void
   onToggleStar?: (card: DiscoverCard) => void
+  onTogglePin?: (card: DiscoverCard) => void
   onSaveNote?: (card: DiscoverCard, note: string) => void
   onOpenExternal: (card: DiscoverCard) => void
   onOpenAISettings?: () => void
@@ -507,6 +518,22 @@ function DetailSheet({
                 )}
                 <span>{bookmarked ? t("detail.saved") : t("detail.save")}</span>
               </button>
+              {onTogglePin ? (
+                <button
+                  type="button"
+                  aria-pressed={pinned}
+                  onClick={() => onTogglePin(card)}
+                  className={cn(
+                    "rc-transition flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium",
+                    pinned
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                      : "bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-inset)] hover:text-[var(--ink-primary)]",
+                  )}
+                >
+                  <Pin aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>{pinned ? t("pins.pinned") : t("pins.pin")}</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => void copyLink()}

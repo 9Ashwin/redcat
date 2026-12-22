@@ -361,6 +361,7 @@ export interface AppState {
   githubDisableAI?: boolean
   bookmarks?: Record<string, DiscoverCard>
   notes?: Record<string, string>
+  pinnedRepos?: string[]
 }
 
 export interface UpdateState {

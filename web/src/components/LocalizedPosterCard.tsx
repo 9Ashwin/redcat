@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from "react"
-import { Heart, StickyNote } from "lucide-react"
+import { Heart, Pin, StickyNote } from "lucide-react"
 import { PosterCover, cn, type PosterCardProps } from "@redcat/ui"
 import { formatCompact, formatNumber } from "../lib/format"
 import { useI18n } from "../i18n"
@@ -33,6 +33,7 @@ function OwnerAvatar({ owner, url }: { owner: string; url?: string }) {
  */
 export interface LocalizedPosterCardProps extends PosterCardProps {
   note?: string
+  pinned?: boolean
 }
 
 export function LocalizedPosterCard({
@@ -49,6 +50,7 @@ export function LocalizedPosterCard({
   ownerAvatarUrl,
   reason,
   note,
+  pinned = false,
   bookmarked = false,
   focused = false,
   index,
@@ -189,6 +191,13 @@ export function LocalizedPosterCard({
           <div className="flex min-w-0 items-center gap-1.5">
             <OwnerAvatar owner={owner} url={ownerAvatarUrl} />
             <span className="truncate">{owner}</span>
+            {pinned ? (
+              <Pin
+                aria-label={t("pins.pinnedLabel")}
+                className="h-3 w-3 shrink-0 text-[var(--accent)]"
+                strokeWidth={2}
+              />
+            ) : null}
           </div>
           {onStar ? (
             <button
