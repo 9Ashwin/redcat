@@ -281,7 +281,12 @@
     "starsTitle": "{count} stars",
     "forksTitle": "{count} forks",
     "openInBrowserAria": "Open GitHub in browser",
-    "heuristicFailed": "AI call failed ({reason}); fell back to a rule-based summary."
+    "heuristicFailed": "AI call failed ({reason}); fell back to a rule-based summary.",
+    "translateReadme": "Translate README",
+    "translating": "Translating…",
+    "viewOriginal": "View original",
+    "viewTranslation": "View translation",
+    "translateFailed": "Translation failed: {error}. Showing the original."
   },
   "notes": {
     "quickBarAria": "Quick repo note",
@@ -661,7 +666,14 @@
       "browserFlowExpired": "The sign-in session is missing or expired; start again.",
       "invalidClientSecret": "Invalid OAuth Client Secret format.",
       "githubSecretSaveFailed": "Could not save the Client Secret; check the system keychain.",
-      "browserAuthUnavailable": "Browser sign-in is not available in this host."
+      "browserAuthUnavailable": "Browser sign-in is not available in this host.",
+      "invalidTranslateRequest": "Translation request isn’t valid JSON",
+      "translationInvalidProvider": "Unsupported translation service",
+      "translationInvalidLanguage": "Invalid target or source language",
+      "translationTextTooLong": "Text to translate is too long",
+      "translationFailed": "Translation failed. Please try again later.",
+      "translationTimeout": "Translation request timed out",
+      "translationUnavailable": "Translation service or model is unavailable"
     }
   },
   "host": {
@@ -790,6 +802,19 @@
     "githubSecretSaved": "Client Secret saved in keychain",
     "githubSecretCleared": "Client Secret cleared",
     "githubSecretClearAria": "Clear Client Secret",
-    "githubSecretHint": "Stored only in the system keychain, never state.json; set the OAuth App callback URL to http://127.0.0.1/."
+    "githubSecretHint": "Stored only in the system keychain, never state.json; set the OAuth App callback URL to http://127.0.0.1/.",
+    "translation": "Translation",
+    "translationProvider": "Translation service",
+    "translationBing": "Bing (no key)",
+    "translationGoogle": "Google (no key)",
+    "translationModel": "Configured model",
+    "translationTarget": "Target language",
+    "translationTargetAuto": "Follow UI",
+    "translationChineseSimplified": "Simplified Chinese",
+    "translationChineseTraditional": "Traditional Chinese",
+    "translationEnglish": "English",
+    "translationJapanese": "Japanese",
+    "translationKorean": "Korean",
+    "translationHint": "Bing and Google use anonymous endpoints without sign-in; the model option uses your configured AI providers. README text is sent to the selected service only when you click Translate."
   }
 }

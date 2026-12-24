@@ -5,7 +5,11 @@ All notable changes to redcat are documented here. The format follows
 Semantic Versioning once 1.0 is reached. Dates use the maintainer's local time
 (Asia/Shanghai) in `YYYY-MM-DD`.
 
-## [Unreleased]
+## [0.2.7] — 2026-12-24
+
+### Added
+
+- On-demand README translation in the GitHub detail dialog, modeled after DSH's thinking-translation plugin: `internal/modules/translate` and `POST /api/translate` default to Bing's anonymous endpoint, with Google or the configured AI provider selectable in Settings → Translation. Long READMEs are split on blank lines and UTF-16 request limits with whitespace preserved, translated with bounded concurrency, and cached per fragment for 7 days (`cache/translate/translations.json`, `0600`). The dialog keeps the original README and toggles between original and translation; failures keep the original text with retry, and provider preferences plus target language (`auto`, `zh-CN`, `zh-TW`, `en`, `ja`, `ko`) persist in `state.json`.
 
 ## [0.2.6] — 2026-12-22
 

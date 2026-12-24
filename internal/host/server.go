@@ -23,13 +23,14 @@ import (
 	"github.com/9Ashwin/redcat/internal/modules/ai"
 	gh "github.com/9Ashwin/redcat/internal/modules/github"
 	"github.com/9Ashwin/redcat/internal/modules/modelcatalog"
+	"github.com/9Ashwin/redcat/internal/modules/translate"
 	"github.com/9Ashwin/redcat/internal/plugins"
 	"github.com/9Ashwin/redcat/internal/plugins/digest"
 	ghplugin "github.com/9Ashwin/redcat/internal/plugins/github"
 	"github.com/9Ashwin/redcat/internal/updater"
 )
 
-const Version = "0.2.6"
+const Version = "0.2.7"
 
 type Discoverer interface {
 	Discover(context.Context, gh.DiscoverRequest) (gh.DiscoverResponse, error)
@@ -95,18 +96,19 @@ type Analyst interface {
 }
 
 type Options struct {
-	Github   Discoverer
-	Personal Personal
-	Media    MediaFetcher
-	Auth     Authenticator
-	Analyst  Analyst
-	AI       *ai.Manager
-	Digest   *digest.Service
-	Catalog  *modelcatalog.Service
-	Updates  *updater.Service
-	State    *StateStore
-	Static   fs.FS
-	Token    string
+	Github     Discoverer
+	Personal   Personal
+	Media      MediaFetcher
+	Auth       Authenticator
+	Analyst    Analyst
+	AI         *ai.Manager
+	Digest     *digest.Service
+	Catalog    *modelcatalog.Service
+	Updates    *updater.Service
+	Translator *translate.Service
+	State      *StateStore
+	Static     fs.FS
+	Token      string
 	// CallbackBase is the loopback origin (http://127.0.0.1:<port>) used as
 	// redirect_uri for the browser authorization-code flow.
 	CallbackBase string
@@ -123,6 +125,7 @@ type Server struct {
 	digest       *digest.Service
 	catalog      *modelcatalog.Service
 	updates      *updater.Service
+	translator   *translate.Service
 	state        *StateStore
 	static       fs.FS
 	token        string
@@ -159,10 +162,15 @@ func New(opts Options) *Server {
 	if updates == nil {
 		updates = updater.NewService(Version)
 	}
+	translator := opts.Translator
+	if translator == nil {
+		translator = translate.NewService(translate.Config{AI: aiManager})
+	}
 	s := &Server{
 		github: opts.Github, personal: opts.Personal, media: media, auth: opts.Auth,
 		starrer: starrer,
-		analyst: analyst, ai: aiManager, digest: opts.Digest, catalog: opts.Catalog, updates: updates, state: state, static: opts.Static, token: opts.Token, callbackBase: strings.TrimRight(opts.CallbackBase, "/"),
+		analyst: analyst, ai: aiManager, digest: opts.Digest, catalog: opts.Catalog, updates: updates,
+		translator: translator, state: state, static: opts.Static, token: opts.Token, callbackBase: strings.TrimRight(opts.CallbackBase, "/"),
 	}
 	if loaded, err := state.Load(); err == nil {
 		s.applyOAuthClientID(loaded.GitHubClientID)
@@ -178,6 +186,7 @@ func New(opts Options) *Server {
 	mux.HandleFunc("GET /api/ai/providers", s.handleAIProviders)
 	mux.HandleFunc("PUT /api/ai/providers", s.handleAIProvidersUpdate)
 	mux.HandleFunc("GET /api/ai/catalog", s.handleAICatalog)
+	mux.HandleFunc("POST /api/translate", s.handleTranslate)
 	mux.HandleFunc("GET /api/plugins", s.handlePlugins)
 	mux.HandleFunc("GET /api/updates/status", s.handleUpdateStatus)
 	mux.HandleFunc("POST /api/updates/check", s.handleUpdateCheck)

@@ -18,24 +18,26 @@ import (
 	"github.com/9Ashwin/redcat/internal/modules/ai"
 	gh "github.com/9Ashwin/redcat/internal/modules/github"
 	"github.com/9Ashwin/redcat/internal/modules/modelcatalog"
+	"github.com/9Ashwin/redcat/internal/modules/translate"
 	"github.com/9Ashwin/redcat/internal/plugins/digest"
 	"github.com/9Ashwin/redcat/internal/updater"
 )
 
 type StartOptions struct {
-	Addr     string
-	Token    string
-	Static   fs.FS
-	Github   Discoverer
-	Personal Personal
-	Media    MediaFetcher
-	Auth     Authenticator
-	Analyst  Analyst
-	AI       *ai.Manager
-	Digest   *digest.Service
-	Catalog  *modelcatalog.Service
-	Updates  *updater.Service
-	State    *StateStore
+	Addr       string
+	Token      string
+	Static     fs.FS
+	Github     Discoverer
+	Personal   Personal
+	Media      MediaFetcher
+	Auth       Authenticator
+	Analyst    Analyst
+	AI         *ai.Manager
+	Digest     *digest.Service
+	Catalog    *modelcatalog.Service
+	Updates    *updater.Service
+	Translator *translate.Service
+	State      *StateStore
 }
 
 type Running struct {
@@ -84,6 +86,12 @@ func Start(opts StartOptions) (*Running, error) {
 	if opts.Updates == nil {
 		opts.Updates = updater.NewService(Version)
 	}
+	if opts.Translator == nil {
+		opts.Translator = translate.NewService(translate.Config{
+			AI:       opts.AI,
+			CacheDir: filepath.Join(DefaultStateDir(), "cache", "translate"),
+		})
+	}
 	addr := opts.Addr
 	if addr == "" {
 		addr = "127.0.0.1:0"
@@ -104,6 +112,7 @@ func Start(opts StartOptions) (*Running, error) {
 		Digest:       opts.Digest,
 		Catalog:      opts.Catalog,
 		Updates:      opts.Updates,
+		Translator:   opts.Translator,
 		State:        opts.State,
 		Static:       opts.Static,
 		Token:        opts.Token,

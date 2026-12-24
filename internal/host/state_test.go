@@ -23,17 +23,19 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 	}
 
 	state := State{
-		Theme:              "dark",
-		Channel:            "AI",
-		Window:             "7d",
-		Language:           "Go",
-		Locale:             "en",
-		AccentColor:        "#4f6ef7",
-		GitHubClientID:     "Ov23liExampleClientId",
-		GitHubDisableGhCli: true,
-		Bookmarks:          map[string]json.RawMessage{"1": json.RawMessage(`{"id":"1","fullName":"a/b"}`)},
-		Notes:              map[string]string{"a/b": "下次画流程图用这个"},
-		PinnedRepos:        []string{"9Ashwin/redcat", "a/b"},
+		Theme:                     "dark",
+		Channel:                   "AI",
+		Window:                    "7d",
+		Language:                  "Go",
+		Locale:                    "en",
+		AccentColor:               "#4f6ef7",
+		TranslationProvider:       "google",
+		TranslationTargetLanguage: "ja",
+		GitHubClientID:            "Ov23liExampleClientId",
+		GitHubDisableGhCli:        true,
+		Bookmarks:                 map[string]json.RawMessage{"1": json.RawMessage(`{"id":"1","fullName":"a/b"}`)},
+		Notes:                     map[string]string{"a/b": "下次画流程图用这个"},
+		PinnedRepos:               []string{"9Ashwin/redcat", "a/b"},
 	}
 	if err := store.Save(state); err != nil {
 		t.Fatalf("Save: %v", err)
@@ -63,6 +65,9 @@ func TestStateStorePersistsBookmarksAtomically(t *testing.T) {
 	}
 	if loaded.AccentColor != "#4f6ef7" {
 		t.Errorf("accentColor = %q", loaded.AccentColor)
+	}
+	if loaded.TranslationProvider != "google" || loaded.TranslationTargetLanguage != "ja" {
+		t.Errorf("translation prefs = %q / %q", loaded.TranslationProvider, loaded.TranslationTargetLanguage)
 	}
 	if loaded.GitHubClientID != "Ov23liExampleClientId" {
 		t.Errorf("githubClientId = %q", loaded.GitHubClientID)
@@ -96,6 +101,8 @@ func TestStateStoreRejectsInvalidValues(t *testing.T) {
 		{Locale: "fr"},
 		{AccentColor: "red"},
 		{AccentColor: "#12345"},
+		{TranslationProvider: "nope"},
+		{TranslationTargetLanguage: "zh_CN!"},
 		{GitHubClientID: "bad client id"},
 		{GitHubClientID: strings.Repeat("x", 81)},
 		{Channel: string(make([]byte, 80))},

@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Download,
   GitBranch,
+  Globe,
   KeyRound,
   Languages,
   LoaderCircle,
@@ -37,6 +38,10 @@ interface SettingsDialogProps {
   githubLoggingOut?: boolean
   githubAIEnabled: boolean
   onGithubAIChange: (enabled: boolean) => void
+  translationProvider: string
+  onTranslationProviderChange: (provider: string) => void
+  translationTargetLanguage: string
+  onTranslationTargetLanguageChange: (language: string) => void
   updateState: UpdateState | null
   updateBusy?: boolean
   onCheckUpdates: () => void
@@ -122,6 +127,10 @@ export function SettingsDialog({
   githubLoggingOut = false,
   githubAIEnabled,
   onGithubAIChange,
+  translationProvider,
+  onTranslationProviderChange,
+  translationTargetLanguage,
+  onTranslationTargetLanguageChange,
   updateState,
   updateBusy = false,
   onCheckUpdates,
@@ -400,6 +409,44 @@ export function SettingsDialog({
                 </span>
                 <span className="font-mono text-[10.5px] text-[var(--ink-muted)]">{accentColor ? accent : t("settings.default")}</span>
               </Row>
+            </div>
+          </section>
+
+          <section>
+            <h3 className="px-2 pb-1.5 text-[10.5px] font-medium tracking-[0.12em] text-[var(--ink-muted)] uppercase">
+              {t("settings.translation")}
+            </h3>
+            <div className="space-y-1">
+              <Row icon={<Languages aria-hidden="true" className="h-4 w-4" />} label={t("settings.translationProvider")}>
+                <select
+                  aria-label={t("settings.translationProvider")}
+                  value={translationProvider}
+                  onChange={(event) => onTranslationProviderChange(event.target.value)}
+                  className="h-8 max-w-[170px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11.5px] text-[var(--ink-primary)] outline-none"
+                >
+                  <option value="bing">{t("settings.translationBing")}</option>
+                  <option value="google">{t("settings.translationGoogle")}</option>
+                  <option value="model">{t("settings.translationModel")}</option>
+                </select>
+              </Row>
+              <Row icon={<Globe aria-hidden="true" className="h-4 w-4" />} label={t("settings.translationTarget")}>
+                <select
+                  aria-label={t("settings.translationTarget")}
+                  value={translationTargetLanguage}
+                  onChange={(event) => onTranslationTargetLanguageChange(event.target.value)}
+                  className="h-8 max-w-[170px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11.5px] text-[var(--ink-primary)] outline-none"
+                >
+                  <option value="auto">{t("settings.translationTargetAuto")}</option>
+                  <option value="zh-CN">{t("settings.translationChineseSimplified")}</option>
+                  <option value="zh-TW">{t("settings.translationChineseTraditional")}</option>
+                  <option value="en">{t("settings.translationEnglish")}</option>
+                  <option value="ja">{t("settings.translationJapanese")}</option>
+                  <option value="ko">{t("settings.translationKorean")}</option>
+                </select>
+              </Row>
+              <p className="px-2 pt-1 text-[10.5px] leading-relaxed text-[var(--ink-muted)]">
+                {t("settings.translationHint")}
+              </p>
             </div>
           </section>
 

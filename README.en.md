@@ -31,7 +31,7 @@
 
 redcat is an open-source, local-first desktop workspace for developers. The outer shell stays minimal while **GitHub** and **AI Digest** run as switchable first-party plugins — no cloud backend to host, and your tokens and API keys never leave your machine.
 
-Sign in with the built-in zero-config GitHub Device Flow (or reuse your existing `gh` CLI login automatically) to browse a warm-paper masonry discovery feed, toggle real GitHub stars, and manage notifications, PRs, and issues. Opening any repo streams an AI summary alongside its README.
+Sign in with the built-in zero-config GitHub Device Flow (or reuse your existing `gh` CLI login automatically) to browse a warm-paper masonry discovery feed, toggle real GitHub stars, and manage notifications, PRs, and issues. Opening any repo streams an AI summary alongside its README, which can be machine-translated on demand and switched back to the original anytime.
 
 Bring your local **Claude Code / Codex / OpenCode / Antigravity (`agy`)** CLI, or connect **OpenAI / Anthropic / Gemini** (with 300+ models.dev provider presets) to generate a daily structured AI Digest aggregated from GitHub, Hacker News, arXiv, and AI blogs.
 
@@ -92,6 +92,7 @@ internal/host/              Loopback API, one-time token gate, plugin registry, 
 internal/modules/ai/        Generic AI module (CLIs + OpenAI/Anthropic/Gemini + streaming)
 internal/modules/github/    GitHub discovery, SSE streaming, Device Flow, README & AI summaries
 internal/modules/modelcatalog/  models.dev 300+ provider catalog cache & normalization
+internal/modules/translate/  README translation (Bing / Google / configured model + fragment cache)
 internal/plugins/           First-party plugins (github, ai-digest) & manifest registry
 web/                        React 19 + Vite SPA (zh/en i18n, whole-palette rotation)
 packages/ui/                Pure UI design system (tokens.css, DESIGN.md, components & hooks)
@@ -103,15 +104,16 @@ packages/ui/                Pure UI design system (tokens.css, DESIGN.md, compon
 
 - **Zero-config GitHub login**: built-in public OAuth Client ID for 2-step Device Flow + automatic local `gh` CLI detection; tokens and API keys stay strictly in your OS keychain.
 - **Streaming & instant relaunch**: SSE progressive rendering for both discovery feeds and AI summaries, backed by persistent disk caches (15-min freshness + stale-while-revalidate + error fallback).
+- **On-demand README translation**: modeled after DSH's thinking-translation plugin, using Bing / Google keyless endpoints or your configured AI provider; paragraph-preserving fragments, a 7-day local cache, original ↔ translation toggle, and retry while keeping the original on failure. Pick the service and target language in Settings.
 - **Multi-source AI Digest**: parallel fetch across GitHub, Hacker News, Hugging Face Papers, arXiv, and AI blogs with 7-day deduplication, constrained LLM review, monthly archives, and weekly topic chips.
 - **Model-agnostic local AI**: auto-discovers local CLIs (Claude Code / Codex / OpenCode / `agy`) without importing until you opt in, plus 300+ models.dev API presets and a one-click GitHub AI toggle.
 - **Warm-paper craft & full-palette themes**: Icon Red `#ff2347` warm-paper light and true-dark themes, custom accent color with full-palette hue rotation, instant zh/en i18n, and built-in one-click updates.
 
 ## Screenshots
 
-| Discovery feed (warm-paper masonry) | Detail dialog (streaming AI summary + README) |
+| Discovery feed (warm-paper masonry) | Detail dialog (streaming AI summary + translatable README) |
 | :---: | :---: |
-| <a href="docs/screenshots/home-light.png"><img src="docs/screenshots/home-light.png" alt="Warm-paper discovery feed" width="100%" /></a> | <a href="docs/screenshots/detail-light.png"><img src="docs/screenshots/detail-light.png" alt="GitHub detail dialog" width="100%" /></a> |
+| <a href="docs/screenshots/home-light.png"><img src="docs/screenshots/home-light.png" alt="Warm-paper discovery feed" width="100%" /></a> | <a href="docs/screenshots/detail-light.png"><img src="docs/screenshots/detail-light.png" alt="GitHub detail dialog with translated README" width="100%" /></a> |
 
 | AI Digest (multi-source brief & archive) | Whole-palette rotation (Indigo scheme) |
 | :---: | :---: |
@@ -128,7 +130,7 @@ packages/ui/                Pure UI design system (tokens.css, DESIGN.md, compon
 | :---: | :---: |
 | <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="Chinese workspace overview" width="100%" /></a> | <a href="docs/screenshots/home-dark.png"><img src="docs/screenshots/home-dark.png" alt="Dark theme discovery feed" width="100%" /></a> |
 
-More views: [Settings dialog](docs/screenshots/settings.png) · [Color scheme dialog](docs/screenshots/palette-dialog.png) · [Folded-corner bookmarks](docs/screenshots/saved.png) · [Indigo detail dialog](docs/screenshots/palette-indigo-detail.png)
+More views: [Settings dialog & translation preferences](docs/screenshots/settings.png) · [Color scheme dialog](docs/screenshots/palette-dialog.png) · [Folded-corner bookmarks](docs/screenshots/saved.png) · [Indigo detail dialog](docs/screenshots/palette-indigo-detail.png)
 
 </details>
 

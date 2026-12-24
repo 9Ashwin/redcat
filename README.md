@@ -31,7 +31,7 @@
 
 redcat 是一个面向开发者的开源本地桌面工作台。外层是轻量壳子，**GitHub** 与 **AI 日报** 都是可切换的第一方插件 — 不需要部署后端，也不把你的账号和 API Key 交给任何第三方服务器。
 
-用内置的零配置 GitHub 验证码登录（或自动复用本机 `gh` 认证），几秒内即可浏览暖纸瀑布流发现页、真实 Star、看通知/PR/Issue；点开任意仓库即可流式生成 AI 速读与 README 预览。
+用内置的零配置 GitHub 验证码登录（或自动复用本机 `gh` 认证），几秒内即可浏览暖纸瀑布流发现页、真实 Star、看通知/PR/Issue；点开任意仓库即可流式生成 AI 速读与 README 预览，并可按需机翻 README、随时切回原文。
 
 接入你本机已有的 **Claude Code / Codex / OpenCode / Antigravity (`agy`)**，或填入 **OpenAI / Anthropic / Gemini**（支持 models.dev 300+ 供应商）的 API Key，即可每日聚合 GitHub、Hacker News、arXiv 与 AI 博客生成结构化 AI 日报。
 
@@ -92,6 +92,7 @@ internal/host/              loopback API、一次性 token 校验、插件注册
 internal/modules/ai/        通用 AI 模块（CLI + OpenAI/Anthropic/Gemini + 流式输出）
 internal/modules/github/    GitHub 发现流、SSE 流式加载、Device Flow、README 与 AI 速读
 internal/modules/modelcatalog/  models.dev 300+ 供应商目录缓存与归一化
+internal/modules/translate/ README 机翻（Bing / Google / 已配置模型 + 片段缓存）
 internal/plugins/           第一方插件（github、ai-digest）与 manifest 注册
 web/                        React 19 + Vite 前端（双语 i18n、整套色板轮转）
 packages/ui/                纯展示设计系统（tokens.css、DESIGN.md、组件与 hooks）
@@ -103,15 +104,16 @@ packages/ui/                纯展示设计系统（tokens.css、DESIGN.md、组
 
 - **开箱即用的 GitHub 体验**：内置公开 OAuth Client ID 验证码登录 + 自动检测本机 `gh`，Token 与模型 API Key 仅存系统钥匙串，不写明文、不经中转服务器。
 - **流式加载，秒开不卡**：发现流与详情页 AI 速读均支持 SSE 渐进渲染，搭配本机持久化缓存（15 分钟新鲜期 + 后台静默刷新 + 失败回退），重启即看。
+- **README 按需翻译**：参考 DSH 思考翻译插件，支持 Bing / Google 免密钥机翻或已配置模型；按空行分段保留格式，本机缓存 7 天；详情页一键切换原文 / 译文，失败保留原文并可重试；设置里选择翻译服务与目标语言。
 - **多源 AI 日报**：并发抓取 GitHub、Hacker News、Hugging Face Papers、arXiv 与 AI 博客，7 日跨日去重、模型筛选与结构化撰写，支持按月归档与本周主题筛选。
 - **自带通用 AI 引擎**：自动发现但不擅自导入本机 CLI（Claude Code / Codex / OpenCode / `agy`），内置 models.dev 300+ 模型供应商预设，也支持一键关闭 GitHub AI 仅保留规则速读。
 - **暖纸美学与整套换肤**：默认图标红 `#ff2347` 暖纸浅色 / 深色主题，支持自定义任意主题色并联动派生整套画布、卡片、海报与高亮色板；完整中英双语 + 应用内检查与一键更新。
 
 ## 界面预览
 
-| 发现流（暖纸四列瀑布流） | 详情弹窗（流式 AI 速读 + README） |
+| 发现流（暖纸四列瀑布流） | 详情弹窗（流式 AI 速读 + 可翻译 README） |
 | :---: | :---: |
-| <a href="docs/screenshots/home-light.png"><img src="docs/screenshots/home-light.png" alt="暖纸编辑流发现页" width="100%" /></a> | <a href="docs/screenshots/detail-light.png"><img src="docs/screenshots/detail-light.png" alt="GitHub 详情弹窗" width="100%" /></a> |
+| <a href="docs/screenshots/home-light.png"><img src="docs/screenshots/home-light.png" alt="暖纸编辑流发现页" width="100%" /></a> | <a href="docs/screenshots/detail-light.png"><img src="docs/screenshots/detail-light.png" alt="GitHub 详情弹窗与 README 译文" width="100%" /></a> |
 
 | AI 日报（多源聚合与按月归档） | 整套色板轮转（靛蓝主题） |
 | :---: | :---: |
@@ -128,7 +130,7 @@ packages/ui/                纯展示设计系统（tokens.css、DESIGN.md、组
 | :---: | :---: |
 | <a href="docs/screenshots/overview-en.png"><img src="docs/screenshots/overview-en.png" alt="英文工作台总览" width="100%" /></a> | <a href="docs/screenshots/home-dark.png"><img src="docs/screenshots/home-dark.png" alt="深色主题发现流" width="100%" /></a> |
 
-更多页面：[设置弹窗](docs/screenshots/settings.png) · [配色方案](docs/screenshots/palette-dialog.png) · [折角收藏](docs/screenshots/saved.png) · [靛蓝详情页](docs/screenshots/palette-indigo-detail.png)
+更多页面：[设置弹窗与翻译配置](docs/screenshots/settings.png) · [配色方案](docs/screenshots/palette-dialog.png) · [折角收藏](docs/screenshots/saved.png) · [靛蓝详情页](docs/screenshots/palette-indigo-detail.png)
 
 </details>
 

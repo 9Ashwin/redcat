@@ -359,9 +359,27 @@ export interface AppState {
   githubClientId?: string
   githubDisableGhCli?: boolean
   githubDisableAI?: boolean
+  translationProvider?: "bing" | "google" | "model" | string
+  translationTargetLanguage?: string
   bookmarks?: Record<string, DiscoverCard>
   notes?: Record<string, string>
   pinnedRepos?: string[]
+}
+
+export interface TranslationRequest {
+  text: string
+  targetLanguage: string
+  sourceLanguage?: string
+  provider?: string
+}
+
+export interface TranslationResult {
+  text: string
+  provider: string
+  targetLanguage: string
+  sourceLanguage?: string
+  fragments: number
+  cached?: boolean
 }
 
 export interface UpdateState {

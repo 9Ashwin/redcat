@@ -19,6 +19,8 @@ import type {
   PullsResponse,
   ReposResponse,
   StarredResponse,
+  TranslationRequest,
+  TranslationResult,
   UpdateState,
 } from "./types"
 import { consumeSSE } from "./sse"
@@ -421,6 +423,17 @@ export function saveAIProviders(
 
 export function fetchModelProviders(signal?: AbortSignal): Promise<ModelCatalogResponse> {
   return request<ModelCatalogResponse>("/api/ai/catalog", { signal })
+}
+
+export function translateText(
+  payload: TranslationRequest,
+  signal?: AbortSignal,
+): Promise<TranslationResult> {
+  return request<TranslationResult>("/api/translate", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    signal,
+  })
 }
 
 export function setRepoStar(repo: string, starred: boolean): Promise<{ repo: string; starred: boolean }> {

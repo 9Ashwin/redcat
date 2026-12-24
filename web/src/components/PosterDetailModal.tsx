@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   Bookmark,
   BookmarkCheck,
@@ -6,6 +6,7 @@ import {
   ExternalLink,
   GitFork,
   Heart,
+  Languages,
   Link2,
   LoaderCircle,
   Pin,
@@ -13,7 +14,7 @@ import {
   X,
 } from "lucide-react"
 import { Button, PosterCover, cn, useToast } from "@redcat/ui"
-import { fetchReadme, mediaSrc, streamAnalysis } from "../lib/api"
+import { fetchReadme, mediaSrc, streamAnalysis, translateText } from "../lib/api"
 import { categoryLabel } from "../lib/display"
 import { formatCompact, formatNumber } from "../lib/format"
 import { formatError } from "../lib/errors"
@@ -34,6 +35,8 @@ interface PosterDetailModalProps {
   onSaveNote?: (card: DiscoverCard, note: string) => void
   onOpenExternal: (card: DiscoverCard) => void
   onOpenAISettings?: () => void
+  translationProvider?: string
+  translationTargetLanguage?: string
 }
 
 export function PosterDetailModal({
@@ -50,6 +53,8 @@ export function PosterDetailModal({
   onSaveNote,
   onOpenExternal,
   onOpenAISettings,
+  translationProvider = "bing",
+  translationTargetLanguage = "zh-CN",
 }: PosterDetailModalProps) {
   if (!card) return null
   return (
@@ -68,6 +73,8 @@ export function PosterDetailModal({
       onSaveNote={onSaveNote}
       onOpenExternal={onOpenExternal}
       onOpenAISettings={onOpenAISettings}
+      translationProvider={translationProvider}
+      translationTargetLanguage={translationTargetLanguage}
     />
   )
 }
@@ -112,6 +119,8 @@ function DetailSheet({
   onSaveNote,
   onOpenExternal,
   onOpenAISettings,
+  translationProvider,
+  translationTargetLanguage,
 }: {
   card: DiscoverCard
   bookmarked: boolean
@@ -126,6 +135,8 @@ function DetailSheet({
   onSaveNote?: (card: DiscoverCard, note: string) => void
   onOpenExternal: (card: DiscoverCard) => void
   onOpenAISettings?: () => void
+  translationProvider: string
+  translationTargetLanguage: string
 }) {
   const { toast } = useToast()
   const { locale, t } = useI18n()
@@ -140,6 +151,11 @@ function DetailSheet({
   const [readmeLoading, setReadmeLoading] = useState(true)
   const [readmeError, setReadmeError] = useState<unknown>(null)
   const [readmeNonce, setReadmeNonce] = useState(0)
+  const [readmeTranslation, setReadmeTranslation] = useState<{ text: string; provider: string } | null>(null)
+  const [readmeTranslationLoading, setReadmeTranslationLoading] = useState(false)
+  const [readmeTranslationError, setReadmeTranslationError] = useState<unknown>(null)
+  const [showOriginalReadme, setShowOriginalReadme] = useState(false)
+  const readmeTranslationController = useRef<AbortController | null>(null)
 
   const cover = mediaSrc(card.coverUrl)
   const avatar = mediaSrc(card.ownerAvatar)
@@ -207,6 +223,22 @@ function DetailSheet({
     return () => controller.abort()
   }, [card.fullName, readmeNonce])
 
+  useEffect(() => {
+    readmeTranslationController.current?.abort()
+    readmeTranslationController.current = null
+    setReadmeTranslation(null)
+    setReadmeTranslationError(null)
+    setReadmeTranslationLoading(false)
+    setShowOriginalReadme(false)
+  }, [card.fullName, readme?.text, translationProvider, translationTargetLanguage])
+
+  useEffect(
+    () => () => {
+      readmeTranslationController.current?.abort()
+    },
+    [],
+  )
+
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(card.url)
@@ -216,11 +248,46 @@ function DetailSheet({
     }
   }
 
+  async function translateReadme() {
+    if (!readme || !readmeText || readmeTranslationLoading) return
+    readmeTranslationController.current?.abort()
+    const controller = new AbortController()
+    readmeTranslationController.current = controller
+    setReadmeTranslationLoading(true)
+    setReadmeTranslationError(null)
+    try {
+      const result = await translateText(
+        {
+          text: readme.text,
+          targetLanguage: translationTargetLanguage,
+          provider: translationProvider,
+        },
+        controller.signal,
+      )
+      if (controller.signal.aborted) return
+      setReadmeTranslation({ text: result.text, provider: result.provider })
+      setShowOriginalReadme(false)
+    } catch (error) {
+      if (controller.signal.aborted) return
+      setReadmeTranslation(null)
+      setReadmeTranslationError(error)
+    } finally {
+      if (!controller.signal.aborted) setReadmeTranslationLoading(false)
+    }
+  }
+
   const activeAnalysis = streamingAnalysis ?? analysis
   const isStreaming = Boolean(streamingAnalysis) && analysisLoading
   const analysisErrorMessage = analysisError == null ? null : formatError(analysisError, t)
   const readmeErrorMessage = readmeError == null ? null : formatError(readmeError, t)
   const readmeText = readme ? softReadme(readme.text, t) : ""
+  const translatedReadmeText = readmeTranslation ? softReadme(readmeTranslation.text, t) : ""
+  const displayedReadmeText =
+    readmeTranslation && !showOriginalReadme ? translatedReadmeText || readmeTranslation.text : readmeText
+  const readmeTranslationErrorMessage =
+    readmeTranslationError == null
+      ? null
+      : formatError(readmeTranslationError, t, "errors.codes.translationFailed")
   const hashtags = card.topics.length > 0 ? card.topics.slice(0, 10) : (activeAnalysis?.tags ?? [])
   const categoryText = activeAnalysis?.category || card.category
   const displayCategory = categoryText ? categoryLabel(categoryText, t) : t("detail.otherCategory")
@@ -464,14 +531,54 @@ function DetailSheet({
             </section>
 
             <section className="space-y-2 pb-2">
-              <div className="flex items-center justify-between text-[12px] font-medium text-[var(--ink-muted)]">
-                <span>README</span>
+              <div className="flex items-center justify-between gap-2 text-[12px] font-medium text-[var(--ink-muted)]">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span>README</span>
+                  {readme && readmeText ? (
+                    readmeTranslation ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowOriginalReadme((value) => !value)}
+                        className="rc-transition inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11.5px] font-medium text-[var(--link)] hover:bg-[var(--bg-subtle)]"
+                      >
+                        <Languages aria-hidden="true" className="h-3 w-3" strokeWidth={1.75} />
+                        {t(showOriginalReadme ? "detail.viewTranslation" : "detail.viewOriginal")}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void translateReadme()}
+                        disabled={readmeTranslationLoading}
+                        className="rc-transition inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11.5px] font-medium text-[var(--link)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+                      >
+                        {readmeTranslationLoading ? (
+                          <LoaderCircle aria-hidden="true" className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Languages aria-hidden="true" className="h-3 w-3" strokeWidth={1.75} />
+                        )}
+                        {t(readmeTranslationLoading ? "detail.translating" : "detail.translateReadme")}
+                      </button>
+                    )
+                  ) : null}
+                </div>
                 {readme ? (
-                  <span className="font-normal tabular-nums text-[var(--ink-muted)]">
+                  <span className="shrink-0 font-normal tabular-nums text-[var(--ink-muted)]">
                     {t("detail.readmeChars", { count: formatNumber(readme.characters, locale) })}
                   </span>
                 ) : null}
               </div>
+              {readmeTranslationErrorMessage && !readmeTranslation ? (
+                <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--ink-muted)]">
+                  <span>{t("detail.translateFailed", { error: readmeTranslationErrorMessage })}</span>
+                  <button
+                    type="button"
+                    onClick={() => void translateReadme()}
+                    className="shrink-0 text-[var(--link)] hover:underline"
+                  >
+                    {t("common.retry")}
+                  </button>
+                </div>
+              ) : null}
               {readmeLoading && !readme ? (
                 <div className="py-2 text-[12.5px] text-[var(--ink-muted)]">{t("detail.readmeLoading")}</div>
               ) : readmeErrorMessage && !readme ? (
@@ -488,7 +595,7 @@ function DetailSheet({
               ) : readme && readmeText ? (
                 <div className="rc-scroll overflow-x-auto">
                   <pre className="font-sans text-[12.5px] leading-[1.72] whitespace-pre-wrap break-words text-[var(--ink-secondary)]">
-                    {readmeText}
+                    {displayedReadmeText}
                     {readme.truncated ? t("detail.readmeTruncated") : ""}
                   </pre>
                 </div>

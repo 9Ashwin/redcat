@@ -176,6 +176,8 @@ export default function App() {
   const [githubClientId, setGithubClientId] = useState("")
   const [githubDisableGhCli, setGithubDisableGhCli] = useState(false)
   const [githubDisableAI, setGithubDisableAI] = useState(false)
+  const [translationProvider, setTranslationProvider] = useState("bing")
+  const [translationTargetLanguage, setTranslationTargetLanguage] = useState("auto")
   const [githubLoggingOut, setGithubLoggingOut] = useState(false)
   const [paletteDialogOpen, setPaletteDialogOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -334,6 +336,14 @@ export default function App() {
         if (state.githubClientId) setGithubClientId(state.githubClientId)
         if (state.githubDisableGhCli) setGithubDisableGhCli(true)
         if (state.githubDisableAI) setGithubDisableAI(true)
+        if (
+          state.translationProvider === "bing" ||
+          state.translationProvider === "google" ||
+          state.translationProvider === "model"
+        ) {
+          setTranslationProvider(state.translationProvider)
+        }
+        if (state.translationTargetLanguage) setTranslationTargetLanguage(state.translationTargetLanguage)
         setHydrated(true)
       })
       .catch(() => {
@@ -356,12 +366,29 @@ export default function App() {
         githubClientId,
         githubDisableGhCli,
         githubDisableAI,
+        translationProvider,
+        translationTargetLanguage,
         bookmarks: bookmarked,
         notes,
         pinnedRepos,
         ...overrides,
       }),
-    [theme, channel, windowValue, language, locale, accentColor, githubClientId, githubDisableGhCli, githubDisableAI, bookmarked, notes, pinnedRepos],
+    [
+      theme,
+      channel,
+      windowValue,
+      language,
+      locale,
+      accentColor,
+      githubClientId,
+      githubDisableGhCli,
+      githubDisableAI,
+      translationProvider,
+      translationTargetLanguage,
+      bookmarked,
+      notes,
+      pinnedRepos,
+    ],
   )
 
   useEffect(() => {
@@ -1320,6 +1347,10 @@ export default function App() {
         onTogglePin={(card) => togglePin(card.fullName)}
         onSaveNote={saveNote}
         onOpenExternal={(card) => openUrl(card.url)}
+        translationProvider={translationProvider}
+        translationTargetLanguage={
+          translationTargetLanguage === "auto" ? (locale === "zh" ? "zh-CN" : "en") : translationTargetLanguage
+        }
         onOpenAISettings={() => {
           setSelectedId(null)
           setAiOpen(true)
@@ -1366,6 +1397,10 @@ export default function App() {
           githubLoggingOut={githubLoggingOut}
           githubAIEnabled={!githubDisableAI}
           onGithubAIChange={handleGithubAIChange}
+          translationProvider={translationProvider}
+          onTranslationProviderChange={setTranslationProvider}
+          translationTargetLanguage={translationTargetLanguage}
+          onTranslationTargetLanguageChange={setTranslationTargetLanguage}
           updateState={updateState}
           updateBusy={updateAction !== "idle"}
           onCheckUpdates={() => void handleCheckUpdates()}

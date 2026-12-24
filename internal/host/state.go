@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"github.com/9Ashwin/redcat/internal/modules/translate"
 )
 
 const StateVersion = 1
@@ -25,6 +27,10 @@ type State struct {
 	Language    string `json:"language,omitempty"`
 	Locale      string `json:"locale,omitempty"`
 	AccentColor string `json:"accentColor,omitempty"`
+	// TranslationProvider selects Bing, Google or the configured AI provider.
+	// TranslationTargetLanguage is auto (follow UI locale) or a language tag.
+	TranslationProvider       string `json:"translationProvider,omitempty"`
+	TranslationTargetLanguage string `json:"translationTargetLanguage,omitempty"`
 	// GitHubClientID is the public OAuth App Client ID used for Device Flow.
 	// It is not a secret; blank falls back to REDCAT_GITHUB_CLIENT_ID.
 	GitHubClientID string `json:"githubClientId,omitempty"`
@@ -172,6 +178,12 @@ func validateState(state State) error {
 	}
 	if state.AccentColor != "" && !accentColorRe.MatchString(state.AccentColor) {
 		return errors.New("accentColor must be a #rrggbb hex color")
+	}
+	if !translate.ValidProvider(state.TranslationProvider) {
+		return errors.New("translationProvider must be bing, google or model")
+	}
+	if !translate.ValidLanguagePreference(state.TranslationTargetLanguage) {
+		return errors.New("translationTargetLanguage must be auto or a language code")
 	}
 	if state.GitHubClientID != "" && !githubClientIDRe.MatchString(state.GitHubClientID) {
 		return errors.New("githubClientId may only contain letters, digits, dots, dashes and underscores")
