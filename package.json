@@ -22,6 +22,6 @@
     "globals": "^17.15.0",
     "mygo-cli": "1.0.0-beta.14",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   }
 }
